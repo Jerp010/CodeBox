@@ -1,9 +1,13 @@
 # Alt+C4 project guide and Phase 3 specification
 
 Last reviewed: November 19, 2026. Branch: `ALTC4-jeff`.
-This is the single maintained ALTC4 document. It consolidates the former brief,
+This is the main technical ALTC4 document. It consolidates the former brief,
 stack audit, contracts, phase plan, integration notes, reports and learning guide.
 Earlier versions remain in Git history. Update this file as the project advances.
+
+For an introduction with a worked template example, read
+[Phase 3 in plain English](phase3-plain-english.md). That learning companion
+explains this specification; keep detailed contracts and task status here.
 
 - [Current status and task map](#current-status-and-task-map)
 - [Phase 3 specification](#phase-3-specification)
@@ -28,14 +32,15 @@ not a delivery guarantee. Available development hours have not been established.
 | T3 Spec Holder UI | Live role shell and static mockup; gameplay unfinished | Phase 5 |
 | T4 Programmer UI | Live role shell and static mockup; editor/gameplay unfinished | Phase 5 |
 | T5 In-Game Text Chat | Not implemented; optional pending a scope decision | Phase 8, if chosen |
-| T6 Server-Side Checking | Contracts/examples only; no checker or puzzle catalog | Phase 3 server component, integrated in Phase 4 |
+| T6 Server-Side Checking | Started: 20 Python concepts with two variants each; checker, projections and network integration remain unimplemented | Phase 3 server component, integrated in Phase 4 |
 | T7 Defuse & Detonate | Not started | Phase 4 |
 | T8 Results & Replay | Not started; manual lobby reconfiguration supersedes automatic role swapping | Phase 6 |
 
 Phase 1 (`7b298cf`) supplied contracts, static interface studies and build
 integration. Phase 2 (`9f611dc`) supplied real rooms, settings, readiness, random
 complementary roles and token-based identity resume. Cleanup (`c85358c`) simplified
-lobby code, added comments and corrected the handoff. Phase 3 remains unimplemented.
+lobby code, added comments and corrected the handoff. Phase 3 now has starter puzzle
+data only; its server checking component is incomplete.
 Native Tauri, the physical three-device exit check, teammate lobby adoption and
 approval of provisional artwork/defaults remain open. Automated checks do not
 establish those external approvals or hardware checks.
@@ -64,10 +69,11 @@ checker implementation and does not authorize an agent to implement later phases
 
 ### Scope and decisions
 
-Build a catalog of at least five distinct panels for each of Java, C++ and Python
-(15 total), stable per-round selection, explicit role projections, bounded slot
-checking, a real `submit_check` action, and meaningful automated checks. Start with
-one panel and grow it after its tests pass. The full phase needs all 15 panels.
+The original Phase 3 minimum was five distinct panels per language. The current
+content goal is 20 concepts per language, each with two prewritten variants:
+Python content is drafted, while Java and C++ remain for Jeff to write. Phase 3
+also needs stable per-round selection, explicit role projections, bounded slot
+checking, a real `submit_check` action, and meaningful automated checks.
 
 Keep the adopted authored-puzzle approach: parse edits as data and evaluate a small,
 trusted behavior model using private fixtures. Do not compile arbitrary player
@@ -95,7 +101,9 @@ exercise begins; do not scaffold a second room system or a generic plugin framew
 
 | File | Work in Phase 3 | Why it belongs here |
 | --- | --- | --- |
-| `games/altc4/data/puzzles.ts` — new | `PuzzleDefinition` and private authored catalog | Keeps templates, briefs, reference edits, fixtures and explanations on the server |
+| `games/altc4/data/types.ts` — exists | Shared puzzle, slot and fixture interfaces | Describes the catalog data without mixing in puzzle content |
+| `games/altc4/data/python-catalog.ts` — exists | Python concepts and the `pythonPuzzles` array | Keeps Python templates, briefs, reference edits and fixtures together |
+| `games/altc4/data/puzzles.ts` — exists | Combines the language arrays into one private catalog | Gives the server one collection to select from; add Java/C++ arrays when authored |
 | `games/altc4/server/puzzles.ts` — new | Catalog validation, selection and role projections | Gives each room stable panels and each viewer an explicit allowed payload |
 | `games/altc4/server/checker.ts` — new | Slot grammar parser and bounded authored evaluation | Separates answer checking from sockets and React |
 | `games/altc4/server/lobby.ts` — existing | Associate selected panels with a started room/round; expose permission-checked access | Reuses current identity, configuration and start rules |
@@ -290,15 +298,23 @@ Record failures or missing evidence; do not count a data file or static preview 
 
 ## Your first implementation exercise
 
-Create only `games/altc4/data/puzzles.ts`. Sketch the type and a Python panel whose
-locked template is `total = [[expr]]`. Include one initial broken expression, a
-brief/checklist, the exact allowed expression grammar, reference edits, fixtures
-and the original-bug explanation. Decide which fields are public, role-private
-and server-only before implementing projection functions.
+The shared interfaces live in `games/altc4/data/types.ts`. The current Python
+concepts and their A/B variants live in `games/altc4/data/python-catalog.ts`,
+which exports `pythonPuzzles`. `games/altc4/data/puzzles.ts` includes that array
+in the combined `puzzles` catalog. The former `python.ts` starter file and its
+two starter definitions have been removed.
 
-Use fixtures `[2, 3] → 5`, `[0, 4] → 4`, and `[-2, 5] → 3`. Explain why subtraction
-is wrong, reversed addition is equivalent, and `sum(values)` is unsupported. These
-varied inputs prevent a constant result from accidentally looking correct.
+Read `P01` from top to bottom: the variants' `brief` and `examples` provide the
+Spec Holder's instructions; `template` and `slot` describe the Programmer's view;
+`referenceEdit` and `fixtures` stay on the server. The `[[edit]]` marker names
+the part the Programmer can change. The future checker and role projections must
+enforce those boundaries; comments alone do not filter a network payload.
+
+For the next exercise, adapt `P01` to Java or C++. Include both variants, a
+language-specific template, a known correct edit, and private examples covering
+zero and negative inputs. The current `java.ts` and `cpp.ts` files contain only
+imports; they are not yet part of the combined catalog. The behavior models and
+checker still need to be implemented for every supported language.
 
 Check the standalone file using the already installed compiler:
 
@@ -332,8 +348,9 @@ A correlated reply plus recipient-specific broadcasts update the client snapshot
 and React screens. UI hiding is never authorization.
 
 Currently `startRound` only enters `inRound` and increments `roundNo`; `RoleShell`
-explicitly says gameplay is unavailable. `games/altc4/data`, `host` and `player`
-are placeholders; actual views live in `ui`. `shared` and `server/networking` are
+explicitly says gameplay is unavailable. `games/altc4/data` contains the unconnected
+starter catalog; `host` and `player` remain placeholders. Actual views live in `ui`.
+`shared` and `server/networking` are
 also placeholders. The old `server/rooms/index.js` is not this registry, and
 `games/altc4/scripts/index.js` merely logs a message. Do not create parallel rules
 there. Keep unrelated CodeBlock/TypeByte code and the teammate's final lobby intact.
@@ -588,3 +605,54 @@ Documentation checks on November 19 passed: maintained links/section anchors,
 code-fence balance, removal of stale document references and `git diff --check`.
 Pre-existing `.gitignore` and `package-lock.json` edits were preserved byte for byte.
 Application tests were not rerun for these documentation/comment-only edits.
+
+### Phase 3 starter checkpoint (historical)
+
+Added the typed Python panel in `games/altc4/data/puzzles.ts` on
+`altc4-server-side-checking`. The standalone strict TypeScript check passed.
+A temporary compiled-data check verified template/slot/reference consistency,
+all three fixture totals, reversed-addition equivalence and that the original
+subtraction fails the fixture set. This did not test a parser or checker, which
+do not exist yet. The catalog is not imported by the running backend or frontend.
+No full application suite was rerun for this isolated data addition. T6 remains
+incomplete; the next action is the small fixture exercise above, then explicit
+role projections and their tests. This starter is not a Phase 3 completion commit.
+
+The catalog is now split into shared `types.ts`, Python definitions in `python.ts`
+and the combined `puzzles.ts` entry. Both existing Python definitions and original
+entry exports were preserved. Java/C++ modules can be added with their actual
+content; no empty language catalogs were created.
+Strict compilation and a before/after comparison passed: both puzzle definitions,
+their catalog order and the original entry's runtime exports remain identical.
+
+### Python puzzle catalog checkpoint
+
+The Python catalog now has 20 concepts with two variants each in
+`games/altc4/data/python-catalog.ts`. The two earlier starter panels were removed
+when `python.ts` was deleted. Each draft variant has a stable panel ID, concept ID, difficulty,
+Spec Holder text, a locked template, an initial edit, a reference edit, and
+private fixtures. Java and C++ content remains for Jeff to write; their starting
+files contain only imports.
+
+The catalog is still content data, not a completed checker or playable manual.
+Before using it in a round, implement and test the necessary grammar and trusted
+behavior models, role-specific projections, and selection that chooses at most
+one variant per concept. The on-screen manual, difficulty borders, and
+communication playtests are still pending.
+
+Check the catalog with:
+
+```sh
+node tests/altc4/python-puzzles.test.cjs
+node tests/altc4/python-puzzles.test.cjs --json | python3 tests/altc4/python-puzzle-fixtures.py
+./node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target ES2022 --module Node16 games/altc4/data/puzzles.ts
+```
+
+The fixture script executes only trusted, locally authored examples; it is not
+part of the game server and must never be used to run player submissions.
+
+Verification for this checkpoint: strict catalog compilation and project
+TypeScript checks passed. The catalog fixture check passed 106 reference cases
+and detected the starting bug in each of the 40 variants. The server test suite
+passed with local network access. These checks do not establish that the future
+checker accepts the intended grammar or that the puzzles require communication.
