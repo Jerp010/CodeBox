@@ -6,11 +6,14 @@ const http = require('node:http');
 const express = require('express');
 const WebSocket = require('ws');
 const { LobbyRegistry, LobbyError } = require('../dist-server/games/altc4/server/lobby.js');
+const { checkPanel } = require('../dist-server/games/altc4/server/checker.js');
 
 const MAX_FRAME_BYTES = 32 * 1024;
 const MAX_MESSAGES_PER_SECOND = 10;
 const MAX_REQUEST_CACHE = 128;
 const MAX_CONNECTIONS = 200;
+const MAX_EDIT_BYTES = 1024;
+const CHECK_ID_PATTERN = /^[\w.-]{1,128}$/;
 const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // Create the room registry with server-generated identities, secrets, and random roles.
@@ -26,14 +29,15 @@ function makeRegistry(baseUrl, maxRooms) {
   });
 }
 
-// Describe the assigned station without pretending Phase 2 has puzzle content.
-function roleView(role) {
+// Describe the assigned station. `panels` is that role's explicit projection:
+// the Spec Holder gets briefs, the Programmer gets code, the host gets metadata.
+function roleView(role, panels = []) {
   const views = {
-    host: { title: 'Host', instructions: ['You control the lobby and start the round.', 'The game puzzles are not implemented yet.'] },
-    specHolder: { title: 'Spec Holder', instructions: ['You will receive the private brief when gameplay is implemented.', 'The game puzzles are not implemented yet.'] },
-    programmer: { title: 'Programmer', instructions: ['You will receive constrained code panels when gameplay is implemented.', 'The game puzzles are not implemented yet.'] },
+    host: { title: 'Host', instructions: ['You control the lobby and start the round.', 'Panel titles are shared; each player receives their own private content.'] },
+    specHolder: { title: 'Spec Holder', instructions: ['Read each private brief and explain the goal to the Programmer.', 'Your brief, examples and checklist are hidden from the Programmer.'] },
+    programmer: { title: 'Programmer', instructions: ['Edit only the marked slot in each panel.', 'The code is hidden from the Spec Holder; ask for the rule in chat or aloud.'] },
   };
-  return { role, ...views[role] };
+  return { role, ...views[role], panels: panels || [] };
 }
 
 // Build the HTTP/WebSocket backend without listening until the caller starts it.
@@ -55,6 +59,8 @@ function createServer(options = {}) {
   const httpServer = http.createServer(app);
   const wss = new WebSocket.Server({ noServer: true, maxPayload: MAX_FRAME_BYTES * 2 });
   const connections = new Set();
+  // One in-flight check per room; released after success, rejection or failure.
+  const checksInFlight = new Set();
   let heartbeatTimer;
   let closing = false;
 
@@ -137,6 +143,29 @@ function createServer(options = {}) {
     if (Object.keys(payload).some((key) => !allowed.includes(key))) throw new LobbyError('bad_request', 'unexpected_payload_field');
   }
 
+  // Require exact slot identities and bounded string edits. The panel comes from
+  // the room's private selection, so language and grammar cannot be supplied by
+  // the client.
+  function validateCheckPayload(panel, payload) {
+    if (typeof payload.panelId !== 'string' || !payload.panelId) throw new LobbyError('bad_request', 'invalid_panel_id');
+    if (typeof payload.checkId !== 'string' || !CHECK_ID_PATTERN.test(payload.checkId)) throw new LobbyError('bad_request', 'invalid_check_id');
+    const edits = payload.edits;
+    if (!edits || typeof edits !== 'object' || Array.isArray(edits)) throw new LobbyError('bad_request', 'invalid_edits');
+    const slotIds = panel.slots.map((slot) => slot.slotId);
+    const keys = Object.keys(edits);
+    if (keys.length !== slotIds.length || keys.some((key) => !slotIds.includes(key))) {
+      throw new LobbyError('bad_request', 'invalid_edits');
+    }
+    const clean = {};
+    for (const slotId of slotIds) {
+      const text = edits[slotId];
+      if (typeof text !== 'string') throw new LobbyError('bad_request', 'invalid_edits');
+      if (Buffer.byteLength(text, 'utf8') > MAX_EDIT_BYTES) throw new LobbyError('payload_too_large', 'edit_exceeds_1_kib');
+      clean[slotId] = text;
+    }
+    return clean;
+  }
+
   // Verify socket ownership, room identity, and round freshness before an action.
   function boundState(connection, envelope) {
     const bound = connection.bound;
@@ -168,7 +197,8 @@ function createServer(options = {}) {
       participantId: participant.participantId,
       resumeToken: participant.resumeToken,
       lobbyState: state,
-      roleView: roleView(participant.role),
+      // Resume reuses the room's stored panels; it never selects new ones.
+      roleView: roleView(participant.role, registry.panelContentFor(participant.participantId)),
     };
     clearTimeout(connection.handshakeTimer);
     connection.handshakeTimer = null;
@@ -178,7 +208,7 @@ function createServer(options = {}) {
   }
 
   // Validate a frame, handle cached retries, then dispatch the permitted lobby action.
-  function handleMessage(connection, data, isBinary) {
+  async function handleMessage(connection, data, isBinary) {
     const withinRate = takeRateSlot(connection);
     if (data.length > MAX_FRAME_BYTES) {
       sendError(connection, null, withinRate ? 'payload_too_large' : 'rate_limited', withinRate ? 'frame_exceeds_32_kib' : 'message_rate_exceeded', !withinRate);
@@ -284,6 +314,41 @@ function createServer(options = {}) {
           sendReply(connection, envelope, 'heartbeat_ack', { serverTime: Date.now() }, before);
           return;
         }
+        case 'submit_check': {
+          assertPayloadKeys(envelope.payload, ['panelId', 'checkId', 'edits']);
+          const participant = before.participants.find((p) => p.participantId === connection.bound.participantId);
+          // Only the Programmer may submit; the host and Spec Holder never own edits.
+          if (!participant || participant.role !== 'programmer') throw new LobbyError('wrong_role', 'programmer_only_action');
+          // Resolve the panel from this room's stored selection before trusting any ID.
+          const panel = registry.findRoundPanel(connection.bound.roomId, envelope.roundNo, envelope.payload.panelId);
+          const edits = validateCheckPayload(panel, envelope.payload);
+          const roomId = connection.bound.roomId;
+          // An identical retry of a still-pending request waits for the original
+          // completion instead of receiving check_busy or overwriting its reply.
+          if (connection.inflight.has(envelope.id)) {
+            if (connection.inflight.get(envelope.id) === fingerprint) return;
+            throw new LobbyError('bad_request', 'duplicate_request_id');
+          }
+          if (checksInFlight.has(roomId)) throw new LobbyError('check_busy', 'check_already_running', true);
+          checksInFlight.add(roomId);
+          connection.inflight.set(envelope.id, fingerprint);
+          try {
+            // Yield once so a genuinely overlapping submission observes the guard.
+            await new Promise((resolve) => setImmediate(resolve));
+            const verdict = checkPanel(panel, edits);
+            sendReply(connection, envelope, 'check_result', {
+              panelId: panel.panelId,
+              checkId: envelope.payload.checkId,
+              category: verdict.category,
+              normalizedMessage: verdict.normalizedMessage,
+              chanceConsumed: false,
+            }, before);
+          } finally {
+            checksInFlight.delete(roomId);
+            connection.inflight.delete(envelope.id);
+          }
+          return;
+        }
         default:
           throw new LobbyError('bad_request', 'unsupported_message_type');
       }
@@ -292,15 +357,15 @@ function createServer(options = {}) {
     }
   }
 
-  // Select the recipient’s own station description for both replies and broadcasts.
+  // Select the recipient’s own station description and private panel projection.
   function roleViewFor(state, participantId) {
     const participant = state.participants.find((p) => p.participantId === participantId);
-    return roleView(participant?.role || 'host');
+    return roleView(participant?.role || 'host', registry.panelContentFor(participantId));
   }
 
   // Unauthenticated sockets have one absolute deadline, even after rejected requests.
   wss.on('connection', (ws) => {
-    const connection = { ws, bound: null, cache: new Map(), messageTimes: [], lastMessageAt: Date.now(), lastPingAt: 0 };
+    const connection = { ws, bound: null, cache: new Map(), inflight: new Map(), messageTimes: [], lastMessageAt: Date.now(), lastPingAt: 0 };
     if (connections.size >= maxConnections) {
       ws.close(1013, 'server busy');
       return;
@@ -310,7 +375,7 @@ function createServer(options = {}) {
       if (!connection.bound && ws.readyState !== WebSocket.CLOSED) ws.terminate();
     }, handshakeTimeoutMs);
     connection.handshakeTimer.unref?.();
-    ws.on('message', (data, isBinary) => handleMessage(connection, data, isBinary));
+    ws.on('message', (data, isBinary) => { void handleMessage(connection, data, isBinary); });
     ws.on('close', () => {
       clearTimeout(connection.handshakeTimer);
       connection.handshakeTimer = null;

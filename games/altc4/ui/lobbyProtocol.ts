@@ -35,10 +35,50 @@ export interface LobbyState {
   round: { roundNo: number; outcome: 'defused' | 'detonated' | null } | null;
 }
 
+// Public panel metadata plus the fields a given role is allowed to receive.
+// A union keeps the two private shapes distinct without importing server data.
+export interface PublicPanelView {
+  panelId: string;
+  title: string;
+  language: PuzzleLanguage;
+  difficulty: 'easy' | 'moderate';
+}
+
+export interface SpecHolderPanelView extends PublicPanelView {
+  brief: string;
+  checklist: string[];
+}
+
+export interface ProgrammerSlotView {
+  slotId: string;
+  grammar: string;
+  grammarSummary: string;
+  initialEdit: string;
+}
+
+export interface ProgrammerPanelView extends PublicPanelView {
+  template: string;
+  slots: ProgrammerSlotView[];
+}
+
+export type PanelView = PublicPanelView | SpecHolderPanelView | ProgrammerPanelView;
+
 export interface RoleView {
   role: AssignedRole;
   title: string;
   instructions: string[];
+  // Empty in the lobby; populated privately for the role while in a round.
+  panels: PanelView[];
+}
+
+// Private, correlated result of one submit_check. Phase 3 never spends a chance.
+export interface CheckResult {
+  panelId: string;
+  checkId: string;
+  requestId: string;
+  category: 'correct' | 'incorrect' | 'unsupported_edit' | 'checker_failure';
+  normalizedMessage: string;
+  chanceConsumed: boolean;
 }
 
 export interface LobbyError {
@@ -55,6 +95,7 @@ export interface LobbyView {
   status: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
   error: LobbyError | null;
   resumed: boolean;
+  lastCheckResult: CheckResult | null;
 }
 
 export interface LobbySession {

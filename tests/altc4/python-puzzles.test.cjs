@@ -11,8 +11,10 @@ require.extensions['.ts'] = (module, filename) => {
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
   module._compile(output.outputText, filename);
 };
+// The combined catalog now holds all three languages; these checks stay
+// scoped to the Python content they were written for.
 function loadCatalog() {
-  return require('../../games/altc4/data/puzzles.ts').puzzles;
+  return require('../../games/altc4/data/puzzles.ts').puzzles.filter((panel) => panel.language === 'python');
 }
 
 if (process.argv.includes('--json')) {

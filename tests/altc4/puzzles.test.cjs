@@ -1,0 +1,143 @@
+/**
+ * Alt+C4 Phase 3 catalog tests: coverage, selection and role projections.
+ *
+ * Build first: npm run altc4:server:build
+ * These modules are server-only; private answers must never appear in a
+ * projection or in any frontend bundle.
+ *
+ * Run: node --test tests/altc4/puzzles.test.cjs
+ */
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+
+const { puzzles } = require('../../dist-server/games/altc4/data/puzzles.js');
+const {
+  CatalogError,
+  CONCEPTS_PER_LANGUAGE,
+  programmerPanelView,
+  publicPanelView,
+  selectPanels,
+  specHolderPanelView,
+  validateLanguageCatalog,
+} = require('../../dist-server/games/altc4/server/puzzles.js');
+const { LobbyError, LobbyRegistry } = require('../../dist-server/games/altc4/server/lobby.js');
+
+const LANGUAGES = ['java', 'cpp', 'python'];
+
+test('each language has 20 concepts with A/B variants, 15 easy and 5 moderate', () => {
+  for (const language of LANGUAGES) {
+    assert.deepEqual(validateLanguageCatalog(language), [], `${language} catalog must be valid`);
+    const entries = puzzles.filter((panel) => panel.language === language);
+    assert.equal(entries.length, CONCEPTS_PER_LANGUAGE * 2, `${language} needs 40 variants`);
+    assert.equal(new Set(entries.map((panel) => panel.panelId)).size, entries.length);
+
+    const byConcept = new Map();
+    for (const panel of entries) {
+      assert.match(panel.panelId, new RegExp(`^${language}-p\\d{2}-[ab]$`));
+      assert.equal(panel.validationKind, `${language}:${panel.conceptId}`);
+      // The editable marker must be the only replaceable part of the template.
+      const slot = panel.slots[0];
+      assert.equal(panel.template.split(`[[${slot.slotId}]]`).length, 2, panel.panelId);
+      assert.ok(panel.fixtures.length >= 2, panel.panelId);
+      assert.notEqual(slot.initialEdit, panel.referenceEdits.edit, panel.panelId);
+      const variants = byConcept.get(panel.conceptId) || [];
+      variants.push(panel);
+      byConcept.set(panel.conceptId, variants);
+    }
+    assert.equal(byConcept.size, CONCEPTS_PER_LANGUAGE);
+    assert.equal([...byConcept.values()].filter(([panel]) => panel.difficulty === 'easy').length, 15);
+    assert.equal([...byConcept.values()].filter(([panel]) => panel.difficulty === 'moderate').length, 5);
+  }
+});
+
+test('selectPanels picks distinct concepts and only the requested language for counts 2-5', () => {
+  for (const language of LANGUAGES) {
+    for (let count = 2; count <= 5; count += 1) {
+      const selected = selectPanels(language, count);
+      assert.equal(selected.length, count, `${language} x${count}`);
+      assert.equal(new Set(selected.map((panel) => panel.conceptId)).size, count, 'one variant per concept');
+      assert.ok(selected.every((panel) => panel.language === language), 'language is respected');
+      // Every selected definition is a complete authored panel.
+      assert.ok(selected.every((panel) => panel.referenceEdits.edit && panel.fixtures.length));
+    }
+  }
+});
+
+test('selection is rejectable when the catalog cannot satisfy the round', () => {
+  const broken = puzzles.map((panel) =>
+    panel.language === 'java' && panel.panelId === 'java-p02-a'
+      ? { ...panel, template: panel.template.replace('[[edit]]', '[[other]]') }
+      : panel,
+  );
+  assert.ok(validateLanguageCatalog('java', broken).some((problem) => problem.includes('marker')));
+  assert.throws(() => selectPanels('java', 2, Math.random, broken), CatalogError);
+  assert.throws(() => selectPanels('python', 21, Math.random, broken), CatalogError);
+});
+
+test('role projections select fields explicitly and omit every secret', () => {
+  for (const panel of puzzles) {
+    const publicView = publicPanelView(panel);
+    assert.deepEqual(Object.keys(publicView).sort(), ['difficulty', 'language', 'panelId', 'title']);
+    assert.equal(JSON.stringify(publicView).includes(panel.brief), false);
+
+    const spec = specHolderPanelView(panel);
+    assert.equal(spec.brief, panel.brief);
+    assert.deepEqual([...spec.checklist], [...panel.checklist]);
+    // The Spec Holder never sees code, references or fixtures.
+    assert.equal('template' in spec, false);
+    assert.equal('slots' in spec, false);
+    assert.equal('referenceEdits' in spec, false);
+    assert.equal('fixtures' in spec, false);
+    assert.equal('originalBugExplanation' in spec, false);
+
+    const programmer = programmerPanelView(panel);
+    assert.equal(programmer.template, panel.template);
+    assert.deepEqual(
+      programmer.slots.map((slot) => slot.slotId),
+      panel.slots.map((slot) => slot.slotId),
+    );
+    // The Programmer never receives the manual, answers or expected results.
+    assert.equal('brief' in programmer, false);
+    assert.equal('checklist' in programmer, false);
+    assert.equal('referenceEdits' in programmer, false);
+    assert.equal('fixtures' in programmer, false);
+    assert.equal('originalBugExplanation' in programmer, false);
+    const wire = JSON.stringify(programmer);
+    assert.equal(wire.includes(panel.referenceEdits.edit) && panel.referenceEdits.edit.length > 2, false);
+  }
+});
+
+test('a broken catalog leaves the lobby unstarted', () => {
+  const broken = puzzles.filter((panel) => panel.language === 'java' && panel.conceptId !== 'P01');
+  let counter = 0;
+  const registry = new LobbyRegistry({
+    roomId: () => 'room-1',
+    participantId: () => `participant-${++counter}`,
+    joinCode: () => 'ABC234',
+    resumeToken: () => `token-${'x'.repeat(40)}-${counter}`,
+    choosePlayerRoles: () => ['specHolder', 'programmer'],
+    baseUrl: 'http://localhost:3000',
+    catalog: broken,
+  });
+  const host = registry.createRoom('Host');
+  registry.joinRoom('ABC234', 'Spec');
+  registry.joinRoom('ABC234', 'Programmer');
+  const players = registry.getState(host.roomId).participants.filter((p) => p.slot === 'player');
+  // Bind both players so the start gate can pass; hosts are bound on create.
+  registry.bindSocket(host.participantId, 'host-socket');
+  for (const player of players) {
+    registry.bindSocket(player.participantId, `socket-${player.participantId}`);
+    registry.setReady(player.participantId, true);
+  }
+
+  assert.throws(
+    () => registry.startRound(host.participantId),
+    (error) => error instanceof LobbyError && error.code === 'not_joinable' && error.message === 'catalog_unavailable',
+  );
+  const state = registry.getState(host.roomId);
+  assert.equal(state.phase, 'lobby', 'failed preparation must not enter inRound');
+  assert.equal(state.round, null, 'failed preparation must not advance the round');
+  assert.equal(state.canStart, true, 'the room must still be startable after fixing content');
+});

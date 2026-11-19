@@ -11,7 +11,7 @@ const languages: Array<{ value: PuzzleLanguage; label: string }> = [
 // Own the host connection and render room creation, the placeholder lobby, or role shell.
 export function HostLobby({ onExit }: { onExit?: () => void }) {
   const [client] = useState(() => new LobbyClient());
-  const [view, setView] = useState<LobbyView>({ state: null, roleView: null, participantId: null, status: 'idle', error: null, resumed: false });
+  const [view, setView] = useState<LobbyView>({ state: null, roleView: null, participantId: null, status: 'idle', error: null, resumed: false, lastCheckResult: null });
   const [endpoint, setEndpoint] = useState(defaultHostEndpoint);
   const [displayName, setDisplayName] = useState('Host');
   const [busy, setBusy] = useState(false);
@@ -67,7 +67,7 @@ export function HostLobby({ onExit }: { onExit?: () => void }) {
 // Join or resume this tab’s player identity and render only its assigned station.
 export function PlayerLobby() {
   const [client] = useState(() => new LobbyClient());
-  const [view, setView] = useState<LobbyView>({ state: null, roleView: null, participantId: null, status: 'idle', error: null, resumed: false });
+  const [view, setView] = useState<LobbyView>({ state: null, roleView: null, participantId: null, status: 'idle', error: null, resumed: false, lastCheckResult: null });
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<LobbyError | null>(null);
   const [displayName, setDisplayName] = useState('');

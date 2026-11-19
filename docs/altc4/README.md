@@ -32,15 +32,17 @@ not a delivery guarantee. Available development hours have not been established.
 | T3 Spec Holder UI | Live role shell and static mockup; gameplay unfinished | Phase 5 |
 | T4 Programmer UI | Live role shell and static mockup; editor/gameplay unfinished | Phase 5 |
 | T5 In-Game Text Chat | Not implemented; optional pending a scope decision | Phase 8, if chosen |
-| T6 Server-Side Checking | Started: 20 Python concepts with two variants each; checker, projections and network integration remain unimplemented | Phase 3 server component, integrated in Phase 4 |
+| T6 Server-Side Checking | Implemented and verified: 20 concepts × A/B in Java, C++, Python; catalog validation, role projections, bounded checker and socket integration; on-screen gameplay remains Phase 5 | Phase 3 server component, integrated in Phase 4 |
 | T7 Defuse & Detonate | Not started | Phase 4 |
 | T8 Results & Replay | Not started; manual lobby reconfiguration supersedes automatic role swapping | Phase 6 |
 
 Phase 1 (`7b298cf`) supplied contracts, static interface studies and build
 integration. Phase 2 (`9f611dc`) supplied real rooms, settings, readiness, random
 complementary roles and token-based identity resume. Cleanup (`c85358c`) simplified
-lobby code, added comments and corrected the handoff. Phase 3 now has starter puzzle
-data only; its server checking component is incomplete.
+lobby code, added comments and corrected the handoff. Phase 3 now supplies the
+complete trilingual catalog, catalog validation, stable panel selection, private
+role projections, the bounded checker and the `submit_check` socket action. It still
+does not supply time, chances, panel progress, outcomes or gameplay screens.
 Native Tauri, the physical three-device exit check, teammate lobby adoption and
 approval of provisional artwork/defaults remain open. Automated checks do not
 establish those external approvals or hardware checks.
@@ -93,6 +95,60 @@ The payload names and function boundaries below make the next implementation
 concrete; they are **proposed Phase 3 interfaces**, not existing APIs. Additional
 parser limits below are recommendations. No dependencies need to be added to
 start the catalog, projections or Node rule tests.
+
+### Phase 3 implementation status (November 19, 2026)
+
+Implemented on `altc4-server-side-checking`; see the evidence section below for
+commands and results.
+
+- **Content.** `java.ts` and `cpp.ts` now contain the same 20 concepts as the
+  Python catalog, each with A/B variants (15 easy, five moderate). Java templates
+  are complete methods with Java declarations and `&&`; C++ templates use
+  `std::vector<int>`, `bool`, and one explicit `size_t`→`int` conversion. Every
+  variant has a stable panel ID, manual brief/examples, editable slot, starting
+  edit, private reference edit, private fixtures and a bug explanation. The
+  approved draft supplied the shared concept list and rules; the actual Java/C++
+  code and fixtures were adapted and then executed through the checker tests.
+- **Selection and projections.** `server/puzzles.ts` validates a language catalog,
+  selects distinct concepts with at most one variant each, and returns explicit
+  public/Spec-Holder/Programmer views. The room stores the selected private panel
+  objects when a round starts; snapshots, broadcasts and resume reuse that stored
+  selection. Selection is prepared before `startRound` mutates the room, so a
+  broken catalog returns `not_joinable/catalog_unavailable` and leaves the lobby
+  unstarted. Hosts receive public metadata only.
+- **Checker.** `server/checker.ts` is a pure `checkPanel(panel, edits)` boundary.
+  It validates the exact slot set, parses one slot grammar, and evaluates a trusted
+  authored model against every private fixture. Verdict categories are `correct`,
+  `incorrect`, `unsupported_edit` and `checker_failure`; an out-of-range indexed
+  candidate is `incorrect`, a malformed fixture or unknown model is a failure.
+  Nothing compiles or interprets the template, and no `eval`/`Function`/`vm` is used.
+- **Grammar actually enabled.** Operator slots accept exactly one listed
+  comparison (`== != < <= > >=`) or arithmetic (`+ - *`) token, ignoring
+  surrounding spaces. Expression slots accept non-negative decimal integers,
+  the atoms the slot lists (`n` or `i`), `+`, `-`, parentheses and whitespace.
+  No multiplication, indexing, member access, call, sign, suffix, hex, newline or
+  boolean spelling is enabled. **This is narrower than the illustrative grammar
+  in the specification:** the `values[0|1]` index production and `a.length` atom
+  are not needed by any authored panel, so they are not enabled and are tested as
+  unsupported. Bounds: 1 KiB slot text at the transport, 1,024 characters in the
+  pure checker, 128 tokens, 16 nested parentheses, literals and intermediate
+  expression values within −10,000…10,000. This is a documented, tested extension
+  decision rather than a second grammar.
+- **Submission.** `submit_check {panelId, checkId, edits}` is routed through the
+  existing bound envelope. It requires the authenticated Programmer, `inRound`, a
+  panel from this room's selection and exact slot IDs with string edits. Rejections
+  use `wrong_role`, `stale_round`, `bad_request`, `payload_too_large` or
+  `check_busy`. One check per room is in flight; the guard is released in a
+  `finally` block. An identical same-socket retry while pending is ignored until
+  the original completes; changed content under a pending ID is rejected. Reply:
+  `check_result {panelId, checkId, requestId, category, normalizedMessage,
+  chanceConsumed:false}`. The identical-response cache still covers completed
+  retries. There is no timer, chance or progress effect in Phase 3.
+- **Delivery.** Each recipient's `roleView` carries its own `panels` projection on
+  handshake, resume, start and room broadcast. The Spec Holder receives brief and
+  checklist; the Programmer receives template and slots; the host receives public
+  metadata. `lobbyClient.ts` retains the latest `check_result` and sends
+  `submit_check` over the existing socket.
 
 ### Files and responsibilities
 
@@ -307,14 +363,15 @@ two starter definitions have been removed.
 Read `P01` from top to bottom: the variants' `brief` and `examples` provide the
 Spec Holder's instructions; `template` and `slot` describe the Programmer's view;
 `referenceEdit` and `fixtures` stay on the server. The `[[edit]]` marker names
-the part the Programmer can change. The future checker and role projections must
-enforce those boundaries; comments alone do not filter a network payload.
+the part the Programmer can change. The checker and role projections enforce
+those boundaries; comments alone do not filter a network payload.
 
-For the next exercise, adapt `P01` to Java or C++. Include both variants, a
-language-specific template, a known correct edit, and private examples covering
-zero and negative inputs. The current `java.ts` and `cpp.ts` files contain only
-imports; they are not yet part of the combined catalog. The behavior models and
-checker still need to be implemented for every supported language.
+This exercise is complete: `java.ts` and `cpp.ts` now hold the full 20-concept
+catalogs with both variants, language-specific templates, known correct edits
+and private examples covering zero, negatives, empty arrays and boundaries. They
+are included in the combined catalog. Treat `P01` as the smallest reading
+reference; the checker tests execute every variant's starting and reference edit
+for every language.
 
 Check the standalone file using the already installed compiler:
 
@@ -464,6 +521,103 @@ Planned messages include `state_tick`, `panel_update`, `round_paused`,
 Test controlled time, duplicate/solved/stale submissions, checks racing expiry,
 pause ordering, consistent broadcasts and exactly-once outcomes, then a live round.
 
+#### Phase 4 implementation plan (proposed, not implemented)
+
+**Confirmed requirements this plan must satisfy.** The host's configured duration
+drives one server deadline; time continues while a check is running; the bomb is
+defused only when every selected panel is solved strictly before expiry; zero
+time or exhausted chances detonates; a disconnect pauses the round and restored
+progress must be possible; there is exactly one terminal outcome per round; and a
+round is followed by a manual return to the lobby. The ordering rules already
+recorded above—discard at/after expiry without cost, deduplicate before any
+chance/progress mutation, solve-once, reject stale mutations—are also inputs.
+
+**Provisional choices for Jeff to decide (not approved).**
+
+1. **Chance scope — please confirm.** The confirmed requirement says “three
+   chances.” The proposed reading is one **shared room-wide pool of three** across
+   all panels and both players, not three per player or three per panel. This
+   needs an explicit decision before chance code is written.
+2. Which results cost a chance: proposed only a checked `incorrect`; unsupported,
+   malformed, internal failure, duplicate, solved-panel resubmission and timeout
+   rejection cost none.
+3. Panel progression: proposed exactly one `active` panel at a time, remaining
+   panels `locked`, a solved panel never reactivates. This is a design choice, not
+   a confirmed requirement; “several panels per bomb” alone does not settle it.
+4. Pause trigger and grace: proposed automatic pause when a bound participant
+   disconnects, 45-second grace, then abandonment; the host may also pause/resume.
+   Grace duration and host control are provisional.
+5. Tick cadence: proposed a server broadcast at least four times per second with
+   whole-second remaining time; clients render but never author time.
+6. Whether an incorrect attempt removes the panel's draft or only the chance; the
+   Phase 5 editor decision can follow, but the server must state what survives.
+
+**Order of work.**
+
+1. **Round state machine, no transport.** Add `games/altc4/server/round.ts` with an
+   injected monotonic clock (`now()`), `RoundState` (round number, `deadlineAt`,
+   `remainingMs` while paused, `chancesLeft`, per-panel `locked|active|solved|failed`,
+   `outcome: 'defused'|'detonated'|null`, revision counter) and pure transitions:
+   `start`, `tick`, `recordCheck`, `pause`, `resume`, `finish`. Return new state
+   rather than mutating call sites. No checker or socket calls yet.
+2. **Tests-first for lifecycle.** Add `tests/altc4/round.test.cjs` with a fake clock:
+   defuse on the last panel before expiry, detonate at exactly the deadline, one
+   outcome only, reject mutations after a terminal state, chance exhaustion, and
+   locked-panel rejection. This is the first concrete Phase 4 task.
+3. **Bind rounds to rooms.** Extend `LobbyRegistry` so `startRound` creates the
+   round from the Phase 3 `roundPanels` selection and configured duration. Keep the
+   private panel objects on the round/room; expose participant-checked round and
+   panel views. A catalog or round-construction failure still leaves the lobby
+   unstarted. Do not reroll panels on resume or tick.
+4. **Submission ledger and checks.** Extend the `submit_check` path to consult a
+   round-scoped `checkId` ledger before any mutation. Run `checkPanel`; apply the
+   result only if it completes strictly before the deadline (using the round's
+   clock). Map `correct` to panel progress, checked `incorrect` to one chance, and
+   others to no cost. Return `chanceConsumed` truthfully and add
+   `timeout_rejected` for late work. Solved-panel submissions are idempotent no-ops.
+5. **Pause/resume and pending checks.** Pause freezes remaining time; reject new
+   checks as `round_paused`; buffer a pending result with its panel revision and
+   apply it on resume only if the same round/panel is still current. Discard buffers
+   when the round ends. Reuse the existing heartbeat/disconnect path rather than
+   adding a second presence system. Restoration of client drafts remains Phase 6;
+   Phase 4 restores server time, chances and panel states.
+6. **Public state and messages.** Extend the public `LobbyState`/role views with
+   `remainingSec`, `chancesLeft`, and panel summaries
+   `{panelId,title,language,state,solvedByRole?,lastResultCategory?}`. Add
+   `state_tick`, `panel_update`, `round_paused`, `round_resumed`, `round_ended` and
+   client actions `pause`/`resume_round`. Keep private briefs/code in the role
+   projection; never put references or fixtures on a tick. `return_to_lobby` can
+   wait for Phase 6 if its lifecycle rules are not settled.
+7. **Client types and plain views.** Extend `lobbyProtocol.ts` and `lobbyClient.ts`
+   for the new ticks/results and actions. Rendering the timer, chances and panel
+   list belongs to Phase 5; Phase 4 needs correct state and a socket-level
+   demonstration, not final artwork.
+8. **Network coverage and documentation.** Extend socket tests for ticks, pause
+   ordering, duplicate submissions, a check racing expiry, and broadcast
+   consistency; run `altc4:verify`; update this file and the Phase 4 task status.
+
+**Likely files.** New: `games/altc4/server/round.ts`, `tests/altc4/round.test.cjs`.
+Changed: `games/altc4/server/lobby.ts`, `server/index.js`, `lobbyProtocol.ts`,
+`lobbyClient.ts`, `tests/altc4/checking.network.test.cjs`, this guide. Phase 5 owns
+`ui/HostRound.tsx`, `ui/SpecHolderRound.tsx`, `ui/ProgrammerRound.tsx`.
+
+**Dependencies on Phase 3.** `checkPanel`'s four categories and safe messages;
+`findRoundPanel`'s room/round authorization; the stored `roundPanels` selection;
+the one-check-in-flight guard (must stay alongside the new round ledger); the
+`check_result` correlation shape; and explicit role projections (restored private
+views must reuse them). Phase 3 deliberately has no chance side effects, so the
+ledger lands before chance mutation, not after.
+
+**Tests to add.** Controlled clock: expiry boundary at exactly 0 ms, check racing
+pause and expiry, one outcome under repeated calls, chance exhaustion, solved-panel
+resubmission, locked panel, duplicate `checkId` across sockets, stale round, resume
+after pause, and broadcast state agreeing across both players and the host. Then a
+live socket round from start to one outcome.
+
+**Unresolved before implementation.** Chance scope (item 1 above), whether a pause
+is automatic or host-triggered, pause grace, active-panel sequencing, tick payload
+shape, and how `return_to_lobby` interacts with the still-teammate-owned lobby.
+
 ### Phase 5: complete gameplay screens — T3/T4
 
 Depends on real content/round state and visual review. Suggested new modules under
@@ -606,6 +760,48 @@ code-fence balance, removal of stale document references and `git diff --check`.
 Pre-existing `.gitignore` and `package-lock.json` edits were preserved byte for byte.
 Application tests were not rerun for these documentation/comment-only edits.
 
+### Phase 3 implementation verification (November 19, 2026)
+
+All commands ran from the repository root on Node 24.19.0.
+
+- `npm run altc4:server:build` and `npm run altc4:typecheck` passed (frontend and
+  server TypeScript, strict).
+- The standalone catalog compile
+  (`tsc --noEmit --strict … games/altc4/data/puzzles.ts`) passed.
+- `node tests/altc4/python-puzzles.test.cjs` passed; its fixture script reported
+  `106 reference fixtures passed; all 40 starting edits were caught`.
+- `npm run altc4:server:test` passed all **36** tests: 8 acceptance, 4 adversarial,
+  4 limit, 40-panel Python catalog checks, plus the new catalog/projection (5),
+  checker (7) and socket-checking (6) tests. The new tests exercise every variant’s
+  starting and reference edit in all three languages, documented equivalents,
+  unsupported tokens, token/depth limits, out-of-range candidates, internal
+  failures, selection counts 2–5, role privacy, failed catalog preparation, real
+  Java/C++/Python socket submissions, wrong role, stale/malformed/oversized
+  requests, `check_busy` and its release, pending retry handling, resume stability
+  and room isolation.
+- `npm run altc4:verify` exited 0. It covered both typechecks, server/player/host
+  builds, CSS smoke, the host lifecycle Vitest, CommonJS server smoke, the 36
+  backend tests, static viewport QA at 390×844 and 1280×720, and live multi-context
+  lobby QA (configuration, readiness, roles, start, third-player rejection,
+  unauthorized action, reload resume). Playwright Chromium was not installed at
+  first; `npx playwright install chromium` fetched the headless shell for this
+  run. That browser cache is generated tooling, not a repository change.
+- Privacy spot checks: the frontend `dist` bundles contain none of
+  `referenceEdits`, `originalBugExplanation`, `catalog_unavailable` or
+  `sumTwoValues`, and neither Vite config allows `games/altc4/data`
+  (`fs.allow` lists only each app directory, `games/altc4/ui` and `node_modules`).
+  Socket tests inspect both role payloads and public broadcasts.
+- `git diff --check` passed.
+
+**Remaining limitations.** Phase 3 has no timer, chance cost, panel progress or
+outcome logic, and no gameplay screens: players receive correct private content but
+the existing role shells do not render the panels. The 2-second soft/5-second hard
+budget is measured after a synchronous check; it cannot preempt a runaway loop. The
+parser bounds and fixture models define this authored puzzle set, not general Java,
+C++ or Python correctness. Native Tauri behavior, the three-device physical check,
+teammate lobby adoption and artwork approval remain unverified. The untracked
+learning guide `phase3-plain-english.md` was preserved; only this guide was updated.
+
 ### Phase 3 starter checkpoint (historical)
 
 Added the typed Python panel in `games/altc4/data/puzzles.ts` on
@@ -631,8 +827,9 @@ The Python catalog now has 20 concepts with two variants each in
 `games/altc4/data/python-catalog.ts`. The two earlier starter panels were removed
 when `python.ts` was deleted. Each draft variant has a stable panel ID, concept ID, difficulty,
 Spec Holder text, a locked template, an initial edit, a reference edit, and
-private fixtures. Java and C++ content remains for Jeff to write; their starting
-files contain only imports.
+private fixtures. (Historical note: at this checkpoint Java and C++ contained only
+imports; both catalogs were completed and verified in the Phase 3 implementation
+above.)
 
 The catalog is still content data, not a completed checker or playable manual.
 Before using it in a round, implement and test the necessary grammar and trusted
@@ -656,3 +853,13 @@ TypeScript checks passed. The catalog fixture check passed 106 reference cases
 and detected the starting bug in each of the 40 variants. The server test suite
 passed with local network access. These checks do not establish that the future
 checker accepts the intended grammar or that the puzzles require communication.
+
+### Checker review fixes (November 20, 2026)
+
+The P15 fixtures now include `n = 1`, `2`, and `100` for both variants in all
+three languages, catching edits that only match the previous examples. P08 models
+Python's in-range negative indexes while retaining Java/C++ bounds. Comparison
+and arithmetic-operator slots reject line breaks and other unsupported whitespace.
+Regression tests cover all three cases. `npm run altc4:verify` passed, including
+39 server tests and browser checks; the separate Python fixture check passed 112
+cases. Phase 4 remains unimplemented.

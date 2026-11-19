@@ -638,6 +638,9 @@ const concepts: readonly PythonConcept[] = [
         referenceEdit: "i",
         fixtures: [
           { input: { n: 4 }, expected: 6 },
+          { input: { n: 1 }, expected: 0 },
+          { input: { n: 2 }, expected: 1 },
+          { input: { n: 100 }, expected: 4950 },
           { input: { n: 0 }, expected: 0 },
         ],
       },
@@ -647,6 +650,9 @@ const concepts: readonly PythonConcept[] = [
         referenceEdit: "i + 1",
         fixtures: [
           { input: { n: 4 }, expected: 10 },
+          { input: { n: 1 }, expected: 1 },
+          { input: { n: 2 }, expected: 3 },
+          { input: { n: 100 }, expected: 5050 },
           { input: { n: 0 }, expected: 0 },
         ],
       },

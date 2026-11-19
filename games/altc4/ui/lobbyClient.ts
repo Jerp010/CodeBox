@@ -1,4 +1,4 @@
-import type { Envelope, LobbyError, LobbySession, LobbyState, LobbyView, RoleView } from './lobbyProtocol';
+import type { CheckResult, Envelope, LobbyError, LobbySession, LobbyState, LobbyView, RoleView } from './lobbyProtocol';
 
 export const LOBBY_SESSION_KEY = 'altc4.session.v1';
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -52,6 +52,7 @@ export class LobbyClient {
   private roleView: RoleView | null = null;
   private participantId: string | null = null;
   private error: LobbyError | null = null;
+  private lastCheckResult: CheckResult | null = null;
   private resumed = false;
   private stopped = false;
   private heartbeatTimer: number | null = null;
@@ -111,6 +112,12 @@ export class LobbyClient {
     await this.request('start_round', {});
   }
 
+  // Submit the Programmer's slot edits. The checkId defaults to a fresh request
+  // ID but stays a separate identifier for later round deduplication.
+  async submitCheck(panelId: string, edits: Record<string, string>, checkId = this.nextRequestId()): Promise<void> {
+    await this.request('submit_check', { panelId, checkId, edits });
+  }
+
   // Stop reconnect/heartbeat work and reject requests when the owning screen unmounts.
   stop(): void {
     this.stopped = true;
@@ -129,7 +136,7 @@ export class LobbyClient {
 
   // Expose the current rendering state without including the private resume credential.
   private snapshot(): LobbyView {
-    return { state: this.state, roleView: this.roleView, participantId: this.participantId, status: this.status, error: this.error, resumed: this.resumed };
+    return { state: this.state, roleView: this.roleView, participantId: this.participantId, status: this.status, error: this.error, resumed: this.resumed, lastCheckResult: this.lastCheckResult };
   }
 
   // Notify every screen subscribed to this client’s current view.
@@ -319,6 +326,10 @@ export class LobbyClient {
     if (typeof envelope.roundNo === 'number') this.roundNo = envelope.roundNo;
     if (payload.roleView && typeof payload.roleView === 'object') this.roleView = payload.roleView as RoleView;
     if (typeof payload.participantId === 'string') this.participantId = payload.participantId;
+    // Check results are private replies; keep the latest for the Programmer view.
+    if (envelope.type === 'check_result' && typeof payload.category === 'string') {
+      this.lastCheckResult = payload as unknown as CheckResult;
+    }
     if (typeof payload.resumeToken === 'string') {
       this.resumeToken = payload.resumeToken;
       this.storeSession();

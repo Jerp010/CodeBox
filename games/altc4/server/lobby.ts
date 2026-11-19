@@ -1,3 +1,15 @@
+import type { PuzzleDefinition } from '../data/types';
+import {
+  CatalogError,
+  programmerPanelView,
+  publicPanelView,
+  selectPanels,
+  specHolderPanelView,
+  type ProgrammerPanelView,
+  type PublicPanelView,
+  type SpecHolderPanelView,
+} from './puzzles';
+
 export type PuzzleLanguage = 'java' | 'cpp' | 'python';
 export type Slot = 'host' | 'player';
 export type Role = 'host' | 'specHolder' | 'programmer';
@@ -39,6 +51,10 @@ export interface LobbyFactories {
   choosePlayerRoles(): ['specHolder', 'programmer'] | ['programmer', 'specHolder'];
   baseUrl: string;
   maxRooms?: number;
+  // Injected randomness keeps panel selection testable and the room rules pure.
+  random?: () => number;
+  // Tests can supply a deliberately broken catalog to prove start is atomic.
+  catalog?: readonly PuzzleDefinition[];
 }
 
 export interface PrivateParticipant {
@@ -59,6 +75,8 @@ type Room = {
   roundNo: number;
   participants: Participant[];
   config: LobbyConfig;
+  // Private panels chosen once when the round starts; reused by snapshots and resume.
+  roundPanels: PuzzleDefinition[] | null;
 };
 
 type TokenRecord = { roomId: string; participantId: string };
@@ -110,6 +128,7 @@ export class LobbyRegistry<SocketRef = unknown> {
       roundNo: 0,
       participants: [host],
       config: { ...DEFAULT_CONFIG },
+      roundPanels: null,
     };
     this.rooms.set(roomId, room);
     this.roomByCode.set(joinCode, roomId);
@@ -256,15 +275,51 @@ export class LobbyRegistry<SocketRef = unknown> {
     return this.state(room);
   }
 
-  // Apply the host start gate once and open the Phase 2 role shells for a new round.
+  // Apply the host start gate once, then choose this round's private panels.
+  // Selection is prepared before any mutation so a catalog failure leaves the
+  // lobby exactly as it was and can be retried after the content is fixed.
   startRound(participantId: string): LobbyState {
     const { room, participant } = this.requireBoundParticipant(participantId);
     if (participant.slot !== 'host') throw new LobbyError('wrong_role', 'host_only_action');
     const state = this.state(room);
     if (room.phase !== 'lobby' || !state.canStart) throw new LobbyError('not_joinable', state.startBlockedReason ?? 'room_not_in_lobby', true);
+    let roundPanels: PuzzleDefinition[];
+    try {
+      roundPanels = selectPanels(room.config.language, room.config.panelCount, this.factories.random ?? Math.random, this.factories.catalog);
+    } catch (error) {
+      if (error instanceof CatalogError) throw new LobbyError('not_joinable', 'catalog_unavailable', true);
+      throw error;
+    }
+    room.roundPanels = roundPanels;
     room.phase = 'inRound';
     room.roundNo += 1;
     return this.state(room);
+  }
+
+  // Return the explicit panel projection for this participant's role. Only the
+  // owning room's stored selection is used, so a resume or snapshot cannot
+  // reroll panels. Hosts receive aggregate metadata, never either private view.
+  panelContentFor(
+    participantId: string,
+  ): Array<PublicPanelView | SpecHolderPanelView | ProgrammerPanelView> | null {
+    const found = this.findParticipant(participantId);
+    if (!found || !found.room.roundPanels || found.room.phase !== 'inRound') return null;
+    const panels = found.room.roundPanels;
+    if (found.participant.role === 'specHolder') return panels.map(specHolderPanelView);
+    if (found.participant.role === 'programmer') return panels.map(programmerPanelView);
+    return panels.map(publicPanelView);
+  }
+
+  // Authorize a check against this room and round, returning the private panel.
+  // Another room's panel ID is unknown here, so no cross-room existence leak.
+  findRoundPanel(roomId: string, roundNo: number, panelId: string): PuzzleDefinition {
+    const room = this.rooms.get(roomId);
+    if (!room) throw new LobbyError('bad_request', 'room_not_found');
+    if (room.phase !== 'inRound') throw new LobbyError('bad_request', 'not_in_round');
+    if (room.roundNo !== roundNo) throw new LobbyError('stale_round', 'stale_round');
+    const panel = room.roundPanels?.find((candidate) => candidate.panelId === panelId);
+    if (!panel) throw new LobbyError('bad_request', 'unknown_panel');
+    return panel;
   }
 
   // Return a copied public snapshot, excluding credentials and socket references.
