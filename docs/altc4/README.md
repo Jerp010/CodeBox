@@ -492,8 +492,9 @@ implemented functionality. Keep their updates in this document.
 Depends on Phase 3's genuine checker results. Add `games/altc4/server/round.ts`
 and `tests/altc4/round.test.cjs`; extend the existing registry, transport, public
 types/client and plain round views. The server owns one monotonic deadline, panel
-state, shared chance pool and terminal transition. A proposed shared pool of three
-chances interprets the confirmed three-chance requirement; confirm its scope.
+state, the bomb's three-chance pool and terminal transition. The three chances
+belong to the whole bomb and apply across its panels; the Spec Holder does not
+interact with the bomb. Jeff confirmed this scope on November 25, 2026.
 Public ticks carry remaining time at least four times/second; clients render it.
 
 Preserve the recorded ordering rules:
@@ -525,31 +526,32 @@ pause ordering, consistent broadcasts and exactly-once outcomes, then a live rou
 
 **Confirmed requirements this plan must satisfy.** The host's configured duration
 drives one server deadline; time continues while a check is running; the bomb is
-defused only when every selected panel is solved strictly before expiry; zero
-time or exhausted chances detonates; a disconnect pauses the round and restored
-progress must be possible; there is exactly one terminal outcome per round; and a
-round is followed by a manual return to the lobby. The ordering rules already
+defused only when every selected panel is solved strictly before expiry; the bomb
+detonates when time runs out or its three chances are exhausted; a disconnect
+pauses the round and restored progress must be possible; there is exactly one
+terminal outcome per round; and a round is followed by a manual return to the
+lobby. The ordering rules already
 recorded above—discard at/after expiry without cost, deduplicate before any
 chance/progress mutation, solve-once, reject stale mutations—are also inputs.
 
+**Phase 3 privacy verification still to repeat.** Check directly that both Vite
+development servers deny the private data path and inspect current frontend
+bundles for private fixture and reference data before final Phase 3 sign-off.
+
 **Provisional choices for Jeff to decide (not approved).**
 
-1. **Chance scope — please confirm.** The confirmed requirement says “three
-   chances.” The proposed reading is one **shared room-wide pool of three** across
-   all panels and both players, not three per player or three per panel. This
-   needs an explicit decision before chance code is written.
-2. Which results cost a chance: proposed only a checked `incorrect`; unsupported,
+1. Which results cost a chance: proposed only a checked `incorrect`; unsupported,
    malformed, internal failure, duplicate, solved-panel resubmission and timeout
    rejection cost none.
-3. Panel progression: proposed exactly one `active` panel at a time, remaining
+2. Panel progression: proposed exactly one `active` panel at a time, remaining
    panels `locked`, a solved panel never reactivates. This is a design choice, not
    a confirmed requirement; “several panels per bomb” alone does not settle it.
-4. Pause trigger and grace: proposed automatic pause when a bound participant
+3. Pause trigger and grace: proposed automatic pause when a bound participant
    disconnects, 45-second grace, then abandonment; the host may also pause/resume.
    Grace duration and host control are provisional.
-5. Tick cadence: proposed a server broadcast at least four times per second with
+4. Tick cadence: proposed a server broadcast at least four times per second with
    whole-second remaining time; clients render but never author time.
-6. Whether an incorrect attempt removes the panel's draft or only the chance; the
+5. Whether an incorrect attempt removes the panel's draft or only the chance; the
    Phase 5 editor decision can follow, but the server must state what survives.
 
 **Order of work.**
@@ -614,7 +616,7 @@ resubmission, locked panel, duplicate `checkId` across sockets, stale round, res
 after pause, and broadcast state agreeing across both players and the host. Then a
 live socket round from start to one outcome.
 
-**Unresolved before implementation.** Chance scope (item 1 above), whether a pause
+**Unresolved before implementation.** Which results cost a chance, whether a pause
 is automatic or host-triggered, pause grace, active-panel sequencing, tick payload
 shape, and how `return_to_lobby` interacts with the still-teammate-owned lobby.
 
@@ -863,3 +865,40 @@ and arithmetic-operator slots reject line breaks and other unsupported whitespac
 Regression tests cover all three cases. `npm run altc4:verify` passed, including
 39 server tests and browser checks; the separate Python fixture check passed 112
 cases. Phase 4 remains unimplemented.
+
+
+### Phase 3 privacy / Phase 4 handoff attempt (November 25, 2026)
+
+Work stopped at the requested Gemini workflow preflight; this is not Phase 3
+privacy sign-off or Phase 4 completion. The existing uncommitted confirmation
+that the whole bomb shares three chances across panels was preserved.
+
+- `git status --short`: initially only this guide was modified. Inspected its
+  diff, Phase 3 evidence, Phase 4 contract/plan, current registry and socket tests.
+- `gemini --version`: `0.70.0`; `gemini --help` exposes the required headless,
+  policy and extension controls. The handoff helper's read-only storage checks
+  passed. Records use `/tmp/codebox-altc4-phase4-20261125`, outside the repository,
+  with private directory/file permissions; temporary storage may be cleared.
+- One synthetic probe ran from a fresh directory using `--output-format json
+  --approval-mode default --policy <deny-tools.toml> --extensions none --prompt
+  <synthetic canary request>`. It exited **41** after **1.82 seconds**: the
+  configured Gemini API route requires `GEMINI_API_KEY`, unavailable to that
+  process. No project material was transmitted. No retry, provider substitution,
+  credential/configuration change or permission expansion was attempted.
+- The read canary remained unchanged and no write target appeared. Startup failed
+  before enforcement could be demonstrated, so these observations do **not**
+  establish isolation or effective tool denial. Gemini reviewed neither design
+  nor actual changes; no usable review exists. Model and usage are unknown.
+- Following the explicitly requested handoff skill's stop-and-report rule, no
+  application/test changes were made. Both direct Vite privacy requests, fresh
+  bundle-content inspection, role/broadcast privacy checks, controlled-clock and
+  socket lifecycle tests, and `npm run altc4:verify` remain **unperformed in this
+  attempt**. Historical results above do not replace these checks.
+
+Manual packet and diagnostic/conversation records: `brief.md`, `conversation.md`,
+`changes.md`, `probe-result.json`, `probe-stdout.txt`, and `probe-stderr.txt` in the
+private directory above. Next: restore the existing authorized Gemini route and
+explicitly resume that record; establish tool denial/isolation, finish Phase 3
+privacy checks, settle material provisional gameplay choices, then implement and
+review Phase 4 with the required clock/socket verification. Phase 4 remains not
+started; provisional choices have not been treated as approved.
