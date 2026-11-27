@@ -1,14 +1,27 @@
 import type { PuzzleDefinition } from '../data/types';
 import {
   CatalogError,
+  manualEntries,
+  manualIdFor,
   programmerPanelView,
   publicPanelView,
   selectPanels,
   specHolderPanelView,
   type ProgrammerPanelView,
   type PublicPanelView,
+  type SpecHolderManualEntry,
   type SpecHolderPanelView,
 } from './puzzles';
+import {
+  AltRound,
+  type AdmitCheckInput,
+  type AdmitCheckResult,
+  type CheckVerdict,
+  type RoundAggregateResult,
+  type RoundPublicState,
+  type SettledCheckEvent,
+  type SettlementOutcome,
+} from './round';
 
 export type PuzzleLanguage = 'java' | 'cpp' | 'python';
 export type Slot = 'host' | 'player';
@@ -40,7 +53,12 @@ export interface LobbyState {
   config: LobbyConfig;
   canStart: boolean;
   startBlockedReason: string | null;
-  round: { roundNo: number; outcome: 'defused' | 'detonated' | null } | null;
+  // Room-scoped ordering counter for public snapshots. It is bumped by ticks,
+  // progress, pause and terminal transitions, and is deliberately independent
+  // of check validity: a client must never treat an older revision as a reason
+  // to drop a verdict.
+  snapshotRevision: number;
+  round: RoundPublicState | null;
 }
 
 export interface LobbyFactories {
@@ -55,6 +73,13 @@ export interface LobbyFactories {
   random?: () => number;
   // Tests can supply a deliberately broken catalog to prove start is atomic.
   catalog?: readonly PuzzleDefinition[];
+  // Monotonic millisecond clock (`performance.now()` in production). Tests inject
+  // a controllable clock so deadline, pause and recovery ordering is provable.
+  clock?: () => number;
+  // Recovery window before an absent participant abandons the round.
+  recoveryMs?: number;
+  // Bound on retained accepted checks for one round.
+  maxChecksPerRound?: number;
 }
 
 export interface PrivateParticipant {
@@ -67,6 +92,20 @@ export interface PrivateParticipant {
   lobbyState: LobbyState;
 }
 
+// Private get_check_status reply body. `unavailable` means history cannot answer
+// the question; it is never proof that the check was not submitted.
+export interface CheckLookupReply {
+  status: 'pending' | 'completed' | 'cancelled' | 'not_found' | 'unavailable';
+  verdict?: CheckVerdict;
+  cancelReason?: string;
+}
+
+export interface RoomAdvance {
+  state: LobbyState;
+  settled: SettledCheckEvent[];
+  justEnded: boolean;
+}
+
 type Room = {
   roomId: string;
   joinCode: string;
@@ -75,14 +114,28 @@ type Room = {
   roundNo: number;
   participants: Participant[];
   config: LobbyConfig;
-  // Private panels chosen once when the round starts; reused by snapshots and resume.
+  // The live round (null in the lobby) and the private puzzle definitions it was
+  // built from. Selection happens once, so snapshots and resume cannot reroll.
+  round: AltRound | null;
   roundPanels: PuzzleDefinition[] | null;
+  // Retained ledgers for the current and immediately previous round, so
+  // get_check_status still answers after a terminal state or a replay.
+  rounds: Map<number, AltRound>;
+  snapshotRevision: number;
+  // Last public round projection actually published by the tick loop; equal
+  // snapshots (paused or terminal) are not rebroadcast.
+  publishedRoundKey: string | null;
+  // Terminal rounds are published as `round_ended` once, no matter whether the
+  // transition came from a tick, a settlement or a disconnect.
+  roundEndPublished: boolean;
 };
 
 type TokenRecord = { roomId: string; participantId: string };
 
 const DEFAULT_CONFIG: LobbyConfig = { durationSec: 300, panelCount: 3, language: 'java' };
 const MAX_DISPLAY_NAME = 200;
+const MIN_PANELS = 3;
+const MAX_PANELS = 5;
 
 export class LobbyError extends Error {
   // Carry a protocol error code and retry policy from the registry to the transport.
@@ -92,17 +145,20 @@ export class LobbyError extends Error {
   }
 }
 
-/** In-memory Phase 2 room, identity, permission, and start-gate state. */
+/** In-memory room, identity, permission, round and settlement state. */
 export class LobbyRegistry<SocketRef = unknown> {
   private readonly rooms = new Map<string, Room>();
   private readonly roomByCode = new Map<string, string>();
   private readonly tokens = new Map<string, TokenRecord>();
   private readonly sockets = new Map<string, SocketRef>();
   private readonly factories: LobbyFactories;
+  private readonly clock: () => number;
 
-  // Accept identity/randomness factories so room rules stay independent of WebSockets.
+  // Accept identity/randomness/time factories so room rules stay independent of
+  // WebSockets and of the wall clock.
   constructor(factories: LobbyFactories) {
     this.factories = factories;
+    this.clock = factories.clock ?? (() => performance.now());
   }
 
   // Use the actual listening address for links created after an ephemeral-port startup.
@@ -128,7 +184,12 @@ export class LobbyRegistry<SocketRef = unknown> {
       roundNo: 0,
       participants: [host],
       config: { ...DEFAULT_CONFIG },
+      round: null,
       roundPanels: null,
+      rounds: new Map(),
+      snapshotRevision: 0,
+      publishedRoundKey: null,
+      roundEndPublished: false,
     };
     this.rooms.set(roomId, room);
     this.roomByCode.set(joinCode, roomId);
@@ -164,7 +225,7 @@ export class LobbyRegistry<SocketRef = unknown> {
       participantId: player.participantId,
       resumeToken,
       role: player.role ?? 'specHolder',
-      lobbyState: this.state(room),
+      lobbyState: this.touch(room),
     };
   }
 
@@ -187,6 +248,9 @@ export class LobbyRegistry<SocketRef = unknown> {
     this.tokens.delete(token);
     const resumeToken = this.issueToken(room.roomId, participant.participantId);
     participant.connection = 'connected';
+    // A returning participant shrinks the recovery window before the snapshot
+    // is built, so the resumed payload carries the post-resume time/chances.
+    room.round?.noteConnected(participant.participantId);
     const privateParticipant: PrivateParticipant = {
       roomId: room.roomId,
       joinCode: room.joinCode,
@@ -194,7 +258,7 @@ export class LobbyRegistry<SocketRef = unknown> {
       participantId: participant.participantId,
       resumeToken,
       role: participant.role ?? 'host',
-      lobbyState: this.state(room),
+      lobbyState: this.touch(room),
     };
     return { participant: privateParticipant, displacedSocket };
   }
@@ -211,13 +275,15 @@ export class LobbyRegistry<SocketRef = unknown> {
   }
 
   // Mark the current socket’s participant offline without disconnecting its replacement.
+  // During an active round this starts the 45-second recovery window.
   disconnect(participantId: string, socket: SocketRef): LobbyState | null {
     if (this.sockets.get(participantId) !== socket) return null;
     this.sockets.delete(participantId);
     const found = this.findParticipant(participantId);
     if (!found) return null;
     found.participant.connection = 'disconnected';
-    return this.state(found.room);
+    found.room.round?.noteDisconnected(participantId);
+    return this.touch(found.room);
   }
 
   // Update the public connection indicator used by the transport’s heartbeat checks.
@@ -225,7 +291,18 @@ export class LobbyRegistry<SocketRef = unknown> {
     const found = this.findParticipant(participantId);
     if (!found) return null;
     found.participant.connection = connection;
-    return this.state(found.room);
+    return this.touch(found.room);
+  }
+
+  // Heartbeat detection can mark a participant `reconnecting` before the socket
+  // closes; only the real close/`disconnected` state arms the recovery window.
+  noteConnection(participantId: string, connection: Connection): LobbyState | null {
+    const found = this.findParticipant(participantId);
+    if (!found) return null;
+    found.participant.connection = connection;
+    if (connection === 'disconnected') found.room.round?.noteDisconnected(participantId);
+    else if (connection === 'connected') found.room.round?.noteConnected(participantId);
+    return this.touch(found.room);
   }
 
   // Validate host settings and clear player readiness only when settings change.
@@ -249,7 +326,8 @@ export class LobbyRegistry<SocketRef = unknown> {
     }
     if ('panelCount' in values) {
       const value = values.panelCount;
-      if (!Number.isInteger(value) || (value as number) < 2 || (value as number) > 5) {
+      // Release configuration allows 3–5 panels; two-panel rounds are gone.
+      if (!Number.isInteger(value) || (value as number) < MIN_PANELS || (value as number) > MAX_PANELS) {
         throw new LobbyError('bad_request', 'invalid_config');
       }
       next.panelCount = value as number;
@@ -263,7 +341,7 @@ export class LobbyRegistry<SocketRef = unknown> {
       room.config = next;
       for (const p of room.participants) if (p.slot === 'player') p.ready = false;
     }
-    return this.state(room);
+    return this.touch(room);
   }
 
   // Update one participant’s readiness while the room is still in the lobby.
@@ -272,12 +350,12 @@ export class LobbyRegistry<SocketRef = unknown> {
     if (room.phase !== 'lobby') throw new LobbyError('not_joinable', 'room_not_in_lobby');
     if (typeof ready !== 'boolean') throw new LobbyError('bad_request', 'ready_must_be_boolean');
     participant.ready = ready;
-    return this.state(room);
+    return this.touch(room);
   }
 
-  // Apply the host start gate once, then choose this round's private panels.
-  // Selection is prepared before any mutation so a catalog failure leaves the
-  // lobby exactly as it was and can be retried after the content is fixed.
+  // Apply the host start gate once, then choose this round's private panels and
+  // create the server-owned round. Selection is prepared before any mutation so
+  // a catalog failure leaves the lobby exactly as it was and can be retried.
   startRound(participantId: string): LobbyState {
     const { room, participant } = this.requireBoundParticipant(participantId);
     if (participant.slot !== 'host') throw new LobbyError('wrong_role', 'host_only_action');
@@ -290,10 +368,37 @@ export class LobbyRegistry<SocketRef = unknown> {
       if (error instanceof CatalogError) throw new LobbyError('not_joinable', 'catalog_unavailable', true);
       throw error;
     }
+    const roundNo = room.roundNo + 1;
+    const round = new AltRound({
+      roundNo,
+      durationMs: room.config.durationSec * 1000,
+      clock: this.clock,
+      recoveryMs: this.factories.recoveryMs,
+      maxChecks: this.factories.maxChecksPerRound,
+      panels: roundPanels.map((panel) => ({
+        panelId: panel.panelId,
+        manualId: manualIdFor(panel),
+        title: panel.title,
+        language: panel.language,
+        difficulty: panel.difficulty ?? 'easy',
+      })),
+    });
+    // Retain the previous round's ledger (and this one) for later lookups, but
+    // drop anything older so storage stays bounded. `returnToLobby()` clears the
+    // live round while leaving `rounds` intact, so the previous ledger must come
+    // from there rather than from `room.round`.
+    const retained = new Map<number, AltRound>();
+    const previous = room.rounds.get(room.roundNo) ?? room.round;
+    if (previous) retained.set(previous.roundNo, previous);
+    retained.set(roundNo, round);
+    room.rounds = retained;
+    room.round = round;
     room.roundPanels = roundPanels;
+    room.roundNo = roundNo;
+    room.publishedRoundKey = null;
+    room.roundEndPublished = false;
     room.phase = 'inRound';
-    room.roundNo += 1;
-    return this.state(room);
+    return this.touch(room);
   }
 
   // Return the explicit panel projection for this participant's role. Only the
@@ -303,23 +408,179 @@ export class LobbyRegistry<SocketRef = unknown> {
     participantId: string,
   ): Array<PublicPanelView | SpecHolderPanelView | ProgrammerPanelView> | null {
     const found = this.findParticipant(participantId);
-    if (!found || !found.room.roundPanels || found.room.phase !== 'inRound') return null;
+    if (!found || !found.room.roundPanels) return null;
+    if (found.room.phase !== 'inRound' && found.room.phase !== 'results') return null;
     const panels = found.room.roundPanels;
     if (found.participant.role === 'specHolder') return panels.map(specHolderPanelView);
     if (found.participant.role === 'programmer') return panels.map(programmerPanelView);
     return panels.map(publicPanelView);
   }
 
+  // The Spec Holder browses the whole manual for the round's language, not only
+  // the selected panels. Content stays brief/checklist; code is never included.
+  manualEntriesFor(participantId: string): SpecHolderManualEntry[] {
+    const found = this.findParticipant(participantId);
+    if (!found || found.participant.role !== 'specHolder') return [];
+    if (found.room.phase !== 'inRound' && found.room.phase !== 'results') return [];
+    return manualEntries(found.room.config.language, this.factories.catalog);
+  }
+
+  // Terminal aggregate result plus (for players only) the original-bug
+  // explanations of the selected panels. The host gets aggregates alone.
+  resultFor(participantId: string): { aggregate: RoundAggregateResult; explanations: Array<{ panelId: string; manualId: string; title: string; explanation: string }> } | null {
+    const found = this.findParticipant(participantId);
+    if (!found || !found.room.round || !found.room.roundPanels) return null;
+    if (found.room.phase !== 'results') return null;
+    const aggregate = found.room.round.aggregate();
+    if (!aggregate) return null;
+    const explanations = found.participant.slot === 'host'
+      ? []
+      : found.room.roundPanels.map((panel) => ({
+          panelId: panel.panelId,
+          manualId: manualIdFor(panel),
+          title: panel.title,
+          explanation: panel.originalBugExplanation,
+        }));
+    return { aggregate, explanations };
+  }
+
   // Authorize a check against this room and round, returning the private panel.
   // Another room's panel ID is unknown here, so no cross-room existence leak.
-  findRoundPanel(roomId: string, roundNo: number, panelId: string): PuzzleDefinition {
+  findRoundPanel(roomId: string, roundNo: number, panelId: string, checkId?: string): PuzzleDefinition {
     const room = this.rooms.get(roomId);
     if (!room) throw new LobbyError('bad_request', 'room_not_found');
-    if (room.phase !== 'inRound') throw new LobbyError('bad_request', 'not_in_round');
     if (room.roundNo !== roundNo) throw new LobbyError('stale_round', 'stale_round');
+    // An already accepted logical check keeps its panel reachable after the round
+    // turns terminal, so its owner can replay the stored verdict instead of being
+    // told the round ended. A new check ID still hits the phase rejection here.
+    const accepted = checkId !== undefined && room.rounds.get(roundNo)?.hasAcceptedCheck(checkId) === true;
+    if (room.phase === 'results' && !accepted) throw new LobbyError('round_terminal', 'round_has_ended');
+    if (room.phase !== 'inRound' && !accepted) throw new LobbyError('bad_request', 'not_in_round');
     const panel = room.roundPanels?.find((candidate) => candidate.panelId === panelId);
     if (!panel) throw new LobbyError('bad_request', 'unknown_panel');
     return panel;
+  }
+
+  // Register an accepted check before asynchronous checking can yield. `panelId`
+  // is resolved by the transport from this room's stored selection.
+  admitCheck(participantId: string, roundNo: number, input: AdmitCheckInput): AdmitCheckResult {
+    const { room } = this.requireBoundParticipant(participantId);
+    if (room.roundNo !== roundNo) throw new LobbyError('stale_round', 'stale_round');
+    if (!room.round) throw new LobbyError('bad_request', 'not_in_round');
+    return room.round.admitCheck(input);
+  }
+
+  // Apply a settled verdict. A paused round buffers the result instead of
+  // applying it, so the caller sends no verdict until a valid resume.
+  settleCheck(roomId: string, roundNo: number, checkId: string, verdict: { category: 'correct' | 'incorrect' | 'unsupported_edit' | 'checker_failure'; normalizedMessage: string }): SettlementOutcome {
+    const room = this.rooms.get(roomId);
+    const round = room?.rounds.get(roundNo);
+    if (!room || !round) return { status: 'none' };
+    const outcome = round.settleCheck(checkId, verdict);
+    if (room.round === round && outcome.status === 'settled') this.touch(room);
+    return outcome;
+  }
+
+  // Private reconciliation lookup. Authorization is per participant and per
+  // retained round; a foreign participant's check reads as not_found so this can
+  // never confirm that someone else submitted anything.
+  lookupCheck(participantId: string, checkRoundNo: number, panelId: string, checkId: string): CheckLookupReply {
+    const found = this.findParticipant(participantId);
+    if (!found) throw new LobbyError('unauthorized', 'session_not_bound');
+    if (!Number.isInteger(checkRoundNo) || checkRoundNo < 1) throw new LobbyError('bad_request', 'invalid_check_round');
+    if (typeof panelId !== 'string' || !panelId) throw new LobbyError('bad_request', 'invalid_panel_id');
+    if (typeof checkId !== 'string' || !checkId) throw new LobbyError('bad_request', 'invalid_check_id');
+    const round = found.room.rounds.get(checkRoundNo);
+    if (!round) return { status: 'unavailable' };
+    const record = round.lookupCheck({ checkId, participantId, panelId });
+    if (!record) return { status: 'not_found' };
+    return {
+      status: record.status,
+      ...(record.verdict ? { verdict: record.verdict } : {}),
+      ...(record.cancelReason ? { cancelReason: record.cancelReason } : {}),
+    };
+  }
+
+  // Programmer-only panel zoom. Solved panels stay selectable for review.
+  selectPanel(participantId: string, panelId: unknown): LobbyState {
+    const { room, participant } = this.requireBoundParticipant(participantId);
+    if (participant.role !== 'programmer') throw new LobbyError('wrong_role', 'programmer_only_action');
+    if (!room.round) throw new LobbyError('bad_request', 'not_in_round');
+    if (panelId !== null && typeof panelId !== 'string') throw new LobbyError('bad_request', 'invalid_panel_id');
+    room.round.selectPanel(panelId as string | null);
+    return this.touch(room);
+  }
+
+  // Host manual pause. Takes precedence over the automatic recovery window.
+  pauseRound(participantId: string): LobbyState {
+    const { room } = this.requireHost(participantId);
+    if (!room.round) throw new LobbyError('bad_request', 'not_in_round');
+    room.round.pauseManually();
+    return this.touch(room);
+  }
+
+  // Clearing manual pause does not resume play while someone is still missing.
+  resumeRound(participantId: string): LobbyState {
+    const { room } = this.requireHost(participantId);
+    if (!room.round) throw new LobbyError('bad_request', 'not_in_round');
+    room.round.resumeManually();
+    return this.touch(room);
+  }
+
+  // Host returns the room to the lobby after a terminal round. The ledger of the
+  // finished round is retained for lookups; play state is discarded.
+  returnToLobby(participantId: string): LobbyState {
+    const { room } = this.requireHost(participantId);
+    if (room.phase !== 'results' || !room.round?.terminal) throw new LobbyError('not_joinable', 'round_not_finished');
+    room.phase = 'lobby';
+    room.round = null;
+    room.roundPanels = null;
+    room.publishedRoundKey = null;
+    room.roundEndPublished = false;
+    for (const p of room.participants) if (p.slot === 'player') p.ready = false;
+    return this.touch(room);
+  }
+
+  // Host swaps the two players' roles between rounds. Readiness resets because a
+  // swapped station has not confirmed the new role.
+  swapRoles(participantId: string): LobbyState {
+    const { room } = this.requireHost(participantId);
+    if (room.phase !== 'lobby') throw new LobbyError('not_joinable', 'room_not_in_lobby');
+    const players = room.participants.filter((p) => p.slot === 'player');
+    if (players.length !== 2) throw new LobbyError('not_joinable', 'two_players_required');
+    for (const player of players) {
+      player.role = player.role === 'programmer' ? 'specHolder' : 'programmer';
+      player.ready = false;
+    }
+    return this.touch(room);
+  }
+
+  // Advance one room's clock for the tick loop. Returns null when there is
+  // nothing new to publish (a paused or terminal round whose snapshot is
+  // unchanged), so revisions only move when public state really changed.
+  advanceRoom(roomId: string): RoomAdvance | null {
+    const room = this.rooms.get(roomId);
+    if (!room?.round) return null;
+    // Sample the round once. The published key, phase classification and terminal
+    // event all come from this sample, including an expiry it just applied.
+    const sampledRound = room.round.snapshot();
+    const settled = room.round.takeUndelivered();
+    const key = JSON.stringify(sampledRound);
+    if (key === room.publishedRoundKey && settled.length === 0) return null;
+    room.publishedRoundKey = key;
+    // A settlement can finish the round between ticks, so the terminal outcome is
+    // not always first noticed here. Publish `round_ended` exactly once.
+    const justEnded = sampledRound.outcome !== null && !room.roundEndPublished;
+    if (justEnded) room.roundEndPublished = true;
+    room.snapshotRevision += 1;
+    return { state: this.state(room, sampledRound), settled, justEnded };
+  }
+
+  // Room IDs that own a live round, for the transport's tick loop.
+  activeRoomIds(): string[] {
+    const ids: string[] = [];
+    for (const room of this.rooms.values()) if (room.round) ids.push(room.roomId);
+    return ids;
   }
 
   // Return a copied public snapshot, excluding credentials and socket references.
@@ -341,6 +602,12 @@ export class LobbyRegistry<SocketRef = unknown> {
     return found;
   }
 
+  private requireHost(participantId: string): { room: Room; participant: Participant } {
+    const found = this.requireBoundParticipant(participantId);
+    if (found.participant.slot !== 'host') throw new LobbyError('wrong_role', 'host_only_action');
+    return found;
+  }
+
   // Find a participant and its owning room within this bounded in-memory registry.
   private findParticipant(participantId: string): { room: Room; participant: Participant } | null {
     for (const room of this.rooms.values()) {
@@ -350,8 +617,21 @@ export class LobbyRegistry<SocketRef = unknown> {
     return null;
   }
 
+  // A public state mutation: bump the room's snapshot revision, then snapshot.
+  private touch(room: Room): LobbyState {
+    room.snapshotRevision += 1;
+    return this.state(room);
+  }
+
   // Copy public room data and derive start eligibility from the first blocking rule.
-  private state(room: Room): LobbyState {
+  // `sampledRound` lets a caller that already advanced the round reuse that one
+  // snapshot for both phase classification and publication.
+  private state(room: Room, sampledRound: RoundPublicState | null = room.round ? room.round.snapshot() : null): LobbyState {
+    // A terminal round moves the room to `results` wherever it is first observed,
+    // whether the transition came from a tick, a settlement or a disconnect. The
+    // snapshot above already applied any expiry, so the derived phase agrees with
+    // the published outcome.
+    if (room.round?.terminal && room.phase === 'inRound') room.phase = 'results';
     // Callers receive copies so rendering or transport code cannot mutate registry state.
     const participants = room.participants.map((p) => ({ ...p }));
     const players = participants.filter((p) => p.slot === 'player');
@@ -371,7 +651,8 @@ export class LobbyRegistry<SocketRef = unknown> {
       config: { ...room.config },
       canStart: startBlockedReason === null,
       startBlockedReason,
-      round: room.roundNo ? { roundNo: room.roundNo, outcome: null } : null,
+      snapshotRevision: room.snapshotRevision,
+      round: sampledRound,
     };
   }
 

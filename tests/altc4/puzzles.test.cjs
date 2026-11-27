@@ -79,7 +79,9 @@ test('selection is rejectable when the catalog cannot satisfy the round', () => 
 test('role projections select fields explicitly and omit every secret', () => {
   for (const panel of puzzles) {
     const publicView = publicPanelView(panel);
-    assert.deepEqual(Object.keys(publicView).sort(), ['difficulty', 'language', 'panelId', 'title']);
+    assert.deepEqual(Object.keys(publicView).sort(), ['difficulty', 'language', 'manualId', 'panelId', 'title']);
+    // Manual IDs are derived from the concept and variant, not the full panel ID.
+    assert.equal(publicView.manualId, `${panel.conceptId}-${panel.variant}`);
     assert.equal(JSON.stringify(publicView).includes(panel.brief), false);
 
     const spec = specHolderPanelView(panel);

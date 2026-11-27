@@ -21,6 +21,8 @@ export class CatalogError extends Error {
 // title, language, and the design difficulty shown on the manual.
 export interface PublicPanelView {
   panelId: string;
+  // Short manual identifier (P01-A) shown next to the full panel ID.
+  manualId: string;
   title: string;
   language: PuzzleLanguage;
   difficulty: 'easy' | 'moderate';
@@ -135,14 +137,55 @@ export function selectPanels(
   });
 }
 
+// Server-derived manual identifier such as `P01-A`. The full panel ID stays
+// `java-p01-a`; this short form is what the paper manual and the panel list use.
+export function manualIdFor(panel: PuzzleDefinition): string {
+  return `${panel.conceptId ?? panel.panelId}-${panel.variant ?? 'A'}`;
+}
+
+// The Spec Holder's browsable manual: every entry for the chosen language, not
+// just the round's selected panels. Brief and checklist only, never code.
+export interface SpecHolderManualEntry {
+  manualId: string;
+  title: string;
+  language: PuzzleLanguage;
+  difficulty: 'easy' | 'moderate';
+  brief: string;
+  checklist: readonly string[];
+}
+
+export function manualEntries(language: PuzzleLanguage, catalog: readonly PuzzleDefinition[] = puzzles): SpecHolderManualEntry[] {
+  return catalog
+    .filter((panel) => panel.language === language)
+    .map((panel) => ({
+      manualId: manualIdFor(panel),
+      title: panel.title,
+      language: panel.language,
+      difficulty: panel.difficulty ?? 'easy',
+      brief: panel.brief,
+      checklist: [...panel.checklist],
+    }))
+    .sort((a, b) => a.manualId.localeCompare(b.manualId));
+}
+
 // Select only the public metadata; used for host views and panel summaries.
 export function publicPanelView(panel: PuzzleDefinition): PublicPanelView {
-  return { panelId: panel.panelId, title: panel.title, language: panel.language, difficulty: panel.difficulty ?? 'easy' };
+  return {
+    panelId: panel.panelId,
+    manualId: manualIdFor(panel),
+    title: panel.title,
+    language: panel.language,
+    difficulty: panel.difficulty ?? 'easy',
+  };
 }
 
 // Build the Spec Holder's manual from explicitly listed fields.
 export function specHolderPanelView(panel: PuzzleDefinition): SpecHolderPanelView {
-  return { ...publicPanelView(panel), brief: panel.brief, checklist: [...panel.checklist] };
+  return {
+    ...publicPanelView(panel),
+    brief: panel.brief,
+    checklist: [...panel.checklist],
+  };
 }
 
 // Build the Programmer's view: locked code plus editable slots, no manual.

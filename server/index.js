@@ -6,6 +6,7 @@ const http = require('node:http');
 const express = require('express');
 const WebSocket = require('ws');
 const { LobbyRegistry, LobbyError } = require('../dist-server/games/altc4/server/lobby.js');
+const { RoundError } = require('../dist-server/games/altc4/server/round.js');
 const { checkPanel } = require('../dist-server/games/altc4/server/checker.js');
 
 const MAX_FRAME_BYTES = 32 * 1024;
@@ -15,9 +16,17 @@ const MAX_CONNECTIONS = 200;
 const MAX_EDIT_BYTES = 1024;
 const CHECK_ID_PATTERN = /^[\w.-]{1,128}$/;
 const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// The server publishes authoritative time four times per second. Clients render
+// `remainingMs`; they never count down on their own authority.
+const TICK_MS = 250;
+
+// Codex owns the canonical name of this private reply envelope. The approved
+// contract fixes its payload but not the envelope type string, so the name lives
+// in one constant and no other server code depends on the literal.
+const CHECK_STATUS_REPLY_TYPE = 'check_status';
 
 // Create the room registry with server-generated identities, secrets, and random roles.
-function makeRegistry(baseUrl, maxRooms) {
+function makeRegistry(baseUrl, maxRooms, clock, recoveryMs) {
   return new LobbyRegistry({
     roomId: () => crypto.randomUUID(),
     participantId: () => crypto.randomUUID(),
@@ -26,18 +35,21 @@ function makeRegistry(baseUrl, maxRooms) {
     choosePlayerRoles: () => crypto.randomInt(0, 2) === 0 ? ['specHolder', 'programmer'] : ['programmer', 'specHolder'],
     baseUrl,
     maxRooms,
+    // Monotonic time: wall-clock adjustments must never extend or shorten a round.
+    clock,
+    recoveryMs,
   });
 }
 
 // Describe the assigned station. `panels` is that role's explicit projection:
 // the Spec Holder gets briefs, the Programmer gets code, the host gets metadata.
-function roleView(role, panels = []) {
+function roleView(role, panels, extras) {
   const views = {
     host: { title: 'Host', instructions: ['You control the lobby and start the round.', 'Panel titles are shared; each player receives their own private content.'] },
     specHolder: { title: 'Spec Holder', instructions: ['Read each private brief and explain the goal to the Programmer.', 'Your brief, examples and checklist are hidden from the Programmer.'] },
     programmer: { title: 'Programmer', instructions: ['Edit only the marked slot in each panel.', 'The code is hidden from the Spec Holder; ask for the rule in chat or aloud.'] },
   };
-  return { role, ...views[role], panels: panels || [] };
+  return { role, ...views[role], panels: panels || [], ...(extras || {}) };
 }
 
 // Build the HTTP/WebSocket backend without listening until the caller starts it.
@@ -55,13 +67,17 @@ function createServer(options = {}) {
   if (!Number.isInteger(maxConnections) || maxConnections < 1 || maxConnections > 10000) {
     throw new RangeError('maxConnections must be an integer from 1 to 10000');
   }
-  const registry = makeRegistry(backendBaseUrl, maxRooms);
+  // Tests inject a controllable monotonic clock and recovery window so deadline
+  // and disconnect ordering is exact; production uses performance.now().
+  const clock = typeof options.clock === 'function' ? options.clock : () => performance.now();
+  const recoveryMs = Number.isInteger(options.recoveryMs) && options.recoveryMs > 0 ? options.recoveryMs : undefined;
+  const tickMs = Number.isInteger(options.tickMs) && options.tickMs > 0 ? options.tickMs : TICK_MS;
+  const registry = makeRegistry(backendBaseUrl, maxRooms, clock, recoveryMs);
   const httpServer = http.createServer(app);
   const wss = new WebSocket.Server({ noServer: true, maxPayload: MAX_FRAME_BYTES * 2 });
   const connections = new Set();
-  // One in-flight check per room; released after success, rejection or failure.
-  const checksInFlight = new Set();
   let heartbeatTimer;
+  let tickTimer;
   let closing = false;
 
   app.get('/health', (_req, res) => res.status(200).json({ ok: true }));
@@ -98,15 +114,89 @@ function createServer(options = {}) {
     return { v: 1, id, type, roomId: state?.roomId || '', roundNo: state?.round?.roundNo || 0, payload };
   }
 
+  // Find the socket that currently owns a participant identity.
+  function connectionFor(participantId) {
+    for (const connection of connections) {
+      if (connection.bound?.participantId !== participantId) continue;
+      if (!registry.isCurrentSocket(participantId, connection.ws)) continue;
+      return connection;
+    }
+    return null;
+  }
+
+  // One check result shape for direct replies and for server-initiated
+  // settlements (deadline expiry). The verdict is always the stored original.
+  function checkResultPayload(event, requestId) {
+    return {
+      panelId: event.panelId,
+      checkId: event.checkId,
+      checkRoundNo: event.checkRoundNo,
+      requestId,
+      category: event.verdict.category,
+      normalizedMessage: event.verdict.normalizedMessage,
+      chanceConsumed: event.verdict.chanceConsumed,
+    };
+  }
+
+  // Deliver a private check result. `requestId` correlates the reply with the
+  // transport request that caused it; logical identity stays `checkId`. Returns
+  // the envelope so a request-driven reply can join the socket's request cache.
+  function sendCheckResult(connection, event, requestId) {
+    const state = connection.bound ? registry.getState(connection.bound.roomId) : null;
+    const response = responseEnvelope('check_result', checkResultPayload(event, requestId), state, requestId);
+    safeSend(connection.ws, response);
+    return response;
+  }
+
+  // Deliver a settlement the server produced itself (expiry). If the Programmer
+  // is offline the record stays in the ledger for get_check_status instead.
+  function deliverSettled(events) {
+    for (const event of events) {
+      const connection = connectionFor(event.participantId);
+      if (connection) sendCheckResult(connection, event, event.requestId);
+    }
+  }
+
+  // Advance one room through the same publication path the tick loop uses. The
+  // return-to-lobby handler calls this first so pending private settlements and
+  // `round_ended` are delivered before the live round is cleared.
+  function flushRound(roomId) {
+    const advance = registry.advanceRoom(roomId);
+    if (!advance) return;
+    deliverSettled(advance.settled);
+    broadcastRoom(roomId, advance.justEnded ? 'round_ended' : 'state_tick', advance.state);
+  }
+
   // Send one public room snapshot with a separate role view for each current socket.
-  function broadcastRoom(roomId) {
-    const state = registry.getState(roomId);
+  function broadcastRoom(roomId, type = 'lobby_state', givenState) {
+    const state = givenState || registry.getState(roomId);
     if (!state) return;
     for (const connection of connections) {
       if (connection.bound?.roomId !== roomId || !registry.isCurrentSocket(connection.bound.participantId, connection.ws)) continue;
-      const payload = { ...state, roleView: roleViewFor(state, connection.bound.participantId) };
-      safeSend(connection.ws, responseEnvelope('lobby_state', payload, state, crypto.randomUUID()));
+      const roleView = roleViewFor(state, connection.bound.participantId);
+      // The legacy lobby broadcast places state directly in the payload; the new
+      // gameplay messages carry it as `lobbyState`, as the contract specifies.
+      const payload = type === 'lobby_state' ? { ...state, roleView } : { lobbyState: state, roleView };
+      safeSend(connection.ws, responseEnvelope(type, payload, state, crypto.randomUUID()));
     }
+  }
+
+  // Broadcast a presence change, choosing the gameplay message that describes it.
+  function publishPresence(roomId, priorPaused) {
+    const state = registry.getState(roomId);
+    if (!state) return;
+    const paused = !!state.round?.paused;
+    // A terminal round never pauses or resumes; the tick loop owns `round_ended`.
+    const type = !state.round
+      ? 'lobby_state'
+      : state.round.outcome !== null
+        ? 'state_tick'
+        : paused && !priorPaused
+          ? 'round_paused'
+          : !paused && priorPaused
+            ? 'round_resumed'
+            : 'state_tick';
+    broadcastRoom(roomId, type, state);
   }
 
   // Send a correlated action reply and remember it for same-socket retries.
@@ -127,14 +217,20 @@ function createServer(options = {}) {
   // Keep the last 128 request fingerprints and replies on this socket only.
   function cacheResponse(connection, envelope, response) {
     if (!envelope?.id || connection.cache.has(envelope.id)) return;
+    // A duplicate-ID rejection belongs to a different request that happens to
+    // reuse this ID. It must not reserve or replace the entry owned by the
+    // original request still in flight, or that request's real reply could no
+    // longer be replayed for an exact retransmission.
+    if (connection.inflight.has(envelope.id) && connection.inflight.get(envelope.id) !== JSON.stringify(envelope)) return;
     connection.cache.set(envelope.id, { fingerprint: JSON.stringify(envelope), response });
-    // shortcut: retries cover this socket’s last 128 IDs; Phase 4 needs a round submission ledger.
+    // shortcut: retries cover this socket’s last 128 IDs; the round ledger covers logical checks.
     while (connection.cache.size > MAX_REQUEST_CACHE) connection.cache.delete(connection.cache.keys().next().value);
   }
 
-  // Translate registry errors into protocol errors without exposing internal exceptions.
+  // Translate registry/round errors into protocol errors without exposing internals.
   function fail(connection, envelope, error) {
     if (error instanceof LobbyError) return sendError(connection, envelope, error.code, error.message, error.retryable);
+    if (error instanceof RoundError) return sendError(connection, envelope, error.code, error.message, error.retryable);
     return sendError(connection, envelope, 'bad_request', 'invalid_request');
   }
 
@@ -198,7 +294,7 @@ function createServer(options = {}) {
       resumeToken: participant.resumeToken,
       lobbyState: state,
       // Resume reuses the room's stored panels; it never selects new ones.
-      roleView: roleView(participant.role, registry.panelContentFor(participant.participantId)),
+      roleView: roleViewFor(state, participant.participantId),
     };
     clearTimeout(connection.handshakeTimer);
     connection.handshakeTimer = null;
@@ -207,7 +303,7 @@ function createServer(options = {}) {
     sendReply(connection, envelope, kind, payload, state);
   }
 
-  // Validate a frame, handle cached retries, then dispatch the permitted lobby action.
+  // Validate a frame, handle cached retries, then dispatch the permitted action.
   async function handleMessage(connection, data, isBinary) {
     const withinRate = takeRateSlot(connection);
     if (data.length > MAX_FRAME_BYTES) {
@@ -252,8 +348,10 @@ function createServer(options = {}) {
       const prior = registry.getState(connection.bound.roomId);
       const participant = prior?.participants.find((p) => p.participantId === connection.bound.participantId);
       if (participant?.connection !== 'connected' && registry.isCurrentSocket(connection.bound.participantId, connection.ws)) {
-        const state = registry.setConnection(connection.bound.participantId, 'connected');
-        if (state) broadcastRoom(state.roomId);
+        // Traffic proves the socket is alive again; noteConnection shrinks the
+        // recovery window before the state is rebuilt.
+        const state = registry.noteConnection(connection.bound.participantId, 'connected');
+        if (state) publishPresence(state.roomId, !!prior?.round?.paused);
       }
     }
 
@@ -314,13 +412,75 @@ function createServer(options = {}) {
           sendReply(connection, envelope, 'heartbeat_ack', { serverTime: Date.now() }, before);
           return;
         }
+        case 'select_panel': {
+          assertPayloadKeys(envelope.payload, ['panelId']);
+          const state = registry.selectPanel(connection.bound.participantId, envelope.payload.panelId);
+          sendReply(connection, envelope, 'lobby_state', { ...state, roleView: roleViewFor(state, connection.bound.participantId) }, state);
+          broadcastRoom(state.roomId, 'panel_update', state);
+          return;
+        }
+        case 'pause': {
+          assertPayloadKeys(envelope.payload, []);
+          const state = registry.pauseRound(connection.bound.participantId);
+          sendReply(connection, envelope, 'lobby_state', { ...state, roleView: roleViewFor(state, connection.bound.participantId) }, state);
+          broadcastRoom(state.roomId, 'round_paused', state);
+          return;
+        }
+        case 'resume_round': {
+          assertPayloadKeys(envelope.payload, []);
+          const state = registry.resumeRound(connection.bound.participantId);
+          sendReply(connection, envelope, 'lobby_state', { ...state, roleView: roleViewFor(state, connection.bound.participantId) }, state);
+          // A still-missing participant keeps play paused, and a terminal round
+          // cannot resume, so report updated state rather than a false resume.
+          // Only a paused-to-running change is a real transition; resuming an
+          // already running round (or repeating a resume) emits no extra event.
+          const wasPaused = !!before.round?.paused;
+          const resumed = wasPaused && !!state.round && !state.round.paused && state.round.outcome === null;
+          broadcastRoom(state.roomId, resumed ? 'round_resumed' : 'state_tick', state);
+          return;
+        }
+        case 'return_to_lobby': {
+          assertPayloadKeys(envelope.payload, []);
+          // Deliver the round's private settlements and terminal event before the
+          // lobby discards the live round. The publication guard still makes
+          // `round_ended` exactly once per round.
+          flushRound(connection.bound.roomId);
+          const state = registry.returnToLobby(connection.bound.participantId);
+          sendReply(connection, envelope, 'lobby_state', { ...state, roleView: roleViewFor(state, connection.bound.participantId) }, state);
+          broadcastRoom(state.roomId);
+          return;
+        }
+        case 'swap_roles': {
+          assertPayloadKeys(envelope.payload, []);
+          const state = registry.swapRoles(connection.bound.participantId);
+          sendReply(connection, envelope, 'lobby_state', { ...state, roleView: roleViewFor(state, connection.bound.participantId) }, state);
+          broadcastRoom(state.roomId);
+          return;
+        }
+        case 'get_check_status': {
+          // Private reconciliation only: never submits, never re-evaluates edits,
+          // and exposes nothing about another participant's checks.
+          assertPayloadKeys(envelope.payload, ['checkRoundNo', 'panelId', 'checkId']);
+          const { checkRoundNo, panelId, checkId } = envelope.payload;
+          const reply = registry.lookupCheck(connection.bound.participantId, checkRoundNo, panelId, checkId);
+          sendReply(connection, envelope, CHECK_STATUS_REPLY_TYPE, {
+            checkRoundNo,
+            panelId,
+            checkId,
+            ...reply,
+            lobbyState: before,
+          }, before);
+          return;
+        }
         case 'submit_check': {
           assertPayloadKeys(envelope.payload, ['panelId', 'checkId', 'edits']);
           const participant = before.participants.find((p) => p.participantId === connection.bound.participantId);
           // Only the Programmer may submit; the host and Spec Holder never own edits.
           if (!participant || participant.role !== 'programmer') throw new LobbyError('wrong_role', 'programmer_only_action');
           // Resolve the panel from this room's stored selection before trusting any ID.
-          const panel = registry.findRoundPanel(connection.bound.roomId, envelope.roundNo, envelope.payload.panelId);
+          // Passing the logical check ID lets an already accepted check replay
+          // after the round turns terminal; new IDs are still rejected by phase.
+          const panel = registry.findRoundPanel(connection.bound.roomId, envelope.roundNo, envelope.payload.panelId, envelope.payload.checkId);
           const edits = validateCheckPayload(panel, envelope.payload);
           const roomId = connection.bound.roomId;
           // An identical retry of a still-pending request waits for the original
@@ -329,24 +489,63 @@ function createServer(options = {}) {
             if (connection.inflight.get(envelope.id) === fingerprint) return;
             throw new LobbyError('bad_request', 'duplicate_request_id');
           }
-          if (checksInFlight.has(roomId)) throw new LobbyError('check_busy', 'check_already_running', true);
-          checksInFlight.add(roomId);
           connection.inflight.set(envelope.id, fingerprint);
+          let admitted;
+          try {
+            // Admission is synchronous and writes the pending ledger entry before
+            // any yield, so ticks, snapshots and reconnects cannot lose it. The
+            // round itself enforces one in-flight check per room.
+            admitted = registry.admitCheck(connection.bound.participantId, envelope.roundNo, {
+              checkId: envelope.payload.checkId,
+              panelId: panel.panelId,
+              participantId: connection.bound.participantId,
+              requestId: envelope.id,
+              edits,
+            });
+          } catch (error) {
+            connection.inflight.delete(envelope.id);
+            throw error;
+          }
+
+          if (admitted.kind === 'waiting') {
+            connection.inflight.delete(envelope.id);
+            return;
+          }
+          if (admitted.kind === 'replay' || admitted.kind === 'solved') {
+            // Stored verdict replayed; no checker run and no chance cost.
+            connection.inflight.delete(envelope.id);
+            const response = sendCheckResult(connection, admitted.event, envelope.id);
+            // Cache the correlated reply with this request's fingerprint so a
+            // changed payload under the same transport ID cannot execute a check.
+            cacheResponse(connection, envelope, response);
+            return;
+          }
+
           try {
             // Yield once so a genuinely overlapping submission observes the guard.
             await new Promise((resolve) => setImmediate(resolve));
             const verdict = checkPanel(panel, edits);
-            sendReply(connection, envelope, 'check_result', {
-              panelId: panel.panelId,
-              checkId: envelope.payload.checkId,
-              category: verdict.category,
-              normalizedMessage: verdict.normalizedMessage,
-              chanceConsumed: false,
-            }, before);
+            // The round decides whether this verdict may still apply; at/after
+            // expiry it is stored as timeout_rejected with no chance cost, and a
+            // paused round holds it until the host resumes.
+            const settlement = registry.settleCheck(roomId, envelope.roundNo, envelope.payload.checkId, verdict);
+            if (settlement.status === 'none') throw new LobbyError('bad_request', 'check_not_found');
+            // A buffered result keeps the check pending; it is delivered once the
+            // round resumes, or settled as timeout_rejected at expiry. A queued
+            // verdict is delivered by the tick loop and must not also be sent here.
+            if (settlement.status === 'settled') {
+              // The socket that sent the request may have been superseded while the
+              // checker ran, so resolve the participant's current connection.
+              const target = connectionFor(settlement.event.participantId);
+              if (target) {
+                const response = sendCheckResult(target, settlement.event, envelope.id);
+                cacheResponse(connection, envelope, response);
+              }
+            }
           } finally {
-            checksInFlight.delete(roomId);
             connection.inflight.delete(envelope.id);
           }
+          broadcastRoom(roomId, 'panel_update');
           return;
         }
         default:
@@ -357,10 +556,22 @@ function createServer(options = {}) {
     }
   }
 
-  // Select the recipient’s own station description and private panel projection.
+  // Select the recipient’s own station description, private panel projection,
+  // full Spec Holder manual and (after a terminal round) results.
   function roleViewFor(state, participantId) {
     const participant = state.participants.find((p) => p.participantId === participantId);
-    return roleView(participant?.role || 'host', registry.panelContentFor(participantId));
+    const role = participant?.role || 'host';
+    const extras = {};
+    if (role === 'specHolder') extras.manualEntries = registry.manualEntriesFor(participantId);
+    const result = registry.resultFor(participantId);
+    if (result) {
+      // Hosts receive the aggregate alone; players also receive the original-bug
+      // explanation of each selected panel.
+      extras.results = result.explanations.length
+        ? { ...result.aggregate, explanations: result.explanations }
+        : result.aggregate;
+    }
+    return roleView(role, registry.panelContentFor(participantId), extras);
   }
 
   // Unauthenticated sockets have one absolute deadline, even after rejected requests.
@@ -381,32 +592,47 @@ function createServer(options = {}) {
       connection.handshakeTimer = null;
       connections.delete(connection);
       if (!connection.bound) return;
+      const roomId = connection.bound.roomId;
+      const prior = registry.getState(roomId);
+      // A close during an active round freezes the positive remaining time and
+      // opens the recovery window — unless the deadline already passed.
       const state = registry.disconnect(connection.bound.participantId, ws);
-      if (state) broadcastRoom(state.roomId);
+      if (state) publishPresence(roomId, !!prior?.round?.paused);
     });
     ws.on('error', () => {});
   });
 
-  // Phase 2 reports connection loss; active-round pause and recovery belong to later phases.
+  // Presence monitoring only. Round deadlines are owned by the tick loop below.
   heartbeatTimer = setInterval(() => {
     const now = Date.now();
     for (const connection of connections) {
       if (!connection.bound || connection.ws.readyState !== WebSocket.OPEN) continue;
       const elapsed = now - connection.lastMessageAt;
+      const roomId = connection.bound.roomId;
       if (elapsed >= 45000) {
+        const prior = registry.getState(roomId);
         const state = registry.disconnect(connection.bound.participantId, connection.ws);
-        if (state) broadcastRoom(state.roomId);
+        if (state) publishPresence(roomId, !!prior?.round?.paused);
         connection.ws.close(4000, 'heartbeat timeout');
       } else if (elapsed >= 30000) {
-        const state = registry.setConnection(connection.bound.participantId, 'reconnecting');
-        if (state) broadcastRoom(state.roomId);
+        const state = registry.noteConnection(connection.bound.participantId, 'reconnecting');
+        if (state) broadcastRoom(roomId, 'lobby_state', state);
       } else if (elapsed >= 10000 && now - connection.lastPingAt >= 10000) {
-        safeSend(connection.ws, responseEnvelope('heartbeat', { serverTime: now }, registry.getState(connection.bound.roomId), crypto.randomUUID()));
+        safeSend(connection.ws, responseEnvelope('heartbeat', { serverTime: now }, registry.getState(roomId), crypto.randomUUID()));
         connection.lastPingAt = now;
       }
     }
   }, 1000);
   heartbeatTimer.unref?.();
+
+  // Authoritative round clock. Four publishes per second; expiry, chance
+  // exhaustion and defusal all happen through this single sampled transition, so
+  // there is exactly one terminal outcome per round.
+  tickTimer = setInterval(() => {
+    if (closing) return;
+    for (const roomId of registry.activeRoomIds()) flushRound(roomId);
+  }, tickMs);
+  tickTimer.unref?.();
 
   const originalClose = httpServer.close.bind(httpServer);
   // Stop timers and terminate WebSockets before closing the HTTP listener.
@@ -414,6 +640,7 @@ function createServer(options = {}) {
     if (!closing) {
       closing = true;
       clearInterval(heartbeatTimer);
+      clearInterval(tickTimer);
       for (const connection of connections) {
         clearTimeout(connection.handshakeTimer);
         connection.handshakeTimer = null;
@@ -434,4 +661,4 @@ if (require.main === module) {
   server.listen(port, '0.0.0.0', () => process.stdout.write(`Alt+C4 backend listening on ${port}\n`));
 }
 
-module.exports = { createServer };
+module.exports = { createServer, CHECK_STATUS_REPLY_TYPE };

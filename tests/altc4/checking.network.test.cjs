@@ -224,6 +224,18 @@ test('each language delivers private views and checks correct and incorrect edit
     }
 
     const panel = panelById(room.programmer.panels[0].panelId);
+    // A checked incorrect answer now spends one of the bomb's shared chances.
+    const wrong = await room.programmerClient.request(
+      'submit_check',
+      { panelId: panel.panelId, checkId: crypto.randomUUID(), edits: { edit: supportedAlternative(panel) } },
+      { roundNo: room.roundNo },
+    );
+    assert.equal(wrong.type, 'check_result');
+    assert.equal(wrong.payload.category, 'incorrect', `${language} wrong edit`);
+    assert.equal(wrong.payload.chanceConsumed, true);
+    assert.equal(wrong.payload.checkRoundNo, room.roundNo);
+    assertNoPrivateFields(wrong.payload, 'check_result');
+
     const correct = await room.programmerClient.request(
       'submit_check',
       { panelId: panel.panelId, checkId: crypto.randomUUID(), edits: { edit: panel.referenceEdits.edit } },
@@ -233,16 +245,17 @@ test('each language delivers private views and checks correct and incorrect edit
     assert.equal(correct.payload.category, 'correct');
     assert.equal(correct.payload.chanceConsumed, false);
     assert.equal(correct.payload.panelId, panel.panelId);
-    assertNoPrivateFields(correct.payload, 'check_result');
 
-    const wrong = await room.programmerClient.request(
+    // A solved panel is read-only: resubmitting it is an idempotent free no-op.
+    const solvedAgain = await room.programmerClient.request(
       'submit_check',
-      { panelId: panel.panelId, checkId: crypto.randomUUID(), edits: { edit: supportedAlternative(panel) } },
+      { panelId: panel.panelId, checkId: crypto.randomUUID(), edits: { edit: panel.referenceEdits.edit } },
       { roundNo: room.roundNo },
     );
-    assert.equal(wrong.type, 'check_result');
-    assert.equal(wrong.payload.category, 'incorrect', `${language} wrong edit`);
-    assert.equal(wrong.payload.chanceConsumed, false);
+    assert.equal(solvedAgain.type, 'check_result');
+    assert.equal(solvedAgain.payload.category, 'correct');
+    assert.equal(solvedAgain.payload.chanceConsumed, false);
+    assert.equal(solvedAgain.payload.normalizedMessage, 'correct:already_solved');
   }
 });
 
@@ -357,6 +370,117 @@ test('an identical retry while pending receives one reply, not check_busy', asyn
   assert.equal(replies[0].type, 'check_result');
   assert.equal(replies[0].payload.category, 'correct');
   assert.equal(replies.some((m) => m.type === 'error'), false);
+});
+
+test('direct check replies are cached by transport ID and request fingerprint', async (t) => {
+  const ctx = await startBackend(t);
+  const room = await prepareRoom(ctx, 'java');
+  const firstPanel = panelById(room.programmer.panels[0].panelId);
+  const secondPanel = panelById(room.programmer.panels[1].panelId);
+  const id = `cached-${crypto.randomUUID()}`;
+  const checkId = crypto.randomUUID();
+  const envelope = {
+    v: 1,
+    id,
+    type: 'submit_check',
+    roomId: room.host.roomId,
+    roundNo: room.roundNo,
+    payload: { panelId: firstPanel.panelId, checkId, edits: { edit: firstPanel.referenceEdits.edit } },
+  };
+
+  room.programmerClient.ws.send(JSON.stringify(envelope));
+  const first = await room.programmerClient.waitBroadcast((m) => m.type === 'check_result' && m.payload?.requestId === id);
+  assert.equal(first.payload.category, 'correct');
+
+  // An exact retransmission replays the cached correlated reply rather than
+  // running the checker again (which would report `correct:already_solved`).
+  room.programmerClient.ws.send(JSON.stringify(envelope));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const replies = room.programmerClient.broadcasts.filter((m) => m.type === 'check_result' && m.payload?.requestId === id);
+  assert.equal(replies.length, 2);
+  assert.equal(replies[1].payload.normalizedMessage, first.payload.normalizedMessage);
+  assert.notEqual(replies[1].payload.normalizedMessage, 'correct:already_solved');
+
+  // A changed payload under the same transport ID is rejected before admission:
+  // no checker run, no chance spent, no new ledger entry.
+  const conflictingCheckId = crypto.randomUUID();
+  const conflicting = {
+    ...envelope,
+    payload: { panelId: secondPanel.panelId, checkId: conflictingCheckId, edits: { edit: supportedAlternative(secondPanel) } },
+  };
+  room.programmerClient.ws.send(JSON.stringify(conflicting));
+  const error = await room.programmerClient.waitBroadcast((m) => m.type === 'error' && m.payload?.requestId === id);
+  assert.equal(error.payload.code, 'bad_request');
+  assert.equal(error.payload.message, 'duplicate_request_id');
+
+  const untouched = await room.programmerClient.request(
+    'get_check_status',
+    { checkRoundNo: room.roundNo, panelId: secondPanel.panelId, checkId: conflictingCheckId },
+    { roundNo: room.roundNo },
+  );
+  assert.equal(untouched.payload.status, 'not_found', 'the conflicting request was never admitted');
+  assert.equal(untouched.payload.lobbyState.round.chancesLeft, 3, 'no checker verdict was applied');
+  assert.equal(
+    untouched.payload.lobbyState.round.panels.find((panel) => panel.panelId === secondPanel.panelId).state,
+    'active',
+  );
+});
+
+test('a duplicate-ID rejection does not replace the pending request’s cached reply', async (t) => {
+  const ctx = await startBackend(t);
+  const room = await prepareRoom(ctx, 'java');
+  const firstPanel = panelById(room.programmer.panels[0].panelId);
+  const secondPanel = panelById(room.programmer.panels[1].panelId);
+  const id = `pending-${crypto.randomUUID()}`;
+  const original = {
+    v: 1,
+    id,
+    type: 'submit_check',
+    roomId: room.host.roomId,
+    roundNo: room.roundNo,
+    payload: { panelId: firstPanel.panelId, checkId: crypto.randomUUID(), edits: { edit: supportedAlternative(firstPanel) } },
+  };
+  const conflicting = {
+    ...original,
+    payload: { panelId: secondPanel.panelId, checkId: crypto.randomUUID(), edits: { edit: supportedAlternative(secondPanel) } },
+  };
+
+  // Both frames arrive before the first check finishes yielding to its checker,
+  // so the original request is genuinely in flight when the duplicate is rejected.
+  room.programmerClient.ws.send(JSON.stringify(original));
+  room.programmerClient.ws.send(JSON.stringify(conflicting));
+
+  const rejection = await room.programmerClient.waitBroadcast((m) => m.type === 'error' && m.payload?.requestId === id);
+  assert.equal(rejection.payload.code, 'bad_request');
+  assert.equal(rejection.payload.message, 'duplicate_request_id');
+
+  const firstReply = await room.programmerClient.waitBroadcast((m) => m.type === 'check_result' && m.payload?.requestId === id);
+  assert.equal(firstReply.payload.category, 'incorrect');
+  assert.equal(firstReply.payload.chanceConsumed, true);
+
+  // An exact retransmission still replays the original reply: the rejection did
+  // not reserve the transport ID or displace the completion.
+  room.programmerClient.ws.send(JSON.stringify(original));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const replies = room.programmerClient.broadcasts.filter((m) => m.type === 'check_result' && m.payload?.requestId === id);
+  assert.equal(replies.length, 2, 'the original reply is replayed exactly once');
+  assert.deepEqual(replies[1].payload, replies[0].payload);
+  const errors = room.programmerClient.broadcasts.filter((m) => m.type === 'error' && m.payload?.requestId === id);
+  assert.equal(errors.length, 1, 'the retransmission is not rejected as a duplicate');
+
+  // The rejected request never touched the round: one chance spent, its panel
+  // still active and its logical check ID unknown.
+  const status = await room.programmerClient.request(
+    'get_check_status',
+    { checkRoundNo: room.roundNo, panelId: secondPanel.panelId, checkId: conflicting.payload.checkId },
+    { roundNo: room.roundNo },
+  );
+  assert.equal(status.payload.status, 'not_found');
+  assert.equal(status.payload.lobbyState.round.chancesLeft, 2);
+  assert.equal(
+    status.payload.lobbyState.round.panels.find((panel) => panel.panelId === secondPanel.panelId).state,
+    'active',
+  );
 });
 
 test('resume restores the same selected panels without rerolling', async (t) => {
