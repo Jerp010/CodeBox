@@ -75,7 +75,7 @@ test('a host cannot address another host room or mutate it through a forged enve
   assert.equal(snapshot.payload.config.durationSec, 300);
 });
 
-test('resume rotates the token and closing the replaced socket keeps the new identity connected', async (t) => {
+test('resume rotates the token, replays a lost reply, and survives the replaced socket closing', async (t) => {
   const { host, connect } = await setup(t);
   const original = await host();
   const oldToken = original.resumeToken;
@@ -85,11 +85,21 @@ test('resume rotates the token and closing the replaced socket keeps the new ide
   assert.equal(response.payload.participantId, original.participantId);
   assert.notEqual(response.payload.resumeToken, oldToken);
   Object.assign(resumed, response.payload);
-  const impostor = await connect();
-  rejected(await impostor.request('resume', { resumeToken: oldToken }), 'invalid_resume_token');
-  const state = await resumed.request('set_config', { durationSec: 240 });
+
+  // The first rotation reply may be lost; retrying the old credential returns the
+  // same replacement instead of rotating again or creating another participant.
+  const replay = await connect();
+  const replayed = await replay.request('resume', { resumeToken: oldToken });
+  assert.equal(replayed.type, 'resumed');
+  assert.equal(replayed.payload.participantId, original.participantId);
+  assert.equal(replayed.payload.resumeToken, response.payload.resumeToken);
+  Object.assign(replay, replayed.payload);
+
+  const state = await replay.request('set_config', { durationSec: 240 });
   assert.equal(state.type, 'lobby_state');
   assert.equal(state.payload.participants.find((p) => p.participantId === original.participantId).connection, 'connected');
+  const invalid = await connect();
+  rejected(await invalid.request('resume', { resumeToken: 'x'.repeat(43) }), 'invalid_resume_token');
 });
 
 test('changing configuration clears player readiness and stale round messages cannot change settings', async (t) => {

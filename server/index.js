@@ -26,7 +26,7 @@ const TICK_MS = 250;
 const CHECK_STATUS_REPLY_TYPE = 'check_status';
 
 // Create the room registry with server-generated identities, secrets, and random roles.
-function makeRegistry(baseUrl, maxRooms, clock, recoveryMs) {
+function makeRegistry(baseUrl, maxRooms, clock, recoveryMs, resumeReplayMs, seatRetentionMs) {
   return new LobbyRegistry({
     roomId: () => crypto.randomUUID(),
     participantId: () => crypto.randomUUID(),
@@ -38,6 +38,8 @@ function makeRegistry(baseUrl, maxRooms, clock, recoveryMs) {
     // Monotonic time: wall-clock adjustments must never extend or shorten a round.
     clock,
     recoveryMs,
+    resumeReplayMs,
+    seatRetentionMs,
   });
 }
 
@@ -71,8 +73,12 @@ function createServer(options = {}) {
   // and disconnect ordering is exact; production uses performance.now().
   const clock = typeof options.clock === 'function' ? options.clock : () => performance.now();
   const recoveryMs = Number.isInteger(options.recoveryMs) && options.recoveryMs > 0 ? options.recoveryMs : undefined;
+  const resumeReplayMs = Number.isInteger(options.resumeReplayMs) && options.resumeReplayMs > 0 ? options.resumeReplayMs : undefined;
+  const seatRetentionMs = Number.isInteger(options.seatRetentionMs) && options.seatRetentionMs > 0 ? options.seatRetentionMs : undefined;
   const tickMs = Number.isInteger(options.tickMs) && options.tickMs > 0 ? options.tickMs : TICK_MS;
-  const registry = makeRegistry(backendBaseUrl, maxRooms, clock, recoveryMs);
+  // Test-only gate at the checker continuation; production leaves it unset.
+  const checkGate = typeof options.checkGate === 'function' ? options.checkGate : null;
+  const registry = makeRegistry(backendBaseUrl, maxRooms, clock, recoveryMs, resumeReplayMs, seatRetentionMs);
   const httpServer = http.createServer(app);
   const wss = new WebSocket.Server({ noServer: true, maxPayload: MAX_FRAME_BYTES * 2 });
   const connections = new Set();
@@ -165,6 +171,22 @@ function createServer(options = {}) {
     if (!advance) return;
     deliverSettled(advance.settled);
     broadcastRoom(roomId, advance.justEnded ? 'round_ended' : 'state_tick', advance.state);
+  }
+
+  // Retire disconnected seats and abandoned rooms. Deleted rooms close every
+  // remaining owner; a remaining room only needs a fresh public snapshot. The
+  // sweep may itself advance a round to terminal, so publish through the normal
+  // path while the room still exists and before its credentials are revoked.
+  function sweepRetired() {
+    const sweep = registry.sweepRetired(undefined, (roomId) => flushRound(roomId));
+    for (const roomId of sweep.changedRoomIds) broadcastRoom(roomId);
+    for (const ws of sweep.sockets) {
+      for (const connection of connections) {
+        if (connection.ws === ws) connection.bound = null;
+      }
+      safeSend(ws, responseEnvelope('error', { code: 'unauthorized', message: 'session_expired', retryable: false }, null, crypto.randomUUID()));
+      ws.close(4002, 'session expired');
+    }
   }
 
   // Send one public room snapshot with a separate role view for each current socket.
@@ -450,6 +472,37 @@ function createServer(options = {}) {
           broadcastRoom(state.roomId);
           return;
         }
+        case 'leave_room': {
+          // Proposed protocol addition: explicit departure from the lobby/results.
+          // The old credential and seat are revoked before this socket can join
+          // or resume elsewhere.
+          assertPayloadKeys(envelope.payload, []);
+          // Eligibility is checked by the registry first. The callback then
+          // drains pending settlements and publishes `round_ended` exactly once
+          // before a host departure deletes the room or closes its recipients.
+          const leaving = registry.leaveRoom(
+            connection.bound.participantId,
+            (roomId) => flushRound(roomId),
+          );
+          safeSend(connection.ws, responseEnvelope('left_room', { roomId: leaving.roomId, requestId: envelope.id }, null, envelope.id));
+          connection.bound = null;
+          connection.cache.clear();
+          connection.inflight.clear();
+          // The departed socket may now join elsewhere, but an idle unbound socket
+          // must not hold a connection slot indefinitely.
+          connection.handshakeTimer = setTimeout(() => {
+            if (!connection.bound && connection.ws.readyState !== WebSocket.CLOSED) connection.ws.terminate();
+          }, handshakeTimeoutMs);
+          connection.handshakeTimer.unref?.();
+          for (const ws of leaving.sockets) {
+            if (ws === connection.ws) continue;
+            for (const other of connections) if (other.ws === ws) other.bound = null;
+            safeSend(ws, responseEnvelope('error', { code: 'unauthorized', message: 'room_closed', retryable: false }, null, crypto.randomUUID()));
+            ws.close(4002, 'room closed');
+          }
+          if (!leaving.roomDeleted) broadcastRoom(leaving.roomId);
+          return;
+        }
         case 'swap_roles': {
           assertPayloadKeys(envelope.payload, []);
           const state = registry.swapRoles(connection.bound.participantId);
@@ -524,6 +577,8 @@ function createServer(options = {}) {
           try {
             // Yield once so a genuinely overlapping submission observes the guard.
             await new Promise((resolve) => setImmediate(resolve));
+            // Test-only gate at the same continuation; production has no gate.
+            if (checkGate) await checkGate({ roomId, checkId: envelope.payload.checkId, requestId: envelope.id });
             const verdict = checkPanel(panel, edits);
             // The round decides whether this verdict may still apply; at/after
             // expiry it is stored as timeout_rejected with no chance cost, and a
@@ -622,6 +677,7 @@ function createServer(options = {}) {
         connection.lastPingAt = now;
       }
     }
+    sweepRetired();
   }, 1000);
   heartbeatTimer.unref?.();
 

@@ -78,6 +78,10 @@ export interface LobbyFactories {
   clock?: () => number;
   // Recovery window before an absent participant abandons the round.
   recoveryMs?: number;
+  // How long the previous resume credential can replay the rotated result.
+  resumeReplayMs?: number;
+  // How long a disconnected seat is retained outside a live round.
+  seatRetentionMs?: number;
   // Bound on retained accepted checks for one round.
   maxChecksPerRound?: number;
 }
@@ -106,6 +110,13 @@ export interface RoomAdvance {
   justEnded: boolean;
 }
 
+export interface RetirementSweep<SocketRef> {
+  // Remaining rooms whose participant list moved.
+  changedRoomIds: string[];
+  // Current sockets in deleted rooms; the transport closes them after notice.
+  sockets: SocketRef[];
+}
+
 type Room = {
   roomId: string;
   joinCode: string;
@@ -130,12 +141,24 @@ type Room = {
   roundEndPublished: boolean;
 };
 
-type TokenRecord = { roomId: string; participantId: string };
+type TokenRecord = {
+  roomId: string;
+  participantId: string;
+  // A consumed credential keeps its rotated replacement for one bounded replay.
+  replacement?: string;
+  expiresAt?: number;
+};
 
 const DEFAULT_CONFIG: LobbyConfig = { durationSec: 300, panelCount: 3, language: 'java' };
 const MAX_DISPLAY_NAME = 200;
 const MIN_PANELS = 3;
 const MAX_PANELS = 5;
+// A lost rotation reply can be retried with the old credential inside the same
+// window as an in-round disconnect, without extending either window.
+const DEFAULT_RESUME_REPLAY_MS = 45_000;
+// Disconnected seats outside a live round remain reserved for five minutes, so a
+// reload or short outage cannot let a stranger take the seat or delete the room.
+const DEFAULT_SEAT_RETENTION_MS = 300_000;
 
 export class LobbyError extends Error {
   // Carry a protocol error code and retry policy from the registry to the transport.
@@ -150,15 +173,24 @@ export class LobbyRegistry<SocketRef = unknown> {
   private readonly rooms = new Map<string, Room>();
   private readonly roomByCode = new Map<string, string>();
   private readonly tokens = new Map<string, TokenRecord>();
+  private readonly tokenReplays = new Map<string, TokenRecord>();
+  // At most one consumed credential per participant is retained, so rotation
+  // cannot grow retry history without bound.
+  private readonly replayByParticipant = new Map<string, string>();
   private readonly sockets = new Map<string, SocketRef>();
+  private readonly absentSince = new Map<string, number>();
   private readonly factories: LobbyFactories;
   private readonly clock: () => number;
+  private readonly resumeReplayMs: number;
+  private readonly seatRetentionMs: number;
 
   // Accept identity/randomness/time factories so room rules stay independent of
   // WebSockets and of the wall clock.
   constructor(factories: LobbyFactories) {
     this.factories = factories;
     this.clock = factories.clock ?? (() => performance.now());
+    this.resumeReplayMs = factories.resumeReplayMs ?? DEFAULT_RESUME_REPLAY_MS;
+    this.seatRetentionMs = factories.seatRetentionMs ?? DEFAULT_SEAT_RETENTION_MS;
   }
 
   // Use the actual listening address for links created after an ephemeral-port startup.
@@ -229,11 +261,37 @@ export class LobbyRegistry<SocketRef = unknown> {
     };
   }
 
-  // Rotate a valid credential and return the old socket for the transport to displace.
+  // Rotate a valid credential and return the old socket for the transport to
+  // displace. If the reply carrying the new credential is lost, the old
+  // credential replays this same rotation once inside the bounded window; it
+  // never rotates again or repeats gameplay effects.
   resume(token: unknown): { participant: PrivateParticipant; displacedSocket?: SocketRef } {
     if (typeof token !== 'string' || token.length < 32 || token.length > 128) {
       throw new LobbyError('invalid_resume_token', 'invalid_resume_token');
     }
+    const now = this.clock();
+    const replay = this.tokenReplays.get(token);
+    if (replay) {
+      if (replay.expiresAt !== undefined && replay.expiresAt <= now) {
+        this.dropReplay(token);
+        throw new LobbyError('invalid_resume_token', 'invalid_resume_token');
+      }
+      const room = this.rooms.get(replay.roomId);
+      const participant = room?.participants.find((p) => p.participantId === replay.participantId);
+      const replacement = replay.replacement ? this.tokens.get(replay.replacement) : undefined;
+      if (
+        !room ||
+        !participant ||
+        !replacement ||
+        replacement.roomId !== replay.roomId ||
+        replacement.participantId !== replay.participantId
+      ) {
+        this.dropReplay(token);
+        throw new LobbyError('invalid_resume_token', 'invalid_resume_token');
+      }
+      return this.claimSeat(room, participant, replay.replacement as string);
+    }
+
     const record = this.tokens.get(token);
     if (!record) throw new LobbyError('invalid_resume_token', 'invalid_resume_token');
     const room = this.rooms.get(record.roomId);
@@ -242,12 +300,29 @@ export class LobbyRegistry<SocketRef = unknown> {
       this.tokens.delete(token);
       throw new LobbyError('invalid_resume_token', 'invalid_resume_token');
     }
-    const displacedSocket = this.sockets.get(participant.participantId);
-    // Removing ownership now makes a delayed close from the old socket harmless.
-    this.sockets.delete(participant.participantId);
-    this.tokens.delete(token);
     const resumeToken = this.issueToken(room.roomId, participant.participantId);
+    this.tokens.delete(token);
+    // Retain only this participant's latest consumed credential. A later
+    // rotation revokes the older replay instead of growing a token history.
+    this.rememberReplay(token, {
+      ...record,
+      replacement: resumeToken,
+      expiresAt: now + this.resumeReplayMs,
+    });
+    return this.claimSeat(room, participant, resumeToken);
+  }
+
+  // Take ownership for a successful resume, whether fresh or replayed. Removing
+  // the previous owner before binding makes its delayed close harmless.
+  private claimSeat(
+    room: Room,
+    participant: Participant,
+    resumeToken: string,
+  ): { participant: PrivateParticipant; displacedSocket?: SocketRef } {
+    const displacedSocket = this.sockets.get(participant.participantId);
+    this.sockets.delete(participant.participantId);
     participant.connection = 'connected';
+    this.absentSince.delete(participant.participantId);
     // A returning participant shrinks the recovery window before the snapshot
     // is built, so the resumed payload carries the post-resume time/chances.
     room.round?.noteConnected(participant.participantId);
@@ -282,6 +357,7 @@ export class LobbyRegistry<SocketRef = unknown> {
     const found = this.findParticipant(participantId);
     if (!found) return null;
     found.participant.connection = 'disconnected';
+    if (!this.absentSince.has(participantId)) this.absentSince.set(participantId, this.clock());
     found.room.round?.noteDisconnected(participantId);
     return this.touch(found.room);
   }
@@ -300,8 +376,13 @@ export class LobbyRegistry<SocketRef = unknown> {
     const found = this.findParticipant(participantId);
     if (!found) return null;
     found.participant.connection = connection;
-    if (connection === 'disconnected') found.room.round?.noteDisconnected(participantId);
-    else if (connection === 'connected') found.room.round?.noteConnected(participantId);
+    if (connection === 'disconnected') {
+      if (!this.absentSince.has(participantId)) this.absentSince.set(participantId, this.clock());
+      found.room.round?.noteDisconnected(participantId);
+    } else if (connection === 'connected') {
+      this.absentSince.delete(participantId);
+      found.room.round?.noteConnected(participantId);
+    }
     return this.touch(found.room);
   }
 
@@ -541,6 +622,71 @@ export class LobbyRegistry<SocketRef = unknown> {
     return this.touch(room);
   }
 
+  // Explicit departure from a room that is not in a live round. Authorization
+  // and phase eligibility are checked before the transport flushes terminal
+  // delivery, so a destructive departure can never skip a pending settlement.
+  // The caller's transport unbinds after acknowledging; a host departure closes
+  // the room.
+  leaveRoom(
+    participantId: string,
+    beforeRemove?: (roomId: string) => void,
+  ): { roomId: string; roomDeleted: boolean; sockets: SocketRef[] } {
+    const { room, participant } = this.requireBoundParticipant(participantId);
+    if (room.phase === 'inRound' || room.phase === 'starting') {
+      throw new LobbyError('not_joinable', 'leave_during_round', true);
+    }
+    const roomId = room.roomId;
+    if (participant.slot === 'host') {
+      beforeRemove?.(roomId);
+      return { roomId, roomDeleted: true, sockets: this.deleteRoom(room) };
+    }
+    beforeRemove?.(roomId);
+    this.removeParticipant(room, participant);
+    if (room.participants.length === 0) {
+      return { roomId, roomDeleted: true, sockets: this.deleteRoom(room) };
+    }
+    this.touch(room);
+    return { roomId, roomDeleted: false, sockets: [] };
+  }
+
+  // Retire disconnected seats and rooms outside a live round. A round in progress
+  // owns the existing 45-second recovery window instead; terminal results and
+  // retained ledgers stay readable until this bounded cleanup runs. `beforeDelete`
+  // runs while the room still exists, so the transport can publish a terminal
+  // transition (and private settlements) before credentials and sockets go away.
+  sweepRetired(
+    now = this.clock(),
+    beforeDelete?: (roomId: string) => void,
+  ): RetirementSweep<SocketRef> {
+    this.pruneExpiredReplays(now);
+    const changedRoomIds: string[] = [];
+    const sockets = new Set<SocketRef>();
+    for (const room of [...this.rooms.values()]) {
+      const priorPhase = room.phase;
+      this.state(room);
+      if (room.phase === 'inRound' || room.phase === 'starting') continue;
+      let changed = priorPhase !== room.phase;
+      for (const participant of [...room.participants]) {
+        if (participant.slot === 'host') continue;
+        const since = this.absentSince.get(participant.participantId);
+        if (participant.connection === 'disconnected' && since !== undefined && now - since >= this.seatRetentionMs) {
+          this.removeParticipant(room, participant);
+          changed = true;
+        }
+      }
+      const host = room.participants.find((p) => p.slot === 'host');
+      const hostSince = host ? this.absentSince.get(host.participantId) : undefined;
+      const hostExpired = !!host && host.connection === 'disconnected' && hostSince !== undefined && now - hostSince >= this.seatRetentionMs;
+      if (!host || hostExpired) {
+        beforeDelete?.(room.roomId);
+        for (const socket of this.deleteRoom(room)) sockets.add(socket);
+      } else if (changed) {
+        changedRoomIds.push(room.roomId);
+      }
+    }
+    return { changedRoomIds, sockets: [...sockets] };
+  }
+
   // Host swaps the two players' roles between rounds. Readiness resets because a
   // swapped station has not confirmed the new role.
   swapRoles(participantId: string): LobbyState {
@@ -671,12 +817,66 @@ export class LobbyRegistry<SocketRef = unknown> {
   private issueToken(roomId: string, participantId: string): string {
     for (let i = 0; i < 10; i += 1) {
       const token = this.factories.resumeToken();
-      if (token && !this.tokens.has(token)) {
+      if (token && !this.tokens.has(token) && !this.tokenReplays.has(token)) {
         this.tokens.set(token, { roomId, participantId });
         return token;
       }
     }
     throw new LobbyError('not_joinable', 'token_generation_failed', true);
+  }
+
+  // Keep one consumed credential per participant so a lost rotation reply can be
+  // retried without extending the retry window or retaining a token chain.
+  private rememberReplay(token: string, record: TokenRecord): void {
+    const previous = this.replayByParticipant.get(record.participantId);
+    if (previous) this.dropReplay(previous);
+    this.replayByParticipant.set(record.participantId, token);
+    this.tokenReplays.set(token, record);
+  }
+
+  private dropReplay(token: string): void {
+    const record = this.tokenReplays.get(token);
+    this.tokenReplays.delete(token);
+    if (record && this.replayByParticipant.get(record.participantId) === token) {
+      this.replayByParticipant.delete(record.participantId);
+    }
+  }
+
+  private pruneExpiredReplays(now: number): void {
+    for (const [token, record] of [...this.tokenReplays]) {
+      if (record.expiresAt !== undefined && record.expiresAt <= now) this.dropReplay(token);
+    }
+  }
+
+  private removeParticipant(room: Room, participant: Participant): void {
+    room.participants = room.participants.filter((p) => p.participantId !== participant.participantId);
+    this.sockets.delete(participant.participantId);
+    this.absentSince.delete(participant.participantId);
+    this.revokeParticipant(participant.participantId);
+  }
+
+  private deleteRoom(room: Room): SocketRef[] {
+    const sockets: SocketRef[] = [];
+    for (const participant of room.participants) {
+      const socket = this.sockets.get(participant.participantId);
+      if (socket !== undefined) sockets.push(socket);
+      this.sockets.delete(participant.participantId);
+      this.absentSince.delete(participant.participantId);
+      this.revokeParticipant(participant.participantId);
+    }
+    this.rooms.delete(room.roomId);
+    if (this.roomByCode.get(room.joinCode) === room.roomId) this.roomByCode.delete(room.joinCode);
+    return sockets;
+  }
+
+  private revokeParticipant(participantId: string): void {
+    for (const [token, record] of [...this.tokens]) {
+      if (record.participantId === participantId) this.tokens.delete(token);
+    }
+    for (const [token, record] of [...this.tokenReplays]) {
+      if (record.participantId === participantId) this.dropReplay(token);
+    }
+    this.replayByParticipant.delete(participantId);
   }
 
   // Allocate a room ID with bounded retries for collisions or invalid factory output.
