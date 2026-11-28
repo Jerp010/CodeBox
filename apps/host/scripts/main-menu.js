@@ -166,6 +166,19 @@ function initializeMainMenu() {
         }));
     });
 
+    // [CodeBlock] Sync Host Lobby game settings to the server room state
+    document.addEventListener("codebox:update-settings-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode, settings } = event.detail || {};
+        if (!roomCode || !settings) return;
+
+        ws.send(JSON.stringify({
+            type: "UPDATE_SETTINGS",
+            roomCode,
+            settings
+        }));
+    });
+
 }
 
 initializeMainMenu();

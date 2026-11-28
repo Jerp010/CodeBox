@@ -184,6 +184,48 @@ wss.on("connection", (ws) => {
               console.log("Player Ready:", targetPlayer.playerName, targetPlayer.ready);
           }
 
+          // [CodeBlock] Persist Host Lobby game settings on the room and broadcast to players
+          else if (roomRequest.type === "UPDATE_SETTINGS") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+              if (!room) {
+                  throw new Error("ROOM_NOT_FOUND");
+              }
+              if (room.creatorConnection !== ws) {
+                  throw new Error("UNAUTHORIZED");
+              }
+
+              const raw = roomRequest.settings || {};
+              room.settings = {
+                  difficulty: ["casual", "normal", "expert"].includes(raw.difficulty) ? raw.difficulty : "normal",
+                  language: raw.language === "python" ? "python" : "python",
+                  timePerQuestion: [15, 20, 30].includes(Number(raw.timePerQuestion)) ? Number(raw.timePerQuestion) : 20,
+                  questionsPerRound: [3, 5].includes(Number(raw.questionsPerRound)) ? Number(raw.questionsPerRound) : 5,
+                  roundTwists: typeof raw.roundTwists === "boolean" ? raw.roundTwists : true,
+                  sfxEnabled: typeof raw.sfxEnabled === "boolean" ? raw.sfxEnabled : true,
+                  musicEnabled: typeof raw.musicEnabled === "boolean" ? raw.musicEnabled : true
+              };
+
+              const settingsBroadcast = JSON.stringify({
+                  type: "SETTINGS_UPDATED",
+                  roomCode: room.roomCode,
+                  settings: room.settings
+              });
+
+              if (room.creatorConnection && room.creatorConnection.readyState === 1) {
+                  room.creatorConnection.send(settingsBroadcast);
+              }
+              for (const existing of room.players) {
+                  if (existing.connection && existing.connection.readyState === 1) {
+                      existing.connection.send(settingsBroadcast);
+                  }
+              }
+
+              console.log("Room Settings Updated:", room.roomCode, room.settings);
+          }
+
           else if (roomRequest.type === "END_ROOM") {
               const endedRoom = endRoom(roomRequest.roomCode, ws);
 

@@ -38,6 +38,20 @@ function initializeCodeBlockLobby() {
                     })
                 );
             },
+            onSettingsChange: (settings) => {
+                if (!window.codeboxRoom) return;
+                window.codeboxRoom.settings = settings;
+                if (window.codeboxRoom.roomCode) {
+                    document.dispatchEvent(
+                        new CustomEvent("codebox:update-settings-request", {
+                            detail: {
+                                roomCode: window.codeboxRoom.roomCode,
+                                settings,
+                            },
+                        })
+                    );
+                }
+            },
         });
         return controller;
     }

@@ -17,6 +17,12 @@ import right4Svg from "../assets/blocks/right-4.svg";
 import right5Svg from "../assets/blocks/right-5.svg";
 import right6Svg from "../assets/blocks/right-6.svg";
 import right7Svg from "../assets/blocks/right-7.svg";
+import {
+    DEFAULT_SETTINGS,
+    GEAR_ICON_SVG,
+    renderSettingsModalHtml,
+    bindSettingsModal,
+} from "../components/settings-modal.js";
 
 const STAGE_WIDTH = 1440;
 const STAGE_HEIGHT = 1024;
@@ -255,6 +261,9 @@ export function renderLobbyScreen(
     const roomCode = state?.roomCode || "------";
     const maxPlayers = state?.maxPlayers || 8;
     const players = Array.isArray(state?.players) ? state.players.slice(0, 8) : [];
+    const settings = state?.settings || DEFAULT_SETTINGS;
+    const settingsOpen = Boolean(state?.settingsOpen);
+    const animateModal = Boolean(state?.animateModal);
 
     const readyEligible = players.filter((p) => p.role !== "lobby_host");
     const readyCount = readyEligible.filter((p) => Boolean(p.ready)).length;
@@ -276,13 +285,27 @@ export function renderLobbyScreen(
         })
         .join("");
 
+    const modalHtml = renderSettingsModalHtml(settings, settingsOpen, animateModal);
+
     container.innerHTML = `
         <div class="cb-lobby-viewport">
-            <button
-                type="button"
-                class="cb-end-session-btn"
-                data-action="end-session"
-            >END SESSION</button>
+            <div class="cb-top-controls">
+                <button
+                    type="button"
+                    class="cb-top-btn cb-settings-btn"
+                    data-action="open-settings"
+                    aria-haspopup="dialog"
+                    aria-expanded="${settingsOpen}"
+                >
+                    <span class="cb-settings-btn-icon">${GEAR_ICON_SVG}</span>
+                    <span>SETTINGS</span>
+                </button>
+                <button
+                    type="button"
+                    class="cb-top-btn cb-end-session-btn"
+                    data-action="end-session"
+                >END SESSION</button>
+            </div>
 
             <div class="cb-lobby-stage" data-cb-stage>
                 <div class="cb-bg-pink-light-wrap">
@@ -335,6 +358,8 @@ export function renderLobbyScreen(
                 ${socketsHtml}
                 ${blocksHtml}
             </div>
+
+            ${modalHtml}
         </div>
     `;
 
@@ -368,6 +393,14 @@ export function renderLobbyScreen(
     });
 
     container
+        .querySelector('[data-action="open-settings"]')
+        ?.addEventListener("click", () => {
+            if (typeof handlers.onOpenSettings === "function") {
+                handlers.onOpenSettings();
+            }
+        });
+
+    container
         .querySelector('[data-action="end-session"]')
         ?.addEventListener("click", () => {
             if (typeof handlers.onEndSession === "function") {
@@ -375,8 +408,14 @@ export function renderLobbyScreen(
             }
         });
 
+    const cleanupModal = bindSettingsModal(container, settings, {
+        onClose: handlers.onCloseSettings,
+        onChange: handlers.onSettingsChange,
+    });
+
     return () => {
         window.removeEventListener("resize", handleResize);
+        cleanupModal();
         if (copyTimer) clearTimeout(copyTimer);
     };
 }
