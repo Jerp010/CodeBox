@@ -45,10 +45,37 @@ function initializeMainMenu() {
                 );
             }
 
+            // [CodeBlock] Forward live player disconnects in Lobby to Host UI
+            if (response.type === "PLAYER_LEFT") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:player-left", {
+                        detail: response
+                    })
+                );
+            }
+
             // [CodeBlock] Forward live player ready state changes to the Host Lobby
             if (response.type === "PLAYER_READY_UPDATED") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:player-ready-updated", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live CodeBlock phase changes (instructions, round_intro, question_active, question_reveal, lobby)
+            if (response.type === "CODEBLOCK_PHASE") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-phase", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live answered-player count during active question
+            if (response.type === "CODEBLOCK_ANSWER_COUNT") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-answer-count", {
                         detail: response
                     })
                 );
@@ -86,13 +113,31 @@ function initializeMainMenu() {
             mode = button.getAttribute('data-mode');
             console.log(`Button clicked: Mode = ${mode}`);
 
+            // [CodeBlock] Show CodeBlock loading screen immediately instead of transferring straight to Lobby
+            if (mode === "CodeBlock") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-loading", {
+                        detail: { gameMode: mode }
+                    })
+                );
+            }
+
             // must be inside the button listener so it responds with all the buttons
             if (ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "CREATE_ROOM",
                     gameMode: mode
-                }))}
-            });
+                }));
+            } else if (mode === "CodeBlock" && ws.readyState === WebSocket.CONNECTING) {
+                // [CodeBlock] Queue CREATE_ROOM if socket finishes opening while loading screen is visible
+                ws.addEventListener("open", () => {
+                    ws.send(JSON.stringify({
+                        type: "CREATE_ROOM",
+                        gameMode: "CodeBlock"
+                    }));
+                }, { once: true });
+            }
+        });
     })
     
     const dino = document.querySelector("#dino-roamer");
@@ -176,6 +221,18 @@ function initializeMainMenu() {
             type: "UPDATE_SETTINGS",
             roomCode,
             settings
+        }));
+    });
+
+    // [CodeBlock] Send Host request to return room to Lobby
+    document.addEventListener("codebox:return-to-lobby-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode } = event.detail || {};
+        if (!roomCode) return;
+
+        ws.send(JSON.stringify({
+            type: "CODEBLOCK_RETURN_TO_LOBBY",
+            roomCode
         }));
     });
 

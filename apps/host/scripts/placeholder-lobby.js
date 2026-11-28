@@ -124,6 +124,26 @@ function initializePlaceholderLobby() {
             : "Waiting for more players to join...";
     });
 
+    // [CodeBlock] Keep non-CodeBlock placeholder lobby in sync when a player disconnects
+    document.addEventListener("codebox:player-left", (event) => {
+        if (!window.codeboxRoom || window.codeboxRoom.gameMode === "CodeBlock") {
+            return;
+        }
+
+        const update = event.detail;
+        const players = Array.isArray(update.players) ? update.players : [];
+
+        renderPlayers(players, update.maxPlayers || window.codeboxRoom.maxPlayers || 8);
+        window.codeboxRoom.players = players;
+
+        const footer = document.querySelector("#placeholder-footer");
+        if (footer) {
+            footer.textContent = players.length >= (update.maxPlayers || window.codeboxRoom.maxPlayers || 8)
+                ? "Room is full!"
+                : "Waiting for more players to join...";
+        }
+    });
+
     // Copy room code to clipboard
     copyButton.addEventListener("click", async () => {
         const roomCode = roomCodeDisplay.textContent;

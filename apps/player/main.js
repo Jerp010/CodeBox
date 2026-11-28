@@ -5,10 +5,49 @@ const roomCodeInput = document.querySelector("#room-code");
 const joinButton = document.querySelector("#join-button");
 const joinStatus = document.querySelector("#join-status");
 
-// [CodeBlock] Player Lobby mount container and bridge state
+// [CodeBlock] Player Lobby mount container, mid-game reconnect storage, and bridge state
 const pageWrapper = document.querySelector(".page-wrapper");
 const codeblockRoot = document.querySelector("#codeblock-player-root");
+const ACTIVE_MATCH_STORAGE_KEY = "codebox_active_match";
 let codeblockController = null;
+let pendingCodeBlockPhase = null;
+
+function readActiveMatchSession() {
+    try {
+        const raw = window.sessionStorage?.getItem(ACTIVE_MATCH_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed?.roomCode && parsed?.playerId) return parsed;
+    } catch {
+        // Ignore storage access errors
+    }
+    return null;
+}
+
+function saveActiveMatchSession(session) {
+    if (!session?.roomCode || !session?.playerId) return;
+    try {
+        window.sessionStorage?.setItem(
+            ACTIVE_MATCH_STORAGE_KEY,
+            JSON.stringify({
+                roomCode: session.roomCode,
+                playerId: session.playerId,
+                playerName: session.playerName || "",
+                gameMode: session.gameMode || "CodeBlock",
+            })
+        );
+    } catch {
+        // Ignore storage access errors
+    }
+}
+
+function clearActiveMatchSession() {
+    try {
+        window.sessionStorage?.removeItem(ACTIVE_MATCH_STORAGE_KEY);
+    } catch {
+        // Ignore storage access errors
+    }
+}
 
 let sessionEnded = false;
 
@@ -37,6 +76,21 @@ function connectToServer() {
 
     ws.addEventListener("open", () => {
         console.log("Connected to CodeBox server.");
+
+        // [CodeBlock] Hybrid auto-rejoin: resume active match if player accidentally refreshed mid-game
+        const savedMatch = readActiveMatchSession();
+        if (savedMatch) {
+            updateStatus("Reconnecting to your match...");
+            joinButton.disabled = true;
+            ws.send(
+                JSON.stringify({
+                    type: "CODEBLOCK_REJOIN",
+                    roomCode: savedMatch.roomCode,
+                    playerId: savedMatch.playerId,
+                })
+            );
+            return;
+        }
 
         updateStatus("Connected! Enter your room details.");
         joinButton.disabled = false;
@@ -131,19 +185,72 @@ function handleServerResponse(response) {
         handleRoomClosed(response);
     }
 
-    // [CodeBlock] Live-update CodeBlock Player Lobby when another player joins or toggles READY
+    // [CodeBlock] Clear stale mid-game session if rejoin expired or match returned to lobby
+    else if (response.type === "REJOIN_ERROR") {
+        clearActiveMatchSession();
+        pendingCodeBlockPhase = null;
+        updateStatus("Connected! Enter your room details.");
+        joinButton.disabled = false;
+        joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
+    }
+
+    // [CodeBlock] Live-update CodeBlock Player Lobby when another player joins, leaves, or toggles READY
     else if (
         (response.type === "PLAYER_JOINED" ||
+            response.type === "PLAYER_LEFT" ||
             response.type === "PLAYER_READY_UPDATED") &&
         window.codeboxPlayerSession?.gameMode === "CodeBlock" &&
         codeblockController
     ) {
-        window.codeboxPlayerSession.players = response.players || [];
+        const players = response.players || [];
+        window.codeboxPlayerSession.players = players;
+        const me = players.find(
+            (p) => p.playerId === window.codeboxPlayerSession.playerId
+        );
+        if (me?.role) {
+            window.codeboxPlayerSession.role = me.role;
+        }
         codeblockController.renderLobby({
             roomCode: window.codeboxPlayerSession.roomCode,
             maxPlayers: response.maxPlayers || window.codeboxPlayerSession.maxPlayers || 8,
-            players: response.players || [],
+            players,
         });
+    }
+
+    // [CodeBlock] Transition Player UI across live game phases (instructions, round_intro, question_active, question_reveal, lobby)
+    else if (
+        response.type === "CODEBLOCK_PHASE" &&
+        window.codeboxPlayerSession?.gameMode === "CodeBlock"
+    ) {
+        if (Array.isArray(response.players)) {
+            window.codeboxPlayerSession.players = response.players;
+            const me = response.players.find(
+                (p) => p.playerId === window.codeboxPlayerSession.playerId
+            );
+            if (me?.role) {
+                window.codeboxPlayerSession.role = me.role;
+            }
+        }
+        if (response.phase && response.phase !== "lobby") {
+            saveActiveMatchSession(window.codeboxPlayerSession);
+        } else {
+            clearActiveMatchSession();
+        }
+        if (codeblockController) {
+            codeblockController.renderPhase(response);
+        } else {
+            // Buffer phase if controller is still finishing async mount during auto-rejoin
+            pendingCodeBlockPhase = response;
+        }
+    }
+
+    // [CodeBlock] Confirm locked answer + immediate correctness on Player Answers screen
+    else if (
+        response.type === "CODEBLOCK_ANSWER_LOCKED" &&
+        window.codeboxPlayerSession?.gameMode === "CodeBlock" &&
+        codeblockController
+    ) {
+        codeblockController.markAnswerLocked(response.optionId, response.isCorrect);
     }
 
 }
@@ -204,7 +311,9 @@ function handleRoomClosed(response) {
 
     sessionEnded = true;
 
-    // [CodeBlock] Unmount CodeBlock Player Lobby and return to join screen status
+    // [CodeBlock] Clear active match storage, unmount Player Lobby, and return to join screen status
+    clearActiveMatchSession();
+    pendingCodeBlockPhase = null;
     closeCodeBlockPlayerLobby();
 
     updateStatus(
@@ -252,16 +361,54 @@ async function openCodeBlockPlayerLobby(session) {
                     }
                 },
                 onStartGame: () => {
-                    console.log("[CodeBlock] Start game clicked by Room Leader");
+                    // [CodeBlock] Room Leader starts the CodeBlock game
+                    const activeSession = window.codeboxPlayerSession;
+                    if (
+                        ws &&
+                        ws.readyState === WebSocket.OPEN &&
+                        activeSession?.roomCode
+                    ) {
+                        ws.send(
+                            JSON.stringify({
+                                type: "CODEBLOCK_START",
+                                roomCode: activeSession.roomCode,
+                            })
+                        );
+                    }
+                },
+                onSubmitAnswer: (optionId) => {
+                    // [CodeBlock] Submit player's locked A/B/C/D answer to server (or simulate instant feedback in preview)
+                    const activeSession = window.codeboxPlayerSession;
+                    if (
+                        ws &&
+                        ws.readyState === WebSocket.OPEN &&
+                        activeSession?.roomCode
+                    ) {
+                        ws.send(
+                            JSON.stringify({
+                                type: "CODEBLOCK_ANSWER",
+                                roomCode: activeSession.roomCode,
+                                optionId,
+                            })
+                        );
+                    } else if (codeblockPreview === "codeblock-answer") {
+                        codeblockController?.markAnswerLocked(optionId, optionId === "A");
+                    }
                 },
             });
         }
         const latest = window.codeboxPlayerSession || session;
-        codeblockController.renderLobby({
-            roomCode: latest.roomCode || session.roomCode,
-            maxPlayers: latest.maxPlayers || session.maxPlayers || 8,
-            players: latest.players || session.players || [],
-        });
+        if (pendingCodeBlockPhase) {
+            const buffered = pendingCodeBlockPhase;
+            pendingCodeBlockPhase = null;
+            codeblockController.renderPhase(buffered);
+        } else {
+            codeblockController.renderLobby({
+                roomCode: latest.roomCode || session.roomCode,
+                maxPlayers: latest.maxPlayers || session.maxPlayers || 8,
+                players: latest.players || session.players || [],
+            });
+        }
     } catch (error) {
         console.error("[CodeBlock] Failed to mount Player Lobby:", error);
         updateStatus(
@@ -312,9 +459,12 @@ function updateStatus(message) {
     joinStatus.textContent = message;
 }
 
-// [CodeBlock] Allow offline Player Lobby preview without a room
+// [CodeBlock] Allow offline Player previews without a room:
+//   ?preview=codeblock-lobby&players=0..8&role=player|leader&long=1
+//   ?preview=codeblock-interstitial&phase=instructions|round&round=1|2|3&role=player|leader
 const codeblockParams = new URLSearchParams(window.location.search);
-if (codeblockParams.get("preview") === "codeblock-lobby") {
+const codeblockPreview = codeblockParams.get("preview");
+if (codeblockPreview === "codeblock-lobby") {
     const countParam = codeblockParams.get("players");
     const parsed = countParam === null ? 8 : Number.parseInt(countParam, 10);
     const count = Number.isNaN(parsed) ? 8 : Math.max(0, Math.min(8, parsed));
@@ -332,6 +482,103 @@ if (codeblockParams.get("preview") === "codeblock-lobby") {
         playerName: role === "lobby_host" ? previewPlayers[0]?.playerName || "Lorraine" : previewPlayers[1]?.playerName || "Jhervis",
         role,
         players: previewPlayers,
+    });
+} else if (codeblockPreview === "codeblock-interstitial") {
+    const role = codeblockParams.get("role") === "leader" ? "lobby_host" : "player";
+    const phase = codeblockParams.get("phase") === "round" ? "round_intro" : "instructions";
+    const roundParsed = Number.parseInt(codeblockParams.get("round") || "1", 10);
+    const round = Number.isNaN(roundParsed) ? 1 : Math.max(1, Math.min(3, roundParsed));
+    const previewSession = {
+        roomCode: "E93K01",
+        gameMode: "CodeBlock",
+        maxPlayers: 8,
+        playerId: role === "lobby_host" ? "p1" : "p2",
+        playerName: role === "lobby_host" ? "Lorraine" : "Jhervis",
+        role,
+        players: CODEBLOCK_PREVIEW_PLAYERS,
+    };
+    window.codeboxPlayerSession = previewSession;
+    openCodeBlockPlayerLobby(previewSession).then(() => {
+        codeblockController?.renderPhase({
+            phase,
+            round,
+            durationMs: phase === "instructions" ? 12000 : 8000,
+            startedAt: Date.now(),
+            players: CODEBLOCK_PREVIEW_PLAYERS,
+        });
+    });
+} else if (codeblockPreview === "codeblock-answer" || codeblockPreview === "codeblock-reveal") {
+    // [CodeBlock] Offline Player Answer / Reveal preview (Figma 4:59)
+    const isReveal = codeblockPreview === "codeblock-reveal";
+    const previewSession = {
+        roomCode: "E93K01",
+        gameMode: "CodeBlock",
+        maxPlayers: 8,
+        playerId: "p2",
+        playerName: "Jhervis",
+        role: "player",
+        players: CODEBLOCK_PREVIEW_PLAYERS,
+    };
+    window.codeboxPlayerSession = previewSession;
+    openCodeBlockPlayerLobby(previewSession).then(() => {
+        codeblockController?.renderPhase({
+            phase: isReveal ? "question_reveal" : "question_active",
+            round: 1,
+            twist: "standard",
+            questionIndex: 1,
+            questionsPerRound: 5,
+            durationMs: isReveal ? 6000 : 20000,
+            startedAt: Date.now(),
+            ownScore: isReveal ? 540 : 0,
+            ownAnswer: isReveal ? "A" : null,
+            question: {
+                id: "py-e01",
+                options: [
+                    { id: "A", text: "total = score + bonus" },
+                    { id: "B", text: "total == score + bonus" },
+                    { id: "C", text: "total += score - bonus" },
+                    { id: "D", text: 'total = "score + bonus"' },
+                ],
+            },
+            reveal: isReveal
+                ? {
+                      correctOptionId: "A",
+                      correctText: "total = score + bonus",
+                      explanation: "Use = to assign the sum of score and bonus to total.",
+                      transfers: [],
+                  }
+                : null,
+            ownResult: isReveal
+                ? {
+                      optionId: "A",
+                      correct: true,
+                      totalDelta: 540,
+                      stealDelta: 0,
+                      totalScore: 540,
+                  }
+                : null,
+        });
+    });
+} else if (codeblockPreview === "codeblock-tally") {
+    // [CodeBlock] Offline Player Round Tally preview
+    const previewSession = {
+        roomCode: "E93K01",
+        gameMode: "CodeBlock",
+        maxPlayers: 8,
+        playerId: "p2",
+        playerName: "Jhervis",
+        role: "player",
+        players: CODEBLOCK_PREVIEW_PLAYERS,
+    };
+    window.codeboxPlayerSession = previewSession;
+    openCodeBlockPlayerLobby(previewSession).then(() => {
+        codeblockController?.renderPhase({
+            phase: "round_tally",
+            round: 1,
+            durationMs: 6000,
+            startedAt: Date.now(),
+            upNextText: "UP NEXT: ROUND 2 — DOUBLE",
+        });
     });
 } else {
     connectToServer();

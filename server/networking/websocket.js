@@ -1,4 +1,4 @@
-const { createRoom, addPlayer, getRoom, endRoom } = require("../rooms/roomManager.js");
+const { createRoom, addPlayer, getRoom, endRoom, removePlayerByConnection, removeRoomByCreator, handleDisconnect } = require("../rooms/roomManager.js");
 
 /* Import required modules */
 const { WebSocketServer } = require("ws");
@@ -27,6 +27,9 @@ const server = http.createServer(app);
 
 /* Attach the WebSocket server to the HTTP server */
 const wss = new WebSocketServer({ server });
+
+// [CodeBlock] Server-authoritative 3-round game engine (Instructions -> Rounds -> Questions -> Reveal)
+const codeblockEngine = require("../../games/codeblock/server/engine.js");
 
 /* Handle incoming client connections */
 wss.on("connection", (ws) => {
@@ -197,16 +200,8 @@ wss.on("connection", (ws) => {
                   throw new Error("UNAUTHORIZED");
               }
 
-              const raw = roomRequest.settings || {};
-              room.settings = {
-                  difficulty: ["casual", "normal", "expert"].includes(raw.difficulty) ? raw.difficulty : "normal",
-                  language: raw.language === "python" ? "python" : "python",
-                  timePerQuestion: [15, 20, 30].includes(Number(raw.timePerQuestion)) ? Number(raw.timePerQuestion) : 20,
-                  questionsPerRound: [3, 5].includes(Number(raw.questionsPerRound)) ? Number(raw.questionsPerRound) : 5,
-                  roundTwists: typeof raw.roundTwists === "boolean" ? raw.roundTwists : true,
-                  sfxEnabled: typeof raw.sfxEnabled === "boolean" ? raw.sfxEnabled : true,
-                  musicEnabled: typeof raw.musicEnabled === "boolean" ? raw.musicEnabled : true
-              };
+              // [CodeBlock] Normalize settings via CodeBlock engine (supports python, javascript, java)
+              room.settings = codeblockEngine.normalizeSettings(roomRequest.settings || {});
 
               const settingsBroadcast = JSON.stringify({
                   type: "SETTINGS_UPDATED",
@@ -226,8 +221,53 @@ wss.on("connection", (ws) => {
               console.log("Room Settings Updated:", room.roomCode, room.settings);
           }
 
+          // [CodeBlock] Start full 3-round game (Instructions -> Rounds -> Questions -> Reveal)
+          else if (roomRequest.type === "CODEBLOCK_START") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+              if (!room) throw new Error("ROOM_NOT_FOUND");
+              codeblockEngine.startCodeBlockGame(room, ws, getRoom);
+              console.log("CodeBlock Started:", room.roomCode);
+          }
+
+          // [CodeBlock] Lock a player's A/B/C/D answer during active question
+          else if (roomRequest.type === "CODEBLOCK_ANSWER") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+              if (!room) throw new Error("ROOM_NOT_FOUND");
+              codeblockEngine.submitCodeBlockAnswer(room, ws, roomRequest.optionId, getRoom);
+          }
+
+          // [CodeBlock] Return Host & Players back to Lobby and reset ready states
+          else if (roomRequest.type === "CODEBLOCK_RETURN_TO_LOBBY") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+              if (!room) throw new Error("ROOM_NOT_FOUND");
+              codeblockEngine.returnCodeBlockToLobby(room, ws);
+              console.log("CodeBlock Returned to Lobby:", room.roomCode);
+          }
+
+          // [CodeBlock] Auto-rejoin a disconnected player into an active CodeBlock match
+          else if (roomRequest.type === "CODEBLOCK_REJOIN") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+              if (!room) throw new Error("ROOM_NOT_FOUND");
+              codeblockEngine.rejoinCodeBlockPlayer(room, ws, roomRequest.playerId);
+              console.log("CodeBlock Player Rejoined:", room.roomCode, roomRequest.playerId);
+          }
+
           else if (roomRequest.type === "END_ROOM") {
               const endedRoom = endRoom(roomRequest.roomCode, ws);
+              // [CodeBlock] Clean up any active CodeBlock game timers when room ends
+              codeblockEngine.cleanupRoomGame(endedRoom.roomCode);
 
               ws.send(JSON.stringify({
                   type: "ROOM_ENDED",
@@ -246,6 +286,10 @@ wss.on("connection", (ws) => {
           else if (roomRequest?.type === "END_ROOM") {
               responseType = "ROOM_END_ERROR";
           }
+          // [CodeBlock] Dedicated error type for expired/invalid mid-game rejoin attempts
+          else if (roomRequest?.type === "CODEBLOCK_REJOIN") {
+              responseType = "REJOIN_ERROR";
+          }
 
           ws.send(JSON.stringify({
               type: responseType,
@@ -257,6 +301,60 @@ wss.on("connection", (ws) => {
   /* Detect when the client disconnects */
   ws.on("close", () => {
     console.log("Client Disconnected");
+
+    // [CodeBlock] Close room if Desktop Host disconnected
+    const closedRoom = removeRoomByCreator(ws);
+    if (closedRoom) {
+      codeblockEngine.cleanupRoomGame(closedRoom.roomCode);
+      console.log("Host Disconnected — Room Closed:", closedRoom.roomCode);
+      handleDisconnect(ws);
+      return;
+    }
+
+    // [CodeBlock] Remove player in Lobby (with leader promotion) or mark disconnected mid-game
+    const disconnectResult = removePlayerByConnection(ws);
+    if (disconnectResult) {
+      const { room, player, removed, inActiveGame, promotedLeader } = disconnectResult;
+
+      if (removed) {
+        const players = room.players.map((p) => ({
+          playerId: p.playerId,
+          playerName: p.playerName,
+          role: p.role,
+          ready: Boolean(p.ready),
+        }));
+
+        const leftBroadcast = JSON.stringify({
+          type: "PLAYER_LEFT",
+          roomCode: room.roomCode,
+          player: {
+            playerId: player.playerId,
+            playerName: player.playerName,
+            role: player.role,
+          },
+          newLobbyHostId: promotedLeader ? promotedLeader.playerId : room.lobbyHost,
+          players,
+          playerCount: players.length,
+          maxPlayers: room.maxPlayers,
+        });
+
+        if (room.creatorConnection && room.creatorConnection.readyState === 1) {
+          room.creatorConnection.send(leftBroadcast);
+        }
+        for (const existing of room.players) {
+          if (existing.connection && existing.connection.readyState === 1) {
+            existing.connection.send(leftBroadcast);
+          }
+        }
+
+        console.log("Player Left Lobby:", room.roomCode, player.playerName);
+      } else if (inActiveGame) {
+        codeblockEngine.handlePlayerDisconnect(room, ws, getRoom);
+        console.log("Player Disconnected Mid-Game:", room.roomCode, player.playerName);
+      }
+    }
+
+    handleDisconnect(ws);
   });
 
   /* Handle errors associated with this client connection */

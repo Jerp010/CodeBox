@@ -18,8 +18,8 @@ const DIFFICULTY_OPTIONS = [
 
 const LANGUAGE_OPTIONS = [
     { id: "python", label: "PYTHON", available: true },
-    { id: "javascript", label: "JAVASCRIPT", available: false },
-    { id: "java", label: "JAVA", available: false },
+    { id: "javascript", label: "JAVASCRIPT", available: true },
+    { id: "java", label: "JAVA", available: true },
 ];
 
 const TIME_OPTIONS = [15, 20, 30];
@@ -49,7 +49,9 @@ export function normalizeSettings(input = {}) {
     const difficulty = ["casual", "normal", "expert"].includes(input.difficulty)
         ? input.difficulty
         : DEFAULT_SETTINGS.difficulty;
-    const language = input.language === "python" ? "python" : DEFAULT_SETTINGS.language;
+    const language = ["python", "javascript", "java"].includes(input.language)
+        ? input.language
+        : DEFAULT_SETTINGS.language;
     const timePerQuestion = TIME_OPTIONS.includes(Number(input.timePerQuestion))
         ? Number(input.timePerQuestion)
         : DEFAULT_SETTINGS.timePerQuestion;

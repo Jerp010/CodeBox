@@ -265,12 +265,13 @@ export function renderLobbyScreen(
     const settingsOpen = Boolean(state?.settingsOpen);
     const animateModal = Boolean(state?.animateModal);
 
-    const readyEligible = players.filter((p) => p.role !== "lobby_host");
-    const readyCount = readyEligible.filter((p) => Boolean(p.ready)).length;
+    const readyCount = players.filter(
+        (p) => p.role === "lobby_host" || Boolean(p.ready)
+    ).length;
     const readyStatusText =
         players.length < 2
             ? `Waiting for players  [${players.length}/${maxPlayers}]`
-            : `Players Ready  [${readyCount}/${readyEligible.length}]`;
+            : `Players Ready  [${readyCount}/${players.length}]`;
 
     const socketsHtml = BLOCK_SLOTS.map((slot, index) =>
         renderFloorSocket(slot, index)

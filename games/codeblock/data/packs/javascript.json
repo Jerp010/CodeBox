@@ -1,0 +1,576 @@
+{
+  "language": "javascript",
+  "version": 1,
+  "questions": [
+    {
+      "id": "js-e01",
+      "difficulty": "easy",
+      "lines": [
+        "function addBonus(score, bonus) {",
+        "  let total = score;",
+        "  if (bonus > 0) {",
+        "    {{blank}}",
+        "  } return total;"
+      ],
+      "options": [
+        "total = score + bonus;",
+        "total == score + bonus;",
+        "total = score - bonus;",
+        "total = \"score + bonus\";"
+      ],
+      "correctIndex": 0,
+      "explanation": "Use = to assign the sum of score and bonus to total."
+    },
+    {
+      "id": "js-e02",
+      "difficulty": "easy",
+      "lines": [
+        "function isEven(n) {",
+        "  let result = false;",
+        "  {{blank}}",
+        "    result = true;",
+        "  } return result;"
+      ],
+      "options": [
+        "if (n % 2 === 0) {",
+        "if (n / 2 === 0) {",
+        "if (n % 2 = 0) {",
+        "if (n === 2) {"
+      ],
+      "correctIndex": 0,
+      "explanation": "An even number has remainder 0 when divided by 2 (n % 2 === 0)."
+    },
+    {
+      "id": "js-e03",
+      "difficulty": "easy",
+      "lines": [
+        "function greet(name) {",
+        "  const prefix = \"Hello, \";",
+        "  {{blank}}",
+        "  console.log(msg);",
+        "  return msg;"
+      ],
+      "options": [
+        "const msg = prefix + name;",
+        "const msg = prefix - name;",
+        "const msg === prefix + name;",
+        "const msg = prefix * name;"
+      ],
+      "correctIndex": 0,
+      "explanation": "The + operator concatenates strings in JavaScript."
+    },
+    {
+      "id": "js-e04",
+      "difficulty": "easy",
+      "lines": [
+        "function doubleNum(x) {",
+        "  const factor = 2;",
+        "  {{blank}}",
+        "  console.log(ans);",
+        "  return ans;"
+      ],
+      "options": [
+        "const ans = x * factor;",
+        "const ans = x ** factor;",
+        "const ans = x / factor;",
+        "const ans = x + factor;"
+      ],
+      "correctIndex": 0,
+      "explanation": "Use * to multiply by 2 (** raises to a power)."
+    },
+    {
+      "id": "js-e05",
+      "difficulty": "easy",
+      "lines": [
+        "function firstItem(items) {",
+        "  if (items.length === 0) {",
+        "    return null;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return items[0];",
+        "return items[1];",
+        "return items[-1];",
+        "return items.first;"
+      ],
+      "correctIndex": 0,
+      "explanation": "JavaScript arrays are 0-indexed, so items[0] is the first element."
+    },
+    {
+      "id": "js-e06",
+      "difficulty": "easy",
+      "lines": [
+        "function countItems(items) {",
+        "  if (!items) {",
+        "    return 0;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return items.length;",
+        "return items.size;",
+        "return len(items);",
+        "return items.count();"
+      ],
+      "correctIndex": 0,
+      "explanation": "Arrays expose their element count via the .length property."
+    },
+    {
+      "id": "js-e07",
+      "difficulty": "easy",
+      "lines": [
+        "function addTask(list, task) {",
+        "  if (task) {",
+        "    {{blank}}",
+        "  }",
+        "  return list;"
+      ],
+      "options": [
+        "list.push(task);",
+        "list.append(task);",
+        "list.add(task);",
+        "list.pop(task);"
+      ],
+      "correctIndex": 0,
+      "explanation": "Array.prototype.push() appends a new element to the end of an array."
+    },
+    {
+      "id": "js-e08",
+      "difficulty": "easy",
+      "lines": [
+        "function shout(word) {",
+        "  const clean = word.trim();",
+        "  {{blank}}",
+        "  console.log(loud);",
+        "  return loud;"
+      ],
+      "options": [
+        "const loud = clean.toUpperCase();",
+        "const loud = clean.upper();",
+        "const loud = clean.toLowerCase();",
+        "const loud = clean.capitalize();"
+      ],
+      "correctIndex": 0,
+      "explanation": "Strings in JavaScript use .toUpperCase() to convert to uppercase."
+    },
+    {
+      "id": "js-e09",
+      "difficulty": "easy",
+      "lines": [
+        "function lastItem(arr) {",
+        "  if (arr.length === 0) {",
+        "    return undefined;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return arr[arr.length - 1];",
+        "return arr[arr.length];",
+        "return arr[-1];",
+        "return arr[arr.length + 1];"
+      ],
+      "correctIndex": 0,
+      "explanation": "The last valid index in a 0-indexed array is arr.length - 1."
+    },
+    {
+      "id": "js-e10",
+      "difficulty": "easy",
+      "lines": [
+        "function sumToN(n) {",
+        "  let total = 0;",
+        "  for (let i = 1; i <= n; i++) {",
+        "    {{blank}}",
+        "  } return total;"
+      ],
+      "options": [
+        "total += i;",
+        "total = i;",
+        "total -= i;",
+        "total += n;"
+      ],
+      "correctIndex": 0,
+      "explanation": "total += i adds each integer from 1 to n into the running sum."
+    },
+    {
+      "id": "js-m01",
+      "difficulty": "medium",
+      "lines": [
+        "function doubleAll(nums) {",
+        "  const result = nums.map(",
+        "    {{blank}}",
+        "  );",
+        "  return result;"
+      ],
+      "options": [
+        "(n) => n * 2",
+        "(n) => n + 2",
+        "(n) => n === 2",
+        "(n) => { n * 2 }"
+      ],
+      "correctIndex": 0,
+      "explanation": "An arrow function without braces implicitly returns n * 2."
+    },
+    {
+      "id": "js-m02",
+      "difficulty": "medium",
+      "lines": [
+        "function onlyPositives(nums) {",
+        "  const kept = nums.filter(",
+        "    {{blank}}",
+        "  );",
+        "  return kept;"
+      ],
+      "options": [
+        "(n) => n > 0",
+        "(n) => n < 0",
+        "(n) => n = 0",
+        "(n) => n + 1"
+      ],
+      "correctIndex": 0,
+      "explanation": "filter() keeps elements where the predicate returns true (n > 0)."
+    },
+    {
+      "id": "js-m03",
+      "difficulty": "medium",
+      "lines": [
+        "function sumAll(nums) {",
+        "  const total = nums.reduce(",
+        "    {{blank}},",
+        "    0",
+        "  ); return total;"
+      ],
+      "options": [
+        "(acc, n) => acc + n",
+        "(acc, n) => acc - n",
+        "(acc, n) => n",
+        "(acc, n) => acc * n"
+      ],
+      "correctIndex": 0,
+      "explanation": "reduce() accumulates the sum by returning acc + n on each step."
+    },
+    {
+      "id": "js-m04",
+      "difficulty": "medium",
+      "lines": [
+        "function hasTag(tags, target) {",
+        "  if (!Array.isArray(tags)) {",
+        "    return false;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return tags.includes(target);",
+        "return tags.contains(target);",
+        "return tags.has(target);",
+        "return target in tags;"
+      ],
+      "correctIndex": 0,
+      "explanation": "Arrays check membership with .includes(value) (in checks keys/indices)."
+    },
+    {
+      "id": "js-m05",
+      "difficulty": "medium",
+      "lines": [
+        "function mergeLists(a, b) {",
+        "  if (!a || !b) {",
+        "    return [];",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return [...a, ...b];",
+        "return [a, b];",
+        "return a + b;",
+        "return {...a, ...b};"
+      ],
+      "correctIndex": 0,
+      "explanation": "Spread syntax [...a, ...b] creates a new flat combined array."
+    },
+    {
+      "id": "js-m06",
+      "difficulty": "medium",
+      "lines": [
+        "function formatUser(user) {",
+        "  {{blank}}",
+        "  const tag = `${name} (${role})`;",
+        "  console.log(tag);",
+        "  return tag;"
+      ],
+      "options": [
+        "const { name, role } = user;",
+        "const [name, role] = user;",
+        "const { name, role } == user;",
+        "let name, role = user;"
+      ],
+      "correctIndex": 0,
+      "explanation": "Object destructuring uses curly braces: const { name, role } = user."
+    },
+    {
+      "id": "js-m07",
+      "difficulty": "medium",
+      "lines": [
+        "function countKeys(obj) {",
+        "  if (!obj) {",
+        "    return 0;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return Object.keys(obj).length;",
+        "return obj.length;",
+        "return obj.keys().length;",
+        "return Object.size(obj);"
+      ],
+      "correctIndex": 0,
+      "explanation": "Object.keys(obj) returns an array of own enumerable keys."
+    },
+    {
+      "id": "js-m08",
+      "difficulty": "medium",
+      "lines": [
+        "function reverseWord(word) {",
+        "  const chars = word.split(\"\");",
+        "  {{blank}}",
+        "  const out = chars.join(\"\");",
+        "  return out;"
+      ],
+      "options": [
+        "chars.reverse();",
+        "chars.sort();",
+        "chars.invert();",
+        "chars.flip();"
+      ],
+      "correctIndex": 0,
+      "explanation": "Array.prototype.reverse() reverses the character array in place."
+    },
+    {
+      "id": "js-m09",
+      "difficulty": "medium",
+      "lines": [
+        "function getLabel(score) {",
+        "  const passMark = 60;",
+        "  {{blank}}",
+        "  console.log(label);",
+        "  return label;"
+      ],
+      "options": [
+        "const label = score >= passMark ? \"Pass\" : \"Fail\";",
+        "const label = score >= passMark : \"Pass\" ? \"Fail\";",
+        "const label = score == passMark ? \"Pass\" : \"Fail\";",
+        "const label = score < passMark ? \"Pass\" : \"Fail\";"
+      ],
+      "correctIndex": 0,
+      "explanation": "The ternary operator follows condition ? whenTrue : whenFalse."
+    },
+    {
+      "id": "js-m10",
+      "difficulty": "medium",
+      "lines": [
+        "function firstThree(items) {",
+        "  if (!items) {",
+        "    return [];",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return items.slice(0, 3);",
+        "return items.slice(1, 3);",
+        "return items.splice(0, 3);",
+        "return items.slice(0, 2);"
+      ],
+      "correctIndex": 0,
+      "explanation": "slice(0, 3) returns the first 3 items without mutating the original array."
+    },
+    {
+      "id": "js-h01",
+      "difficulty": "hard",
+      "lines": [
+        "function uniqueValues(items) {",
+        "  if (!Array.isArray(items)) {",
+        "    return [];",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return [...new Set(items)];",
+        "return [new Set(items)];",
+        "return Set.from(items);",
+        "return items.unique();"
+      ],
+      "correctIndex": 0,
+      "explanation": "Spreading new Set(items) into an array removes duplicates cleanly."
+    },
+    {
+      "id": "js-h02",
+      "difficulty": "hard",
+      "lines": [
+        "function sortAscending(nums) {",
+        "  const copy = [...nums];",
+        "  {{blank}}",
+        "  console.log(copy);",
+        "  return copy;"
+      ],
+      "options": [
+        "copy.sort((a, b) => a - b);",
+        "copy.sort();",
+        "copy.sort((a, b) => b - a);",
+        "copy.sort((a, b) => a > b);"
+      ],
+      "correctIndex": 0,
+      "explanation": "Default .sort() sorts lexicographically; (a, b) => a - b sorts numbers ascending."
+    },
+    {
+      "id": "js-h03",
+      "difficulty": "hard",
+      "lines": [
+        "function readPort(config) {",
+        "  const raw = config.port;",
+        "  {{blank}}",
+        "  console.log(port);",
+        "  return port;"
+      ],
+      "options": [
+        "const port = raw ?? 3000;",
+        "const port = raw && 3000;",
+        "const port = raw == 3000;",
+        "const port = raw ? 3000 : 0;"
+      ],
+      "correctIndex": 0,
+      "explanation": "Nullish coalescing (??) falls back to 3000 only when raw is null or undefined."
+    },
+    {
+      "id": "js-h04",
+      "difficulty": "hard",
+      "lines": [
+        "function makeAdder(base) {",
+        "  if (typeof base !== \"number\") {",
+        "    base = 0;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return (x) => base + x;",
+        "return base + x;",
+        "return (x) => x;",
+        "return () => base;"
+      ],
+      "correctIndex": 0,
+      "explanation": "Returning (x) => base + x creates a closure capturing base."
+    },
+    {
+      "id": "js-h05",
+      "difficulty": "hard",
+      "lines": [
+        "function allPositive(nums) {",
+        "  if (nums.length === 0) {",
+        "    return false;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return nums.every((n) => n > 0);",
+        "return nums.some((n) => n > 0);",
+        "return nums.filter((n) => n > 0);",
+        "return nums.find((n) => n > 0);"
+      ],
+      "correctIndex": 0,
+      "explanation": "every() returns true only if all elements satisfy the predicate."
+    },
+    {
+      "id": "js-h06",
+      "difficulty": "hard",
+      "lines": [
+        "function findById(users, id) {",
+        "  if (!Array.isArray(users)) {",
+        "    return undefined;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return users.find((u) => u.id === id);",
+        "return users.filter((u) => u.id === id);",
+        "return users.some((u) => u.id === id);",
+        "return users.map((u) => u.id === id);"
+      ],
+      "correctIndex": 0,
+      "explanation": "find() returns the first matching object rather than an array or boolean."
+    },
+    {
+      "id": "js-h07",
+      "difficulty": "hard",
+      "lines": [
+        "function countChars(str) {",
+        "  const freq = new Map();",
+        "  for (const ch of str) {",
+        "    {{blank}}",
+        "  } return freq;"
+      ],
+      "options": [
+        "freq.set(ch, (freq.get(ch) ?? 0) + 1);",
+        "freq[ch] = (freq[ch] ?? 0) + 1;",
+        "freq.add(ch, 1);",
+        "freq.put(ch, freq.get(ch) + 1);"
+      ],
+      "correctIndex": 0,
+      "explanation": "JS Maps use .get() and .set() with a 0 fallback for unseen keys."
+    },
+    {
+      "id": "js-h08",
+      "difficulty": "hard",
+      "lines": [
+        "function parseSafe(jsonStr) {",
+        "  try {",
+        "    {{blank}}",
+        "  } catch (err) {",
+        "    return null;"
+      ],
+      "options": [
+        "return JSON.parse(jsonStr);",
+        "return JSON.stringify(jsonStr);",
+        "return Object.parse(jsonStr);",
+        "return parseInt(jsonStr);"
+      ],
+      "correctIndex": 0,
+      "explanation": "JSON.parse() converts a JSON string into a JavaScript value."
+    },
+    {
+      "id": "js-h09",
+      "difficulty": "hard",
+      "lines": [
+        "function factorial(n) {",
+        "  if (n <= 1) {",
+        "    return 1;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return n * factorial(n - 1);",
+        "return n + factorial(n - 1);",
+        "return n * factorial(n + 1);",
+        "return factorial(n - 1);"
+      ],
+      "correctIndex": 0,
+      "explanation": "Recursive factorial multiplies n by factorial(n - 1) down to base case 1."
+    },
+    {
+      "id": "js-h10",
+      "difficulty": "hard",
+      "lines": [
+        "function updateRole(user, role) {",
+        "  if (!user) {",
+        "    return null;",
+        "  }",
+        "  {{blank}}"
+      ],
+      "options": [
+        "return { ...user, role };",
+        "return { role, ...user };",
+        "return [...user, role];",
+        "return Object.keys(user, role);"
+      ],
+      "correctIndex": 0,
+      "explanation": "Placing role after ...user creates a new object overriding user.role."
+    }
+  ]
+}

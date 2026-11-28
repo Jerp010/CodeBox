@@ -335,12 +335,18 @@ export function renderPlayerLobbyScreen(
     const isLeader =
         me?.role === "lobby_host" || session?.role === "lobby_host";
     const isReady = Boolean(state?.localReady);
-    const canStart = players.length >= 2;
+    const readyEligible = players.filter((p) => p.role !== "lobby_host");
+    const readyCount = readyEligible.filter((p) => Boolean(p.ready)).length;
+    const allReady =
+        readyEligible.length > 0 && readyCount === readyEligible.length;
+    const canStart = players.length >= 2 && allReady;
 
     const statusText = isLeader
-        ? canStart
-            ? `Ready to start!  [${players.length}/${maxPlayers}]`
-            : `Waiting for players  [${players.length}/${maxPlayers}]`
+        ? players.length < 2
+            ? `Waiting for players  [${players.length}/${maxPlayers}]`
+            : allReady
+              ? `All ready — Start!  [${players.length}/${maxPlayers}]`
+              : `Waiting for ready (${readyCount}/${readyEligible.length})  [${players.length}/${maxPlayers}]`
         : `Waiting for Host to start  [${players.length}/${maxPlayers}]`;
 
     const padsHtml = PILLAR_SLOTS.map((slot, index) =>
@@ -408,7 +414,7 @@ export function renderPlayerLobbyScreen(
     const actionBtn = container.querySelector(".cb-p-action-btn");
     actionBtn?.addEventListener("click", () => {
         if (isLeader) {
-            if (typeof handlers.onStartGame === "function") {
+            if (canStart && typeof handlers.onStartGame === "function") {
                 handlers.onStartGame();
             }
         } else if (typeof handlers.onToggleReady === "function") {

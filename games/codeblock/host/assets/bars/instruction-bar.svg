@@ -1,0 +1,20 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="1027.02" height="109.274" viewBox="0 0 1027.02 109.274" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Choice A" filter="url(#filter0_d_0_4)">
+<g id="Vector 10">
+<path d="M13.0143 82.5129H996.667L996.667 0L13.0146 0L13.0143 82.5129Z" fill="#262424"/>
+<path d="M996.667 82.5129H13.0143L33.2086 102.274H1014.67L996.667 82.5129Z" fill="#191919"/>
+<path d="M996.667 0L996.667 82.5129L1014.67 102.274L1014.67 24L996.667 0Z" fill="#191919"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_0_4" x="13.0143" y="0" width="1007.66" height="109.274" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="6" dy="7"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.36 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_4"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_4" result="shape"/>
+</filter>
+</defs>
+</svg>
