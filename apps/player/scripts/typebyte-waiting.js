@@ -8,6 +8,8 @@ function initializeTypebyteWaiting() {
         return;
     }
 
+    let waitingController = null;
+
     document.addEventListener("codebox:join-success", (event) => {
         const session = event.detail;
 
@@ -15,7 +17,7 @@ function initializeTypebyteWaiting() {
             return;
         }
 
-        mountWaitingScreen(waitingContainer, {
+        waitingController = mountWaitingScreen(waitingContainer, {
             playerName: session.playerName,
             role:       session.role,
             onLanguageSelect(language) {
@@ -53,13 +55,24 @@ function initializeTypebyteWaiting() {
         // TODO: mount  the player gameplay screen here
     });
 
+    document.addEventListener("typebyte:ready-status", (event) => {
+        if(waitingContainer.hidden || !waitingController) {
+            return;
+        }
+        waitingController.setAllReady(event.detail.allReady);
+    });
+
     document.addEventListener("codebox:start-game-error", (event) => {
-        if(waitingContainer.hidden) {
+        if(waitingContainer.hidden || !waitingController) {
             return;
         }
 
-        console.error("Failed to start game:", event.detail);
-    })
+        const msg = event.detail.code === "PLAYERS_NOT_READY"
+           ? "wait for all players to choose a language" 
+           : "could not start game";
+
+        waitingController.resetStart(msg);
+    });
 }
 
 initializeTypebyteWaiting();

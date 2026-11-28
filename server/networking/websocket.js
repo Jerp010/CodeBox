@@ -28,6 +28,25 @@ const server = http.createServer(app);
 /* Attach the WebSocket server to the HTTP server */
 const wss = new WebSocketServer({ server });
 
+// helper function for typebyte 
+function broadcastTypeByteReady(room) {
+    if (room.gameMode !== "TypeByte") {
+        return;
+    }
+
+    const payload = JSON.stringify({
+        type: "TYPEBYTE_READY_STATUS",
+        allReady: typebyteLobby.isAllPlayersHaveLanguage(room.roomCode, room.players),
+    });
+
+    for (let i = 0; i < room.players.length; i++) {
+        const conn = room.players[i].connection;
+        if (conn && conn.readyState === 1) {
+            conn.send(payload);
+        }
+    }
+}
+
 /* Handle incoming client connections */
 wss.on("connection", (ws) => {
   console.log("Client Connected");
@@ -95,6 +114,7 @@ wss.on("connection", (ws) => {
               };
 
               ws.send(JSON.stringify(response));
+              broadcastTypeByteReady(room);
 
               // Notify the desktop host that a player joined
               if (
@@ -167,6 +187,8 @@ wss.on("connection", (ws) => {
                       maxPlayers: room.maxPlayers,
                   }));
               }
+
+              broadcastTypeByteReady(room);
           }
 
           else if(roomRequest.type === "START_GAME") {

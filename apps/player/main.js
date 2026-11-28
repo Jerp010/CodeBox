@@ -113,13 +113,14 @@ joinForm.addEventListener("submit", (event) => {
 function handleServerResponse(response) {
 
     switch(response.type) {
-        case "JOIN_SUCCESS":      handleJoinSuccess(response);      break;
-        case "JOIN_ERROR":        handleJoinError(response);        break;
-        case "ROOM_CLOSED":       handleRoomClosed(response);       break;
-        case "LANGUAGE_SELECTED": handleLanguageSelected(response); break;
-        case "LANGUAGE_ERROR":    handleLanguageError(response);    break;
-        case "GAME_STARTED":      handleGameStarted(response);      break;
-        case "START_GAME_ERROR":  handleStartGameError(response);   break;
+        case "JOIN_SUCCESS":          handleJoinSuccess(response);         break;
+        case "JOIN_ERROR":            handleJoinError(response);           break;
+        case "ROOM_CLOSED":           handleRoomClosed(response);          break;
+        case "LANGUAGE_SELECTED":     handleLanguageSelected(response);    break;
+        case "LANGUAGE_ERROR":        handleLanguageError(response);       break;
+        case "GAME_STARTED":          handleGameStarted(response);         break;
+        case "START_GAME_ERROR":      handleStartGameError(response);      break;
+        case "TYPEBYTE_READY_STATUS": handleTypeByteReadyStatus(response); break;
     }
 }
 
@@ -188,6 +189,12 @@ function handleGameStarted(response) {
 function handleStartGameError(response) {
     document.dispatchEvent(
         new CustomEvent("codebox:start-game-error", { detail: response })
+    );
+}
+
+function handleTypeByteReadyStatus(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:ready-status", { detail: response })
     );
 }
 
