@@ -1,8 +1,14 @@
-const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
-const localConnection = "ws://localhost:3000"
+const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev";
+const localConnection = "ws://localhost:3000";
+
+// [CodeBlock] Default to shared ngrok server; pass ?local=1 for local ws://localhost:3000 testing
+const useLocal = new URLSearchParams(window.location.search).get("local") === "1";
+const wsUrl =
+    import.meta.env.VITE_WS_URL ||
+    (useLocal ? localConnection : ngrokConnection);
 
 /* Establish a connection to the CodeBox backend */
-const ws = new WebSocket(ngrokConnection);
+const ws = new WebSocket(wsUrl);
 
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons

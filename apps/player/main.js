@@ -16,7 +16,10 @@ const isLocalhost =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
 
-const wsUrl = "wss://gecko-uphold-timothy.ngrok-free.dev";
+// [CodeBlock] Use local WebSocket on localhost for local testing, ngrok otherwise
+const wsUrl = isLocalhost
+    ? "ws://localhost:3000"
+    : "wss://gecko-uphold-timothy.ngrok-free.dev";
 
 let ws;
 

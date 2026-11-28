@@ -67,6 +67,11 @@ function initializePlaceholderLobby() {
     document.addEventListener("codebox:room-created", (event) => {
         const room = event.detail;
 
+        // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
+        if (room?.gameMode === "CodeBlock") {
+            return;
+        }
+
         console.log("Placeholder lobby received room:", room);
 
         const gameMode = room.gameMode;
@@ -98,6 +103,11 @@ function initializePlaceholderLobby() {
     });
 
         document.addEventListener("codebox:player-joined", (event) => {
+        // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
+        if (window.codeboxRoom?.gameMode === "CodeBlock") {
+            return;
+        }
+
         const update = event.detail;
 
         console.log("Player joined:", update);

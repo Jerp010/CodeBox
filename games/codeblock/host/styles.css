@@ -1,0 +1,426 @@
+/* Pixel-exact CodeBlock Host Lobby — Figma CodeBox-UI node 3:125 (1440x1024) */
+
+.cb-lobby-viewport {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #ff91c1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+}
+
+.cb-lobby-stage {
+    position: relative;
+    width: 1440px;
+    height: 1024px;
+    flex-shrink: 0;
+    background: #ff91c1;
+    transform: scale(var(--cb-scale, 1));
+    transform-origin: center center;
+}
+
+/* Top-left lighter pink diagonal band (Figma 3:180) — extended seamlessly past 1440x1024 edges */
+.cb-bg-pink-light-wrap {
+    position: absolute;
+    left: -132.51px;
+    top: -186.71px;
+    width: 589.304px;
+    height: 437.057px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.cb-bg-pink-light {
+    flex: none;
+    transform: rotate(-26.98deg) translateY(-346.215px);
+    width: 2400px;
+    height: 900px;
+    background: #ffb6d6;
+}
+
+/* Bottom-right mint teal floor (Figma 3:129) — extended seamlessly past 1440x1024 edges */
+.cb-bg-teal-wrap {
+    position: absolute;
+    left: -108.68px;
+    top: 167.37px;
+    width: 1968.345px;
+    height: 1500.607px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.cb-bg-teal {
+    flex: none;
+    transform: rotate(-26.85deg) translateY(520.176px);
+    width: 3600px;
+    height: 1800px;
+    background: #8fe4dd;
+}
+
+/* CODEBLOCK title (Figma 3:126) */
+.cb-title-wrap {
+    position: absolute;
+    left: 113px;
+    top: 23px;
+    width: 557.412px;
+    height: 444.9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.cb-iso-left-text {
+    flex: none;
+    transform: skewY(-27.07deg) scaleX(0.8905);
+}
+
+.cb-title-text {
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 160px;
+    line-height: normal;
+    letter-spacing: -9.6px;
+    color: #ffffff;
+    text-shadow: -11px -8px 0px #401c16;
+    white-space: nowrap;
+}
+
+/* ROOM CODE upper white plate (Figma 3:127) */
+.cb-plate-label-wrap {
+    position: absolute;
+    left: 225px;
+    top: 250px;
+    width: 376px;
+    height: 265.23px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.cb-plate-label {
+    width: 422.266px;
+    height: 73.053px;
+    background: #ffffff;
+    box-shadow: -14px -8px 0px 0px #401c16;
+}
+
+/* ROOM CODE text (Figma 3:136) */
+.cb-room-label-wrap {
+    position: absolute;
+    left: 326px;
+    top: 316px;
+    width: 170.073px;
+    height: 134.926px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.cb-room-label-text {
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 48px;
+    line-height: normal;
+    letter-spacing: -2.88px;
+    color: #041502;
+    white-space: nowrap;
+}
+
+/* Live Room Code lower white plate (Figma 3:128) — clickable to copy */
+.cb-plate-code-wrap {
+    position: absolute;
+    left: 225px;
+    top: 373px;
+    width: 376px;
+    height: 288.688px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+}
+
+.cb-plate-code-btn {
+    position: relative;
+    width: 422.266px;
+    height: 96.51px;
+    background: #ffffff;
+    border: none;
+    padding: 0;
+    box-shadow: -14px -8px 0px 0px #401c16;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        background 0.14s ease;
+}
+
+.cb-plate-code-btn:hover,
+.cb-plate-code-btn:focus-visible {
+    background: #fffdf2;
+    transform: translate(6px, 4px);
+    box-shadow: -20px -12px 0px 0px #401c16;
+}
+
+.cb-plate-code-btn:active {
+    transform: translate(-6px, -4px);
+    box-shadow: -8px -4px 0px 0px #401c16;
+}
+
+.cb-plate-code-btn:focus-visible {
+    outline: 4px solid #401c16;
+    outline-offset: 4px;
+}
+
+.cb-copy-icon {
+    position: absolute;
+    right: 26px;
+    top: 50%;
+    width: 30px;
+    height: 30px;
+    color: #041502;
+    opacity: 0;
+    transform: translateY(-50%) scale(0.88);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cb-plate-code-btn:hover .cb-copy-icon,
+.cb-plate-code-btn:focus-visible .cb-copy-icon,
+.cb-plate-code-btn.is-copied .cb-copy-icon {
+    opacity: 0.9;
+    transform: translateY(-50%) scale(1);
+}
+
+.cb-room-code-value {
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 64px;
+    line-height: normal;
+    letter-spacing: -3.84px;
+    color: #041502;
+    white-space: nowrap;
+}
+
+/* Dashed isometric floor sockets for empty slots (aligned to block base: top.y + 88.16px) */
+.cb-floor-socket {
+    position: absolute;
+    width: 293.86px;
+    height: 146.93px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.cb-floor-socket-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.cb-floor-socket-label {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    margin: 0;
+    font-family: "Jersey 10", sans-serif;
+    font-size: 38px;
+    line-height: 1;
+    letter-spacing: 2px;
+    color: rgba(4, 21, 2, 0.36);
+    transform: translate(-50%, -50%) matrix(0.8944, -0.4472, 0.8944, 0.4472, 0, 0);
+    white-space: nowrap;
+}
+
+/* Isometric 3D Player Blocks (Figma 3:130 - 3:179) */
+.cb-player-block {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+}
+
+.cb-player-block--new {
+    animation: cb-block-drop 0.32s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.cb-face-front {
+    position: absolute;
+    width: 58.772px;
+    height: 117.544px;
+}
+
+.cb-face-front-inner {
+    position: absolute;
+    inset: -0.38% -0.85%;
+}
+
+.cb-face-right {
+    position: absolute;
+    width: 235.088px;
+    height: 205.702px;
+}
+
+.cb-face-right-inner {
+    position: absolute;
+    inset: -0.22% -0.21%;
+}
+
+.cb-face-top {
+    position: absolute;
+    width: 293.86px;
+    height: 146.93px;
+}
+
+.cb-face-top-inner {
+    position: absolute;
+    inset: -0.3% 0;
+}
+
+.cb-face-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+}
+
+.cb-block-initial-wrap {
+    position: absolute;
+    width: 58.772px;
+    height: 117.544px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cb-block-initial-iso {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: skewY(26.565deg) scaleX(0.8944);
+}
+
+.cb-block-initial {
+    margin: 0;
+    padding: 0;
+    font-family: "Jersey 10", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 86px;
+    line-height: 0.78;
+    text-align: center;
+    text-shadow: 1.5px 0px 0px #3b3b3b;
+}
+
+.cb-block-name-wrap {
+    position: absolute;
+    width: 235.088px;
+    height: 88.16px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    transform-origin: left top;
+    transform: skewY(-26.565deg);
+    box-sizing: border-box;
+}
+
+.cb-block-name {
+    margin: 0;
+    padding: 0;
+    font-family: "Jersey 10", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 36px;
+    line-height: 0.85;
+    color: #d9d9d9;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform-origin: left center;
+    transform: scaleX(0.8944);
+}
+
+/* Minimal top-right End Session control matching Figma's white + #401c16 shadow style */
+.cb-end-session-btn {
+    position: fixed;
+    top: 22px;
+    right: 26px;
+    z-index: 40;
+    padding: 8px 20px;
+    background: #ffffff;
+    color: #041502;
+    border: none;
+    box-shadow: -6px -4px 0px 0px #401c16;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 26px;
+    line-height: 1;
+    letter-spacing: -0.5px;
+    cursor: pointer;
+    transition:
+        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        background 0.14s ease,
+        color 0.14s ease;
+}
+
+.cb-end-session-btn:hover,
+.cb-end-session-btn:focus-visible {
+    background: #ffe4e6;
+    color: #8a2326;
+    transform: translate(4px, 3px);
+    box-shadow: -10px -7px 0px 0px #401c16;
+}
+
+.cb-end-session-btn:active {
+    transform: translate(-3px, -2px);
+    box-shadow: -3px -2px 0px 0px #401c16;
+}
+
+@keyframes cb-block-drop {
+    0% {
+        opacity: 0;
+        transform: translateY(-48px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cb-player-block--new,
+    .cb-plate-code-btn,
+    .cb-end-session-btn {
+        animation: none;
+        transition: none;
+    }
+}
