@@ -45,6 +45,15 @@ function initializeMainMenu() {
                 );
             }
 
+            // [CodeBlock] Forward live player ready state changes to the Host Lobby
+            if (response.type === "PLAYER_READY_UPDATED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:player-ready-updated", {
+                        detail: response
+                    })
+                );
+            }
+
             if (response.type === "ROOM_ENDED") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:room-ended", {

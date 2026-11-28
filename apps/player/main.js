@@ -5,6 +5,11 @@ const roomCodeInput = document.querySelector("#room-code");
 const joinButton = document.querySelector("#join-button");
 const joinStatus = document.querySelector("#join-status");
 
+// [CodeBlock] Player Lobby mount container and bridge state
+const pageWrapper = document.querySelector(".page-wrapper");
+const codeblockRoot = document.querySelector("#codeblock-player-root");
+let codeblockController = null;
+
 let sessionEnded = false;
 
 /*WEBSOCKET CONNECTION*/
@@ -126,6 +131,21 @@ function handleServerResponse(response) {
         handleRoomClosed(response);
     }
 
+    // [CodeBlock] Live-update CodeBlock Player Lobby when another player joins or toggles READY
+    else if (
+        (response.type === "PLAYER_JOINED" ||
+            response.type === "PLAYER_READY_UPDATED") &&
+        window.codeboxPlayerSession?.gameMode === "CodeBlock" &&
+        codeblockController
+    ) {
+        window.codeboxPlayerSession.players = response.players || [];
+        codeblockController.renderLobby({
+            roomCode: window.codeboxPlayerSession.roomCode,
+            maxPlayers: response.maxPlayers || window.codeboxPlayerSession.maxPlayers || 8,
+            players: response.players || [],
+        });
+    }
+
 }
 
 
@@ -148,6 +168,11 @@ function handleJoinSuccess(response) {
             detail: response
         })
     );
+
+    // [CodeBlock] Mount CodeBlock Player Lobby when joining a CodeBlock room
+    if (response.gameMode === "CodeBlock") {
+        openCodeBlockPlayerLobby(response);
+    }
 
 }
 
@@ -179,6 +204,9 @@ function handleRoomClosed(response) {
 
     sessionEnded = true;
 
+    // [CodeBlock] Unmount CodeBlock Player Lobby and return to join screen status
+    closeCodeBlockPlayerLobby();
+
     updateStatus(
         response.message || "The host has ended this session."
     );
@@ -188,10 +216,123 @@ function handleRoomClosed(response) {
 }
 
 
+// [CodeBlock] Mount / unmount helpers + offline preview (?preview=codeblock-lobby&players=0..8&role=player|leader)
+async function openCodeBlockPlayerLobby(session) {
+    if (!codeblockRoot) return;
+    try {
+        const moduleUrl = new URL(
+            "../../games/codeblock/player/index.js",
+            import.meta.url
+        ).href;
+        const { mountCodeBlockPlayer } = await import(moduleUrl);
+        if (pageWrapper) {
+            pageWrapper.hidden = true;
+            pageWrapper.style.display = "none";
+        }
+        codeblockRoot.hidden = false;
+        if (!codeblockController) {
+            codeblockController = mountCodeBlockPlayer(codeblockRoot, session, {
+                onToggleReady: (ready) => {
+                    const activeSession = window.codeboxPlayerSession;
+                    if (
+                        ws &&
+                        ws.readyState === WebSocket.OPEN &&
+                        activeSession?.roomCode
+                    ) {
+                        console.log("[CodeBlock] Sending PLAYER_READY:", activeSession.roomCode, Boolean(ready));
+                        ws.send(
+                            JSON.stringify({
+                                type: "PLAYER_READY",
+                                roomCode: activeSession.roomCode,
+                                ready: Boolean(ready),
+                            })
+                        );
+                    } else {
+                        console.warn("[CodeBlock] Could not send PLAYER_READY (socket not open or preview mode).");
+                    }
+                },
+                onStartGame: () => {
+                    console.log("[CodeBlock] Start game clicked by Room Leader");
+                },
+            });
+        }
+        const latest = window.codeboxPlayerSession || session;
+        codeblockController.renderLobby({
+            roomCode: latest.roomCode || session.roomCode,
+            maxPlayers: latest.maxPlayers || session.maxPlayers || 8,
+            players: latest.players || session.players || [],
+        });
+    } catch (error) {
+        console.error("[CodeBlock] Failed to mount Player Lobby:", error);
+        updateStatus(
+            `Joined ${session.roomCode}, but failed to load the CodeBlock lobby. Restart node server/server.js and hard-refresh.`
+        );
+    }
+}
+
+function closeCodeBlockPlayerLobby() {
+    if (codeblockController) {
+        codeblockController.unmount();
+        codeblockController = null;
+    }
+    if (codeblockRoot) codeblockRoot.hidden = true;
+    if (pageWrapper) {
+        pageWrapper.hidden = false;
+        pageWrapper.style.display = "";
+    }
+}
+
+const CODEBLOCK_PREVIEW_PLAYERS = [
+    { playerId: "p1", playerName: "Lorraine", role: "lobby_host" },
+    { playerId: "p2", playerName: "Jhervis", role: "player" },
+    { playerId: "p3", playerName: "Nathan", role: "player" },
+    { playerId: "p4", playerName: "Amira", role: "player" },
+    { playerId: "p5", playerName: "Josh", role: "player" },
+    { playerId: "p6", playerName: "Lars", role: "player" },
+    { playerId: "p7", playerName: "Jeff", role: "player" },
+    { playerId: "p8", playerName: "Anson", role: "player" },
+];
+
+// [CodeBlock] Mixed-case, spaced, short, and 20-char preview names (?preview=codeblock-lobby&long=1)
+const CODEBLOCK_LONG_PREVIEW_PLAYERS = [
+    { playerId: "p1", playerName: "AlexandriaTheGreat99", role: "lobby_host" },
+    { playerId: "p2", playerName: "Christopher", role: "player" },
+    { playerId: "p3", playerName: "John Doe", role: "player" },
+    { playerId: "p4", playerName: "jhervis", role: "player" },
+    { playerId: "p5", playerName: "JR", role: "player" },
+    { playerId: "p6", playerName: "McLovin", role: "player" },
+    { playerId: "p7", playerName: "Max", role: "player" },
+    { playerId: "p8", playerName: "CodeBlockChampion26", role: "player" },
+];
+
+
 /* STATUS DISPLAY */
 
 function updateStatus(message) {
     joinStatus.textContent = message;
 }
 
-connectToServer();
+// [CodeBlock] Allow offline Player Lobby preview without a room
+const codeblockParams = new URLSearchParams(window.location.search);
+if (codeblockParams.get("preview") === "codeblock-lobby") {
+    const countParam = codeblockParams.get("players");
+    const parsed = countParam === null ? 8 : Number.parseInt(countParam, 10);
+    const count = Number.isNaN(parsed) ? 8 : Math.max(0, Math.min(8, parsed));
+    const role = codeblockParams.get("role") === "leader" ? "lobby_host" : "player";
+    const sourceList =
+        codeblockParams.get("long") === "1"
+            ? CODEBLOCK_LONG_PREVIEW_PLAYERS
+            : CODEBLOCK_PREVIEW_PLAYERS;
+    const previewPlayers = sourceList.slice(0, count);
+    openCodeBlockPlayerLobby({
+        roomCode: "E93K01",
+        gameMode: "CodeBlock",
+        maxPlayers: 8,
+        playerId: role === "lobby_host" ? "p1" : "p2",
+        playerName: role === "lobby_host" ? previewPlayers[0]?.playerName || "Lorraine" : previewPlayers[1]?.playerName || "Jhervis",
+        role,
+        players: previewPlayers,
+    });
+} else {
+    connectToServer();
+}

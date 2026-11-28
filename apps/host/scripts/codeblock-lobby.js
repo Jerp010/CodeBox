@@ -84,6 +84,21 @@ function initializeCodeBlockLobby() {
         });
     });
 
+    // [CodeBlock] Live-update Host Lobby when any player toggles READY
+    document.addEventListener("codebox:player-ready-updated", (event) => {
+        if (window.codeboxRoom?.gameMode !== "CodeBlock") return;
+
+        const update = event.detail;
+        const players = Array.isArray(update.players) ? update.players : [];
+        window.codeboxRoom.players = players;
+
+        openLobby({
+            roomCode: window.codeboxRoom.roomCode,
+            maxPlayers: update.maxPlayers || window.codeboxRoom.maxPlayers || 8,
+            players,
+        });
+    });
+
     document.addEventListener("codebox:room-ended", () => {
         if (window.codeboxRoom?.gameMode === "CodeBlock" || !lobbySection.hidden) {
             window.codeboxRoom = null;
@@ -91,7 +106,7 @@ function initializeCodeBlockLobby() {
         }
     });
 
-    // [CodeBlock] Offline visual preview: ?preview=codeblock-lobby (optional &players=0..8)
+    // [CodeBlock] Offline visual preview: ?preview=codeblock-lobby (optional &players=0..8&ready=0..7)
     const params = new URLSearchParams(window.location.search);
     if (params.get("preview") === "codeblock-lobby") {
         const countParam = params.get("players");
@@ -100,7 +115,19 @@ function initializeCodeBlockLobby() {
         const count = Number.isNaN(parsedCount)
             ? PREVIEW_PLAYERS.length
             : Math.max(0, Math.min(8, parsedCount));
-        const previewPlayers = PREVIEW_PLAYERS.slice(0, count);
+        const readyParam = params.get("ready");
+        const parsedReady =
+            readyParam === null ? 0 : Number.parseInt(readyParam, 10);
+        const readyCount = Number.isNaN(parsedReady) ? 0 : Math.max(0, parsedReady);
+
+        let markedReady = 0;
+        const previewPlayers = PREVIEW_PLAYERS.slice(0, count).map((player) => {
+            if (player.role !== "lobby_host" && markedReady < readyCount) {
+                markedReady += 1;
+                return { ...player, ready: true };
+            }
+            return { ...player, ready: false };
+        });
 
         window.codeboxRoom = {
             roomCode: "E93K01",

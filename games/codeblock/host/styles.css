@@ -228,6 +228,33 @@
     white-space: nowrap;
 }
 
+/* Players Ready isometric counter directly below the Room Code plate */
+.cb-ready-counter-wrap {
+    position: absolute;
+    left: 225px;
+    top: 492px;
+    width: 376px;
+    height: 256px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.cb-ready-counter-text {
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 40px;
+    line-height: normal;
+    letter-spacing: -1.6px;
+    color: #ffffff;
+    text-shadow: -4px -3px 0px #401c16;
+    white-space: pre;
+}
+
 /* Dashed isometric floor sockets for empty slots (aligned to block base: top.y + 88.16px) */
 .cb-floor-socket {
     position: absolute;
@@ -264,10 +291,52 @@
     left: 0;
     top: 0;
     pointer-events: none;
+    transition:
+        transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1),
+        filter 0.22s ease;
 }
 
 .cb-player-block--new {
     animation: cb-block-drop 0.32s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.cb-player-block--ready {
+    transform: translateY(-12px);
+    filter: drop-shadow(0px 12px 6px rgba(64, 28, 22, 0.24));
+}
+
+.cb-ready-badge {
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    background: #4ed519;
+    border: 2.5px solid #401c16;
+    box-shadow: -3px 3px 0px 0px #401c16;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+}
+
+.cb-ready-check-svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+}
+
+.cb-host-badge {
+    position: absolute;
+    padding: 3px 9px 2px;
+    background: #ffde20;
+    color: #401c16;
+    border: 2.5px solid #401c16;
+    box-shadow: -3px 3px 0px 0px #401c16;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 20px;
+    line-height: 1;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    z-index: 5;
 }
 
 .cb-face-front {
@@ -417,6 +486,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .cb-player-block,
     .cb-player-block--new,
     .cb-plate-code-btn,
     .cb-end-session-btn {

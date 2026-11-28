@@ -18,6 +18,10 @@ const playerDirectory = path.join(__dirname, "../../apps/player");
 /* Serve the Player PWA's static files */
 app.use(express.static(playerDirectory));
 
+// [CodeBlock] Serve CodeBlock player lobby modules and SVG assets
+const codeblockPlayerDirectory = path.join(__dirname, "../../games/codeblock/player");
+app.use("/games/codeblock/player", express.static(codeblockPlayerDirectory));
+
 /* Create the HTTP server */
 const server = http.createServer(app);
 
@@ -70,7 +74,9 @@ wss.on("connection", (ws) => {
               const players = room.players.map(player => ({
                   playerId: player.playerId,
                   playerName: player.playerName,
-                  role: player.role
+                  role: player.role,
+                  // [CodeBlock] Include ready state in lobby snapshots
+                  ready: Boolean(player.ready)
               }));
 
               // Send confirmation to the joining player
@@ -88,24 +94,94 @@ wss.on("connection", (ws) => {
               ws.send(JSON.stringify(response));
 
               // Notify the desktop host that a player joined
+              const joinedBroadcast = JSON.stringify({
+                  type: "PLAYER_JOINED",
+                  player: {
+                      playerId: player.playerId,
+                      playerName: player.playerName,
+                      role: player.role
+                  },
+                  players: players,
+                  playerCount: players.length,
+                  maxPlayers: room.maxPlayers
+              });
+
               if (
                   room.creatorConnection &&
                   room.creatorConnection.readyState === 1
               ) {
-                  room.creatorConnection.send(JSON.stringify({
-                      type: "PLAYER_JOINED",
-                      player: {
-                          playerId: player.playerId,
-                          playerName: player.playerName,
-                          role: player.role
-                      },
-                      players: players,
-                      playerCount: players.length,
-                      maxPlayers: room.maxPlayers
-                  }));
+                  room.creatorConnection.send(joinedBroadcast);
+              }
+
+              // [CodeBlock] Notify already-joined players so their lobby pillars update live
+              for (const existing of room.players) {
+                  if (
+                      existing.playerId !== player.playerId &&
+                      existing.connection &&
+                      existing.connection.readyState === 1
+                  ) {
+                      existing.connection.send(joinedBroadcast);
+                  }
               }
 
               console.log("Player Joined:", response);
+          }
+
+          // [CodeBlock] Toggle player ready state and broadcast live to Host + all connected players
+          else if (roomRequest.type === "PLAYER_READY") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+              if (!room) {
+                  throw new Error("ROOM_NOT_FOUND");
+              }
+
+              const targetPlayer = room.players.find((p) => p.connection === ws);
+              if (!targetPlayer) {
+                  throw new Error("PLAYER_NOT_FOUND");
+              }
+
+              targetPlayer.ready = Boolean(roomRequest.ready);
+
+              const players = room.players.map((p) => ({
+                  playerId: p.playerId,
+                  playerName: p.playerName,
+                  role: p.role,
+                  ready: Boolean(p.ready)
+              }));
+
+              const readyEligible = players.filter((p) => p.role !== "lobby_host");
+              const readyCount = readyEligible.filter((p) => p.ready).length;
+
+              const readyBroadcast = JSON.stringify({
+                  type: "PLAYER_READY_UPDATED",
+                  roomCode: room.roomCode,
+                  playerId: targetPlayer.playerId,
+                  ready: targetPlayer.ready,
+                  players: players,
+                  readyCount: readyCount,
+                  readyTotal: readyEligible.length,
+                  maxPlayers: room.maxPlayers
+              });
+
+              if (
+                  room.creatorConnection &&
+                  room.creatorConnection.readyState === 1
+              ) {
+                  room.creatorConnection.send(readyBroadcast);
+              }
+
+              for (const existing of room.players) {
+                  if (
+                      existing.connection &&
+                      existing.connection.readyState === 1
+                  ) {
+                      existing.connection.send(readyBroadcast);
+                  }
+              }
+
+              console.log("Player Ready:", targetPlayer.playerName, targetPlayer.ready);
           }
 
           else if (roomRequest.type === "END_ROOM") {

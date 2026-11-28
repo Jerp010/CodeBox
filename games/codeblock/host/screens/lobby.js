@@ -48,6 +48,12 @@ const CHECK_SVG = `
     </svg>
 `;
 
+const READY_CHECK_SVG = `
+    <svg class="cb-ready-check-svg" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path d="M3.2 9.5L7.3 13.6L14.8 5" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="square" />
+    </svg>
+`;
+
 // Exact Figma 3:125 coordinates, SVG assets, initial colors, and painter's z-order
 const BLOCK_SLOTS = [
     // Back row (slots 0-3)
@@ -164,10 +170,38 @@ function renderPlayerBlock(player, index, isNew) {
 
     const name = player.playerName || player.name || `Player ${index + 1}`;
     const initial = name.trim().charAt(0).toUpperCase() || "?";
+    const isLeader = player.role === "lobby_host";
+    const isReady = Boolean(player.ready) && !isLeader;
+
+    const blockClasses = [
+        "cb-player-block",
+        isNew ? "cb-player-block--new" : "",
+        isReady ? "cb-player-block--ready" : "",
+    ]
+        .filter(Boolean)
+        .join(" ");
+
+    const badgeHtml = isLeader
+        ? `
+            <div
+                class="cb-host-badge"
+                style="left: ${slot.front.left + 38}px; top: ${slot.front.top - 32}px;"
+                aria-label="Room Leader"
+            >HOST</div>
+        `
+        : isReady
+            ? `
+                <div
+                    class="cb-ready-badge"
+                    style="left: ${slot.front.left + 44}px; top: ${slot.front.top - 34}px;"
+                    aria-label="Ready"
+                >${READY_CHECK_SVG}</div>
+            `
+            : "";
 
     return `
         <div
-            class="cb-player-block${isNew ? " cb-player-block--new" : ""}"
+            class="${blockClasses}"
             style="z-index: ${slot.zIndex};"
             data-player-slot="${index}"
         >
@@ -186,6 +220,7 @@ function renderPlayerBlock(player, index, isNew) {
                     <img alt="" class="cb-face-svg" src="${slot.topSvg}" />
                 </div>
             </div>
+            ${badgeHtml}
             <div class="cb-block-initial-wrap" style="left: ${slot.front.left}px; top: ${slot.front.top}px;">
                 <div class="cb-block-initial-iso">
                     <p class="cb-block-initial" style="color: ${slot.initial.color};">${escapeHtml(initial)}</p>
@@ -218,7 +253,15 @@ export function renderLobbyScreen(
     seenPlayerIds = null
 ) {
     const roomCode = state?.roomCode || "------";
+    const maxPlayers = state?.maxPlayers || 8;
     const players = Array.isArray(state?.players) ? state.players.slice(0, 8) : [];
+
+    const readyEligible = players.filter((p) => p.role !== "lobby_host");
+    const readyCount = readyEligible.filter((p) => Boolean(p.ready)).length;
+    const readyStatusText =
+        players.length < 2
+            ? `Waiting for players  [${players.length}/${maxPlayers}]`
+            : `Players Ready  [${readyCount}/${readyEligible.length}]`;
 
     const socketsHtml = BLOCK_SLOTS.map((slot, index) =>
         renderFloorSocket(slot, index)
@@ -280,6 +323,12 @@ export function renderLobbyScreen(
                             <span class="cb-room-code-value" data-room-code>${escapeHtml(roomCode)}</span>
                             <span class="cb-copy-icon" data-copy-icon>${CLIPBOARD_SVG}</span>
                         </button>
+                    </div>
+                </div>
+
+                <div class="cb-ready-counter-wrap">
+                    <div class="cb-iso-left-text">
+                        <p class="cb-ready-counter-text" role="status" aria-live="polite">${escapeHtml(readyStatusText)}</p>
                     </div>
                 </div>
 
