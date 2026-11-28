@@ -1,4 +1,5 @@
-const { createRoom, addPlayer, getRoom, endRoom } = require("../rooms/roomManager.js");
+const { createRoom, addPlayer, getRoom, endRoom, startRoom } = require("../rooms/roomManager.js");
+const typebyteLobby = require("../../games/typebyte/server/lobby.js");
 
 /* Import required modules */
 const { WebSocketServer } = require("ws");
@@ -17,6 +18,9 @@ const playerDirectory = path.join(__dirname, "../../apps/player");
 
 /* Serve the Player PWA's static files */
 app.use(express.static(playerDirectory));
+
+const gamesDirectory = path.join(__dirname, "../../games");
+app.use("/games", express.static(gamesDirectory));
 
 /* Create the HTTP server */
 const server = http.createServer(app);
@@ -67,11 +71,16 @@ wss.on("connection", (ws) => {
               const room = getRoom(roomCode);
 
               // Create a safe player list without WebSocket connections
-              const players = room.players.map(player => ({
+              const safePlayers = room.players.map(player => ({
                   playerId: player.playerId,
                   playerName: player.playerName,
                   role: player.role
               }));
+                
+              // typebyte setting needs language :'(
+              const players = room.gameMode === "TypeByte" 
+                  ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
+                  : safePlayers;
 
               // Send confirmation to the joining player
               const response = {
@@ -108,6 +117,104 @@ wss.on("connection", (ws) => {
               console.log("Player Joined:", response);
           }
 
+          // ---- only for typebyte ------
+          else if (roomRequest.type === "SELECT_LANGUAGE") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(code);
+
+              if(!room)                        throw new Error("ROOM_NOT_FOUND");
+              if(room.gameMode !== "TypeByte") throw new Error("INVALID_GAME_MODE");
+              if(room.status !== "waiting")    throw new Error("ROOM_NOT_WAITING");
+
+              let player = null;
+              for(let i = 0; i < room.players.length; i++) {
+                  if(room.players[i].connection === ws) {
+                      player = room.players[i];
+                      break;
+                  } 
+              }
+              if(!player) throw new Error("PLAYER_NOT_FOUND");
+
+              const lang = typebyteLobby.setRoomPlayerLanguage(
+                  room.roomCode, 
+                  player.playerId,
+                  roomRequest.language
+              );
+
+              const safePlayers = room.players.map(p => ({
+                  playerId:   p.playerId,
+                  playerName: p.playerName,
+                  role:       p.role
+              }));
+              const players = typebyteLobby.attachLanguages(room.roomCode, safePlayers);
+
+              // Confirm to the player who picked
+              ws.send(JSON.stringify({
+                  type:     "LANGUAGE_SELECTED",
+                  playerId: player.playerId,
+                  language: lang,
+              }));
+
+              // update the desktop host lobby
+              if(room.creatorConnection && room.creatorConnection.readyState === 1) {
+                  room.creatorConnection.send(JSON.stringify({
+                      type:       "PLAYER_LANGUAGE_UPDATED",
+                      playerId:   player.playerId,
+                      language:   lang,
+                      players:    players,
+                      maxPlayers: room.maxPlayers,
+                  }));
+              }
+          }
+
+          else if(roomRequest.type === "START_GAME") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const existingRoom = getRoom(code);
+                
+              if(existingRoom && 
+                 existingRoom.gameMode === "TypeByte" && 
+                 !typebyteLobby.isAllPlayersHaveLanguage(existingRoom.roomCode, existingRoom.players)
+              ) {
+                  throw new Error("PLAYERS_NOT_READY");
+              }
+
+              const room = startRoom(code, ws);
+
+              const safePlayers = room.players.map(p => ({
+                  playerId:   p.playerId,
+                  playerName: p.playerName,
+                  role:       p.role,
+              }));
+
+              const players = room.gameMode === "TypeByte" 
+                  ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
+                  : safePlayers;
+
+              const payload = JSON.stringify({
+                  type:     "GAME_STARTED",
+                  roomCode: room.roomCode,
+                  gameMode: room.gameMode,
+                  players:  players,
+              });
+
+              // notify desktop host
+              if(room.creatorConnection && room.creatorConnection.readyState === 1){
+                  room.creatorConnection.send(payload);
+              }
+
+              // notify every player
+              for(let i = 0; i < room.players.length; i++) {
+                  const conn = room.players[i].connection;
+                  if(conn && conn.readyState === 1){
+                      conn.send(payload);
+                  }
+              }
+          }
+
           else if (roomRequest.type === "END_ROOM") {
               const endedRoom = endRoom(roomRequest.roomCode, ws);
 
@@ -115,6 +222,10 @@ wss.on("connection", (ws) => {
                   type: "ROOM_ENDED",
                   roomCode: endedRoom.roomCode
               }));
+
+              if(endedRoom.gameMode === "TypeByte") {
+                  typebyteLobby.clearRoomLanguages(endedRoom.roomCode);
+              }
           }
 
       } catch (error) {
@@ -127,6 +238,12 @@ wss.on("connection", (ws) => {
           }
           else if (roomRequest?.type === "END_ROOM") {
               responseType = "ROOM_END_ERROR";
+          }
+          else if (roomRequest?.type === "SELECT_LANGUAGE") {
+              responseType = "LANGUAGE_ERROR";
+          }
+          else if(roomRequest?.type === "START_GAME") {
+              responseType = "START_GAME_ERROR";
           }
 
           ws.send(JSON.stringify({

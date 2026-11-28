@@ -20,7 +20,13 @@ function initializeTypeByteLobby() {
             return;
         }
 
-        mountLobby(lobby, room.roomCode);
+        mountLobby(lobby, room.roomCode, () => {
+            document.dispatchEvent(
+                new CustomEvent("codebox:start-game-request", {
+                    detail: { roomCode: room.roomCode }
+                })
+            );
+        });
         renderPlayers(lobby, [], room.maxPlayers);
 
         mainMenu.hidden = true;
@@ -52,6 +58,25 @@ function initializeTypeByteLobby() {
         lobby.innerHTML = "";
         mainMenu.hidden = false;
         window.codeboxRoom = null;
+    });
+
+    document.addEventListener("typebyte:player-language-updated", (event) => {
+        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        }
+
+        const update = event.detail;
+        renderPlayers(lobby, update.players, update.maxPlayers);
+        window.codeboxRoom.players = update.players;
+    });
+
+    document.addEventListener("codebox:game-started", (event) => {
+        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        }
+
+        console.log("TypeByte game started:", event.detail);
+        // TODO: switch to the host boss-fight screen here
     });
 }
 

@@ -184,4 +184,53 @@ function handleDisconnect(ws) {
   }
 }
 
-module.exports = { generateRoomId, generateRoomCode, createRoom, getRoom, getAllRooms, addPlayer, endRoom, registerDisconnectHandler, handleDisconnect };
+function startRoom(roomCode, requesterConnection) {
+    const code = typeof roomCode === "string" 
+               ? roomCode.trim().toUpperCase()
+               : "";
+
+    const room = getRoom(code);
+    if(!room) {
+        throw new Error("ROOM_NOT_FOUND");
+    }
+
+    if(room.status !== "waiting") {
+        throw new Error("GAME_ALREADY_STARTED");
+    }
+
+    // allow either the desktop host or the lobby_host to start
+    let isAuthorized = room.creatorConnection === requesterConnection;
+    if(!isAuthorized) {
+        for(let i = 0; i < room.players.length; i++) {
+            const p = room.players[i];
+            if (p.connection === requesterConnection && p.role === "lobby_host") {
+                isAuthorized = true;
+                break;
+            }
+        }
+    }
+
+    if(!isAuthorized) {
+        throw new Error("UNAUTHORIZED");
+    }
+
+    if(room.players.length === 0) {
+        throw new Error("NO_PLAYERS");
+    }
+
+    room.status = "playing";
+    return room;
+}
+
+module.exports = { 
+    generateRoomId,
+    generateRoomCode,
+    createRoom,
+    getRoom,
+    getAllRooms,
+    addPlayer,
+    endRoom,
+    registerDisconnectHandler,
+    handleDisconnect, 
+    startRoom,
+};

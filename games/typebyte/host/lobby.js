@@ -3,8 +3,6 @@
 import { LANGUAGE_EXTENSIONS, formatPlayerName } from "../shared/languages.js";
 import "./lobby.css";
 
-// TODO(room-code): replace this static value with the real room code
-// that the server generates when the host creates a room.
 const ROOM_CODE = "A12SAC";
 
 const PLAYERS_EMPTY_CLASS =
@@ -118,9 +116,6 @@ function menuBar() {
   <header class="flex h-[3.5rem] shrink-0 items-center pl-[6.56rem]">
     <nav class="flex gap-[3rem]">${items}</nav>
 
-    <!-- TODO(start-game): START GAME button.
-         Hook the click handler here (e.g. send "start game" to the server).
-         Later: only show/enable it for the host, and when enough players joined. -->
     <button id="start-game-btn" type="button"
       class="tb-font-jersey25 ml-[3rem] h-[1.97rem] cursor-pointer rounded-[0.125rem] bg-[#325ff1] px-[0.69rem] text-[1.375rem] leading-none text-white shadow-[-0.31rem_0.25rem_0.09rem_0_black] hover:brightness-110">
       START GAME
@@ -336,8 +331,9 @@ export function renderPlayers(container, players, maxPlayers) {
  *
  * @param {Element} container - the container element where the lobby will be rendered.
  * @param {string} [roomCode]
+ * @param {() => void} [onStartGame]
  */
-export function mountLobby(container, roomCode = ROOM_CODE) {
+export function mountLobby(container, roomCode = ROOM_CODE, onStartGame) {
   container.innerHTML = `
   <div id="typebyte-lobby"
        class="flex h-screen w-screen min-w-[1024px] flex-col overflow-hidden bg-[#2f2f2f] text-white">
@@ -351,4 +347,11 @@ export function mountLobby(container, roomCode = ROOM_CODE) {
     </div>
   </div>`;
   setRoomCode(container, roomCode);
+
+    const startBtn = container.querySelector("#start-game-btn");
+    if(startBtn && typeof onStartGame === "function") {
+        startBtn.addEventListener("click", () => {
+            onStartGame();
+        });
+    }
 }
