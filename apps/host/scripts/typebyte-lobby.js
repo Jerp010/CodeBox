@@ -1,103 +1,107 @@
+import { mountLobby, renderPlayers } from "../../../games/typebyte/host/lobby.js";
+import { mountHostScreen } from "../../../games/typebyte/host/host-screen.js";
+
 function initializeTypeByteLobby() {
     const mainMenu = document.querySelector("#main-menu");
     const lobby = document.querySelector("#lobby-typbyt");
-    const playerList = document.querySelector("#typebyte-player-slots");
-    const roomCodeDisplay = document.querySelector("#typebyte-room-code");
+    const hostScreen = document.querySelector("#host-screen-typbyt");
 
-    let activeRoomCode = null;
-
-    function renderPlayers(players, capacity) {
-        if (!Array.isArray(players) || !Number.isInteger(capacity) || capacity < 1) {
-            console.error("Invalid TypeByte lobby player data:", { players, capacity });
-            return;
-        }
-
-        playerList.replaceChildren();
-
-        for (let index = 0; index < capacity; index += 1) {
-            const player = players[index];
-            const playerName = typeof player?.playerName === "string"
-                ? player.playerName.trim()
-                : "";
-            const slot = document.createElement("li");
-            const nameDisplay = document.createElement("span");
-            const statusIndicator = document.createElement("span");
-            const isOnline = Boolean(playerName);
-
-            nameDisplay.className = "typebyte-player-name";
-            nameDisplay.textContent = playerName || `Waiting for player ${index + 1}`;
-            statusIndicator.className = "typebyte-player-status";
-            statusIndicator.classList.toggle("is-online", isOnline);
-            statusIndicator.setAttribute("aria-hidden", "true");
-            slot.classList.toggle("is-empty", !isOnline);
-            slot.setAttribute(
-                "aria-label",
-                isOnline
-                    ? `Player ${index + 1}: ${playerName}, connected`
-                    : `Player ${index + 1}, waiting to join`
-            );
-            slot.append(nameDisplay, statusIndicator);
-            playerList.appendChild(slot);
-        }
+    if(!mainMenu || !lobby || !hostScreen) {
+        return;
     }
 
     document.addEventListener("codebox:room-created", (event) => {
         const room = event.detail;
 
-        if (room.gameMode !== "TypeByte") {
+        if(room.gameMode !== "TypeByte") {
             return;
         }
 
-        if (
-            typeof room.roomCode !== "string" ||
-            !room.roomCode ||
-            !Number.isInteger(room.maxPlayers)
-        ) {
+        if(!room.roomCode || !Number.isInteger(room.maxPlayers)) {
             console.error("Invalid TypeByte room information:", room);
             return;
         }
 
-        activeRoomCode = room.roomCode;
-        window.codeboxRoom = { ...room, players: [] };
-        roomCodeDisplay.textContent = room.roomCode;
-        renderPlayers([], room.maxPlayers);
+        mountLobby(lobby, room.roomCode, () => {
+            document.dispatchEvent(
+                new CustomEvent("codebox:start-game-request", {
+                    detail: { roomCode: room.roomCode }
+                })
+            );
+        });
+        renderPlayers(lobby, [], room.maxPlayers);
 
         mainMenu.hidden = true;
-        document.querySelector("#lobby-placeholder").hidden = true;
-        document.querySelector("#lobby-cdblck").hidden = true;
         lobby.hidden = false;
+
+        window.codeboxRoom = room;
     });
 
     document.addEventListener("codebox:player-joined", (event) => {
+        // ignore if not typebyte lobby is showing >:(
+        if(lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        };
+
         const update = event.detail;
+        console.log("TypeByte player joined:", update);
 
-        if (!activeRoomCode || window.codeboxRoom?.gameMode !== "TypeByte") {
-            return;
-        }
-
-        if (!Array.isArray(update.players) || !Number.isInteger(update.maxPlayers)) {
-            console.error("Invalid TypeByte player update:", update);
-            return;
-        }
-
+        renderPlayers(lobby, update.players, update.maxPlayers);
         window.codeboxRoom.players = update.players;
-        renderPlayers(update.players, update.maxPlayers);
     });
 
-    document.addEventListener("codebox:room-ended", (event) => {
-        if (!activeRoomCode || event.detail.roomCode !== activeRoomCode) {
+    // hide and clear TypeByte screens so root rem scaling turns off
+    document.addEventListener("codebox:room-ended", () => {
+        if(lobby.hidden && hostScreen.hidden) {
             return;
         }
 
-        activeRoomCode = null;
-        roomCodeDisplay.textContent = "------";
-        playerList.replaceChildren();
         lobby.hidden = true;
+        lobby.innerHTML = "";
+        hostScreen.hidden = true;
+        hostScreen.innerHTML = "";
         mainMenu.hidden = false;
+        window.codeboxRoom = null;
+    });
 
-        if (window.codeboxRoom?.gameMode === "TypeByte") {
-            window.codeboxRoom = null;
+    document.addEventListener("typebyte:player-language-updated", (event) => {
+        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
         }
+
+        const update = event.detail;
+        renderPlayers(lobby, update.players, update.maxPlayers);
+        window.codeboxRoom.players = update.players;
+    });
+
+    document.addEventListener("codebox:game-started", (event) => {
+        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        }
+
+        const detail = event.detail || {};
+        const players = Array.isArray(detail.players)
+            ? detail.players
+            : (window.codeboxRoom?.players || []);
+        const roomCode = detail.roomCode || window.codeboxRoom?.roomCode || "";
+
+        console.log("TypeByte game started:", detail);
+
+        // Clear lobby first so lobby.css scaling turns off before host-screen mounts.
+        lobby.hidden = true;
+        lobby.innerHTML = "";
+
+        mountHostScreen(hostScreen, {
+            roomCode,
+            boss: detail.boss || {
+                name: "Syntax Slime",
+                imageUrl: null,
+                health: 100,
+                maxHealth: 100,
+            },
+            players,
+        });
+        hostScreen.hidden = false;
     });
 }
 

@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* for typebyte hehe */
+@import "@fontsource/jersey-10";
+@import "@fontsource/jersey-25";
+@import "@fontsource/cascadia-code";
+@import "@fontsource/cascadia-code/300-italic.css";
+@import "@fontsource/cascadia-code/600.css";
+@import "@fontsource/cascadia-code/700.css";
+@import "@fontsource/cascadia-code/700-italic.css";
+
+@source "../../games/typebyte/host/lobby.js";
+@source "../../games/typebyte/host/host-screen.js";
+
 :root {
   font-family: Arial, sans-serif;
   font-synthesis: none;
@@ -13,32 +25,7 @@
 }
 
 body {
-  width: 100vw;
-  height: 100vh;
   margin: 0;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: #000;
-}
-
-#app {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 1920px;
-  height: 1080px;
-  min-height: 0;
-  overflow: hidden;
-  transform: translate(-50%, -50%) scale(var(--canvas-scale, 1));
-  transform-origin: center;
-}
-
-#app > #main-menu,
-#app > #lobby-typbyt,
-#app > #lobby-altc4,
-#app > #lobby-cdblck {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
+  min-width: 320px;
+  min-height: 100vh;
 }

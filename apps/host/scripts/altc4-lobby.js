@@ -1,17 +1,12 @@
+import playerOnlineImage from "../assets/images/player-online.png";
+import playerOfflineImage from "../assets/images/player-offline.png";
+
 function initializeAltC4Lobby() {
     const mainMenu = document.querySelector("#main-menu");
     const lobby = document.querySelector("#lobby-altc4");
-    const gamePlaceholder = document.querySelector("#altc4-game-placeholder");
-    const roomDisplay = document.querySelector(".altc4-room-display");
     const roomTitle = document.querySelector("#altc4-room-title");
     const roomCodePanel = document.querySelector("#altc4-room-code-panel");
     const roomCodeDisplay = document.querySelector("#altc4-room-code");
-    const roleSelectionStatus = document.querySelector(
-        "#altc4-role-selection-status"
-    );
-    const roleSelectionCountdown = document.querySelector(
-        "#altc4-role-selection-countdown"
-    );
     const playerSlots = Array.from(lobby.querySelectorAll(".altc4-player-slot"));
     const settingsDialog = document.querySelector("#altc4-settings-dialog");
     const settingsForm = document.querySelector("#altc4-settings-form");
@@ -25,7 +20,6 @@ function initializeAltC4Lobby() {
 
     let activeRoomCode = null;
     let displayTimer = null;
-    let roleSelectionTimer = null;
     let pendingSettings = null;
 
     closeSettingsButton.addEventListener("click", () => {
@@ -105,35 +99,6 @@ function initializeAltC4Lobby() {
         showLobbyTitle();
     }
 
-    function stopRoleSelectionCountdown() {
-        window.clearInterval(roleSelectionTimer);
-        roleSelectionTimer = null;
-    }
-
-    function startRoleSelectionCountdown() {
-        window.clearTimeout(displayTimer);
-        displayTimer = null;
-        stopRoleSelectionCountdown();
-
-        roomDisplay.classList.add("is-selecting-role");
-        roomTitle.hidden = true;
-        roomCodePanel.hidden = true;
-        roleSelectionStatus.hidden = false;
-
-        let secondsRemaining = 10;
-        roleSelectionCountdown.value = String(secondsRemaining);
-        roleSelectionTimer = window.setInterval(() => {
-            secondsRemaining -= 1;
-            roleSelectionCountdown.value = String(secondsRemaining);
-
-            if (secondsRemaining === 0) {
-                stopRoleSelectionCountdown();
-                lobby.hidden = true;
-                gamePlaceholder.hidden = false;
-            }
-        }, 1000);
-    }
-
     function renderPlayers(players) {
         if (!Array.isArray(players) || players.length > playerSlots.length) {
             console.error("Invalid Alt+C4 player list:", players);
@@ -155,8 +120,8 @@ function initializeAltC4Lobby() {
             }
 
             playerImage.src = isOnline
-                ? "./assets/images/player-online.png"
-                : "./assets/images/player-offline.png";
+                ? playerOnlineImage
+                : playerOfflineImage;
             playerImage.alt = isOnline
                 ? `${playerName} has joined`
                 : `Player ${index + 1} is waiting to join`;
@@ -180,10 +145,6 @@ function initializeAltC4Lobby() {
         activeRoomCode = room.roomCode;
         window.codeboxRoom = { ...room, players: [] };
         roomCodeDisplay.textContent = room.roomCode;
-        stopRoleSelectionCountdown();
-        roomDisplay.classList.remove("is-selecting-role");
-        roleSelectionStatus.hidden = true;
-        gamePlaceholder.hidden = true;
         renderPlayers([]);
         startDisplayCycle();
 
@@ -194,7 +155,7 @@ function initializeAltC4Lobby() {
         lobby.hidden = false;
     });
 
-    document.addEventListener("codebox:player-joined", (event) => {
+    function handlePlayerUpdate(event) {
         const update = event.detail;
 
         if (!activeRoomCode || window.codeboxRoom?.gameMode !== "AltC4") {
@@ -208,7 +169,10 @@ function initializeAltC4Lobby() {
 
         window.codeboxRoom.players = update.players;
         renderPlayers(update.players);
-    });
+    }
+
+    document.addEventListener("codebox:player-joined", handlePlayerUpdate);
+    document.addEventListener("codebox:player-left", handlePlayerUpdate);
 
     document.addEventListener("codebox:open-altc4-config", (event) => {
         const request = event.detail;
@@ -241,7 +205,7 @@ function initializeAltC4Lobby() {
         closeSettingsButton.disabled = false;
         settingsStatus.textContent = "";
         settingsDialog.close("apply");
-        startRoleSelectionCountdown();
+        startDisplayCycle();
     });
 
     document.addEventListener("codebox:altc4-settings-error", (event) => {
@@ -255,7 +219,7 @@ function initializeAltC4Lobby() {
         const errorMessages = {
             ROOM_NOT_FOUND: "The Alt+C4 room is no longer available.",
             ROOM_NOT_WAITING: "The game is no longer accepting settings.",
-            ROOM_NOT_FULL: "Two connected players are required to start.",
+            ROOM_NOT_FULL: "Two connected players are required to configure the round.",
             INVALID_SETTINGS: "One or more settings are invalid.",
             BROWSER_HOST_UNAVAILABLE: "The browser host is disconnected.",
             UNAUTHORIZED: "Only the desktop host can apply these settings.",
@@ -277,7 +241,6 @@ function initializeAltC4Lobby() {
         activeRoomCode = null;
         window.clearTimeout(displayTimer);
         displayTimer = null;
-        stopRoleSelectionCountdown();
         pendingSettings = null;
         applySettingsButton.disabled = false;
         closeSettingsButton.disabled = false;
@@ -286,11 +249,8 @@ function initializeAltC4Lobby() {
         }
         roomTitle.hidden = false;
         roomCodePanel.hidden = true;
-        roleSelectionStatus.hidden = true;
-        roomDisplay.classList.remove("is-selecting-role");
         roomCodeDisplay.textContent = "------";
         renderPlayers([]);
-        gamePlaceholder.hidden = true;
         lobby.hidden = true;
         mainMenu.hidden = false;
 

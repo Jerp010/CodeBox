@@ -67,11 +67,8 @@ function initializePlaceholderLobby() {
     document.addEventListener("codebox:room-created", (event) => {
         const room = event.detail;
 
-        if (
-            room.gameMode === "CodeBlock" ||
-            room.gameMode === "TypeByte" ||
-            room.gameMode === "AltC4"
-        ) {
+        // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
+        if (room?.gameMode === "CodeBlock" || room?.gameMode === "TypeByte" || room?.gameMode === "AltC4") {
             return;
         }
 
@@ -105,16 +102,16 @@ function initializePlaceholderLobby() {
         window.codeboxRoom = room;
     });
 
-        document.addEventListener("codebox:player-joined", (event) => {
-        const update = event.detail;
-
-        if (
-            window.codeboxRoom?.gameMode === "CodeBlock" ||
-            window.codeboxRoom?.gameMode === "TypeByte" ||
-            window.codeboxRoom?.gameMode === "AltC4"
-        ) {
+    document.addEventListener("codebox:player-joined", (event) => {
+        // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
+        if (["CodeBlock", "TypeByte", "AltC4"].includes(window.codeboxRoom?.gameMode)) {
             return;
         }
+
+        if(lobby.hidden) {
+            return;
+        }
+        const update = event.detail;
 
         console.log("Player joined:", update);
 
@@ -128,6 +125,26 @@ function initializePlaceholderLobby() {
         footer.textContent = update.players.length >= update.maxPlayers
             ? "Room is full!"
             : "Waiting for more players to join...";
+    });
+
+    // [CodeBlock] Keep non-CodeBlock placeholder lobby in sync when a player disconnects
+    document.addEventListener("codebox:player-left", (event) => {
+        if (!window.codeboxRoom || ["CodeBlock", "TypeByte", "AltC4"].includes(window.codeboxRoom.gameMode)) {
+            return;
+        }
+
+        const update = event.detail;
+        const players = Array.isArray(update.players) ? update.players : [];
+
+        renderPlayers(players, update.maxPlayers || window.codeboxRoom.maxPlayers || 8);
+        window.codeboxRoom.players = players;
+
+        const footer = document.querySelector("#placeholder-footer");
+        if (footer) {
+            footer.textContent = players.length >= (update.maxPlayers || window.codeboxRoom.maxPlayers || 8)
+                ? "Room is full!"
+                : "Waiting for more players to join...";
+        }
     });
 
     // Copy room code to clipboard
@@ -173,6 +190,9 @@ function initializePlaceholderLobby() {
     });
 
     document.addEventListener("codebox:room-ended", () => {
+        if(lobby.hidden) {
+            return;
+        }
         console.log("Session successfully ended.");
 
         // Return to the main menu
@@ -187,6 +207,9 @@ function initializePlaceholderLobby() {
     });
 
     document.addEventListener("codebox:room-end-error", (event) => {
+        if(lobby.hidden) {
+            return;
+        }
         console.error("Room ending failed:", event.detail);
 
         endSessionButton.disabled = false;

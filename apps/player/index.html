@@ -10,6 +10,18 @@
 
     <link rel="stylesheet" href="./style.css">
     <script type="module" src="./main.js"></script>
+
+    <!-- [CodeBlock] Fonts required for CodeBlock Player Lobby & Answers (Jersey + JetBrains Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Jersey+25&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <!-- TypeByte: player waiting screen😈 -->
+    <link rel="stylesheet" href="../../games/typebyte/player/waiting.css">
+    <script type="module" src="./scripts/typebyte-waiting.js"></script>
 </head>
 
 <body>
@@ -111,7 +123,9 @@
         </main>
 
     </div>
-
+    <!-- [CodeBlock] Player Lobby mount container (rendered by games/codeblock/player) -->
+    <div id="codeblock-player-root" hidden></div>
+<section id="waiting-typbyt" hidden></section>
     <div id="browser-lobby" class="browser-lobby" hidden>
         <header class="browser-lobby-header">
             <a class="browser-lobby-brand" href="/" aria-label="CodeBox home">
@@ -119,25 +133,7 @@
             </a>
         </header>
 
-        <section id="browser-lobby-codeblock"
-            class="browser-lobby-screen browser-lobby-screen--codeblock" hidden>
-            <h1 class="browser-lobby-heading">
-                YOU ARE IN!<br>
-                WAITING TO START
-            </h1>
-        </section>
 
-        <section id="browser-lobby-typebyte"
-            class="browser-lobby-screen browser-lobby-screen--typebyte" hidden>
-            <h1 class="browser-lobby-heading">SELECT A LANGUAGE</h1>
-            <div class="browser-lobby-language-options" role="group"
-                aria-label="TypeByte language options">
-                <button type="button">C++</button>
-                <button type="button">JAVA</button>
-                <button type="button">PYTHON</button>
-                <button type="button">JAVASCRIPT</button>
-            </div>
-        </section>
 
         <section id="browser-lobby-altc4"
             class="browser-lobby-screen browser-lobby-screen--altc4" hidden>
@@ -147,35 +143,14 @@
             </h1>
         </section>
 
-        <section id="browser-lobby-host-codeblock"
-            class="browser-lobby-screen browser-lobby-screen--host-codeblock" hidden>
-            <h1 class="browser-lobby-heading">YOU ARE THE HOST!</h1>
-            <button class="browser-lobby-start-game" type="button">
-                START GAME
-            </button>
-        </section>
 
-        <section id="browser-lobby-host-typebyte"
-            class="browser-lobby-screen browser-lobby-screen--host-typebyte" hidden>
-            <h1 class="browser-lobby-heading">SELECT A LANGUAGE</h1>
-            <div class="browser-lobby-language-options" role="group"
-                aria-label="TypeByte language options">
-                <button type="button">C++</button>
-                <button type="button">JAVA</button>
-                <button type="button">PYTHON</button>
-                <button type="button">JAVASCRIPT</button>
-            </div>
-            <button class="browser-lobby-start-game" type="button">
-                START GAME
-            </button>
-        </section>
 
         <section id="browser-lobby-host-altc4"
             class="browser-lobby-screen browser-lobby-screen--host-altc4" hidden>
             <h1 class="browser-lobby-heading">YOU ARE THE HOST!</h1>
             <button id="browser-altc4-start-game"
                 class="browser-lobby-start-game" type="button" disabled>
-                START GAME
+                Configure round
             </button>
             <p id="browser-altc4-status" class="browser-lobby-status"
                 role="status" aria-live="polite"></p>

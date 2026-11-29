@@ -1,8 +1,11 @@
 const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
-const localConnection = "ws://localhost:3000"
+
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+const protocol = location.protocol === "https:" ? ngrokConnection : `ws://${location.hostname}:3000`;
+const url = isLocal ? `ws://localhost:3000` : protocol;
 
 /* Establish a connection to the CodeBox backend */
-const ws = new WebSocket(ngrokConnection);
+const ws = new WebSocket(url);
 
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
@@ -34,6 +37,42 @@ function initializeMainMenu() {
             if (response.type === "PLAYER_JOINED") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:player-joined", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live player disconnects in Lobby to Host UI
+            if (response.type === "PLAYER_LEFT") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:player-left", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live player ready state changes to the Host Lobby
+            if (response.type === "PLAYER_READY_UPDATED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:player-ready-updated", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live CodeBlock phase changes (instructions, round_intro, question_active, question_reveal, lobby)
+            if (response.type === "CODEBLOCK_PHASE") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-phase", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live answered-player count during active question
+            if (response.type === "CODEBLOCK_ANSWER_COUNT") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-answer-count", {
                         detail: response
                     })
                 );
@@ -81,6 +120,31 @@ function initializeMainMenu() {
                 );
             }
 
+            if (response.type === "PLAYER_LANGUAGE_UPDATED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-language-updated", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "GAME_STARTED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:game-started", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "START_GAME_ERROR") {
+                console.error("Failed to start game:", response.code);
+                document.dispatchEvent(
+                    new CustomEvent("codebox:start-game-error", {
+                        detail: response
+                    })
+                );
+            }
+
         } catch (error) {
             // Handle non-JSON messages, such as the welcome message
             console.log("Server message:", event.data);
@@ -89,6 +153,9 @@ function initializeMainMenu() {
 
     document.addEventListener("codebox:apply-altc4-settings", (event) => {
         const request = event.detail;
+
+        if (window.codeboxRoom?.gameMode !== "AltC4" ||
+            request.roomCode !== window.codeboxRoom.roomCode) return;
 
         if (ws.readyState !== WebSocket.OPEN) {
             document.dispatchEvent(
@@ -129,13 +196,31 @@ function initializeMainMenu() {
             mode = button.getAttribute('data-mode');
             console.log(`Button clicked: Mode = ${mode}`);
 
+            // [CodeBlock] Show CodeBlock loading screen immediately instead of transferring straight to Lobby
+            if (mode === "CodeBlock") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-loading", {
+                        detail: { gameMode: mode }
+                    })
+                );
+            }
+
             // must be inside the button listener so it responds with all the buttons
             if (ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({
                     type: "CREATE_ROOM",
                     gameMode: mode
-                }))}
-            });
+                }));
+            } else if (mode === "CodeBlock" && ws.readyState === WebSocket.CONNECTING) {
+                // [CodeBlock] Queue CREATE_ROOM if socket finishes opening while loading screen is visible
+                ws.addEventListener("open", () => {
+                    ws.send(JSON.stringify({
+                        type: "CREATE_ROOM",
+                        gameMode: "CodeBlock"
+                    }));
+                }, { once: true });
+            }
+        });
     })
     
     const dino = document.querySelector("#dino-roamer");
@@ -150,32 +235,30 @@ function initializeMainMenu() {
 
     const ambientRect = ambient.getBoundingClientRect();
     const boxRect = box.getBoundingClientRect();
-    const scale = ambientRect.width / ambient.offsetWidth;
-    if (!Number.isFinite(scale) || scale <= 0) return;
 
     const dinoWidth = dino.offsetWidth;
     const dinoHeight = dino.offsetHeight;
 
     // Keep the dinosaur inside the background horizontally
     const minX = 24;
-    const maxX = ambient.offsetWidth - dinoWidth - 24;
+    const maxX = ambientRect.width - dinoWidth - 24;
 
     // Keep it above the folder box
     const minY = 90;
     const maxY = Math.max(
         minY,
-        (boxRect.top - ambientRect.top) / scale - dinoHeight - 24
+        boxRect.top - ambientRect.top - dinoHeight - 24
     );
 
     // Position relative to the ambient background
     const targetX = Math.max(
         minX,
-        Math.min((event.clientX - ambientRect.left) / scale - dinoWidth / 2, maxX)
+        Math.min(event.clientX - ambientRect.left - dinoWidth / 2, maxX)
     );
 
     const targetY = Math.max(
         minY,
-        Math.min((event.clientY - ambientRect.top) / scale - dinoHeight / 2, maxY)
+        Math.min(event.clientY - ambientRect.top - dinoHeight / 2, maxY)
     );
 
     dino.style.left = `${targetX}px`;
@@ -211,6 +294,42 @@ function initializeMainMenu() {
         }));
     });
 
+    // [CodeBlock] Sync Host Lobby game settings to the server room state
+    document.addEventListener("codebox:update-settings-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode, settings } = event.detail || {};
+        if (!roomCode || !settings) return;
+
+        ws.send(JSON.stringify({
+            type: "UPDATE_SETTINGS",
+            roomCode,
+            settings
+        }));
+    });
+
+    // [CodeBlock] Send Host request to return room to Lobby
+    document.addEventListener("codebox:return-to-lobby-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode } = event.detail || {};
+        if (!roomCode) return;
+
+        ws.send(JSON.stringify({
+            type: "CODEBLOCK_RETURN_TO_LOBBY",
+            roomCode
+        }));
+    });
+
+    document.addEventListener("codebox:start-game-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            console.error("Cannot start game: server connection unavailable.");
+            return;
+        }
+
+        ws.send(JSON.stringify({
+            type: "START_GAME",
+            roomCode: event.detail.roomCode
+        }));
+    });
 }
 
 initializeMainMenu();
