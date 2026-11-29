@@ -3,6 +3,7 @@ import { LANGUAGE_EXTENSIONS, formatPlayerName } from "../shared/languages.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HP_BAR_COUNT = 10;
+const DEFAULT_MAX_HEALTH = 20;
 
 // === Animation speed controls (px/sec — lower number = slower, more dramatic) ===
 const RAIL_CHAR_STEP_PX = 6.8;
@@ -63,18 +64,26 @@ function getPathAngleDeg(pathEl, d, totalLength) {
  *   challenge?:     string | null,
  *   onSubmit?:      (typed: string) => void,
  *   onInputChange?: (typed: string) => void,
+ *   onHpLoss?:      () => void,
+ *   onDefeated?:    () => void,
  * }} [options]
  */
 export function mountPlayerScreen(container, options = {}) {
     let currentPlayerName = options.playerName || "PLAYER";
     /** @type {string | null} */
     let currentLanguage = options.language || null;
-    let maxHealth = typeof options.maxHealth === "number" && options.maxHealth > 0 ? options.maxHealth : 3;
+    let maxHealth = typeof options.maxHealth === "number" && options.maxHealth > 0
+        ? options.maxHealth
+        : DEFAULT_MAX_HEALTH;
     let currentHealth = typeof options.health === "number" ? options.health : maxHealth;
     let isDefeated = currentHealth <= 0;
     let healthUpdateVersion = 0;
     let nextBossAttackSeq = 0;
     let lastAppliedAttackSeq = 0;
+    let isIntroWaiting = false;
+    let isCooldown = false;
+    let isWaitingForNextTurn = false;
+    let isGameOver = false;
 
     /** @type {Array<{ text: string, kind: "history" | "active" | "system" }>} */
     let terminalEntries = [];
@@ -226,8 +235,61 @@ export function mountPlayerScreen(container, options = {}) {
     inputForm.appendChild(inputEl);
     stage.appendChild(inputForm);
 
+    // 5. Intro waiting overlay (while Host plays Starting animation + instructions)
+    const introOverlay = document.createElement("div");
+    introOverlay.id = "tb-play-intro";
+    introOverlay.className = "tb-play-cooldown-overlay";
+    introOverlay.hidden = true;
+
+    const introLabel = document.createElement("p");
+    introLabel.className = "tb-play-cooldown-label";
+    introLabel.textContent = "STARTING...";
+
+    const introSub = document.createElement("p");
+    introSub.className = "tb-play-intro-sub";
+    introSub.textContent = "Watch the host screen for instructions";
+
+    introOverlay.appendChild(introLabel);
+    introOverlay.appendChild(introSub);
+    stage.appendChild(introOverlay);
+
+    // 5b. Pre-match 3-2-1 Cooldown Overlay (covers playfield stage)
+    const cooldownOverlay = document.createElement("div");
+    cooldownOverlay.id = "tb-play-cooldown";
+    cooldownOverlay.className = "tb-play-cooldown-overlay";
+    cooldownOverlay.hidden = true;
+
+    const cooldownLabel = document.createElement("p");
+    cooldownLabel.className = "tb-play-cooldown-label";
+    cooldownLabel.textContent = "GET READY";
+
+    const cooldownCount = document.createElement("p");
+    cooldownCount.id = "tb-play-cooldown-count";
+    cooldownCount.className = "tb-play-cooldown-count";
+    cooldownCount.textContent = "3";
+
+    cooldownOverlay.appendChild(cooldownLabel);
+    cooldownOverlay.appendChild(cooldownCount);
+    stage.appendChild(cooldownOverlay);
+
+    // 6. Mid-turn rejoin waiting banner (shown until the next turn timer starts)
+    const waitTurnBanner = document.createElement("div");
+    waitTurnBanner.id = "tb-play-wait-turn";
+    waitTurnBanner.className = "tb-play-wait-turn";
+    waitTurnBanner.hidden = true;
+    waitTurnBanner.textContent = "RECONNECTED \u2022 JOINING NEXT TURN...";
+    stage.appendChild(waitTurnBanner);
+
     stageWrap.appendChild(stage);
     root.appendChild(stageWrap);
+
+    // 7. Post-Game Ranked Results Overlay (covers mobile frame cleanly)
+    const resultsOverlay = document.createElement("div");
+    resultsOverlay.id = "tb-play-results";
+    resultsOverlay.className = "tb-play-results-overlay";
+    resultsOverlay.hidden = true;
+    root.appendChild(resultsOverlay);
+
     container.appendChild(root);
 
     // ------------- internal helpers --------------
@@ -262,6 +324,30 @@ export function mountPlayerScreen(container, options = {}) {
         scheduleTimeout(() => {
             element.classList.remove(className);
         }, durationMs);
+    }
+
+    /**
+     * Keeps the input disabled/enabled state and placeholder synchronized across
+     * cooldown, mid-turn rejoin wait, defeat, and game-over states.
+     */
+    function syncInputLockState() {
+        const locked = isDefeated || isIntroWaiting || isCooldown || isWaitingForNextTurn || isGameOver;
+        inputEl.disabled = locked;
+        inputForm.classList.toggle("is-defeated", locked);
+
+        if (isGameOver) {
+            inputEl.placeholder = "";
+        } else if (isDefeated) {
+            inputEl.placeholder = "DEFEATED";
+        } else if (isIntroWaiting) {
+            inputEl.placeholder = "STARTING...";
+        } else if (isCooldown) {
+            inputEl.placeholder = "GET READY...";
+        } else if (isWaitingForNextTurn) {
+            inputEl.placeholder = "NEXT TURN...";
+        } else {
+            inputEl.placeholder = "";
+        }
     }
 
     /**
@@ -418,20 +504,21 @@ export function mountPlayerScreen(container, options = {}) {
      * @param {boolean} defeated
      */
     function setDefeated(defeated) {
+        const wasDefeated = isDefeated;
         isDefeated = Boolean(defeated);
-        inputEl.disabled = isDefeated;
-        inputForm.classList.toggle("is-defeated", isDefeated);
         hpSection.classList.toggle("is-defeated", isDefeated);
+        syncInputLockState();
 
         if (isDefeated) {
-            inputEl.placeholder = "DEFEATED";
             const last = terminalEntries[terminalEntries.length - 1];
             if (!last || last.kind !== "system") {
                 terminalEntries.push({ text: "[DEFEATED] waiting for team...", kind: "system" });
                 renderTerminal();
             }
+            if (!wasDefeated && typeof options.onDefeated === "function") {
+                options.onDefeated();
+            }
         } else {
-            inputEl.placeholder = "";
             /** @type {Array<{ text: string, kind: "history" | "active" | "system" }>} */
             const cleaned = [];
             for (let i = 0; i < terminalEntries.length; i++) {
@@ -445,7 +532,7 @@ export function mountPlayerScreen(container, options = {}) {
     }
 
     /**
-     * Updates the top-left countdown timer display.
+     * Updates the top-left countdown timer display (turns red at <= 3s).
      *
      * @param {number | null | undefined} seconds
      */
@@ -460,7 +547,103 @@ export function mountPlayerScreen(container, options = {}) {
         const clamped = Math.max(0, Math.ceil(seconds));
         timerEl.hidden = false;
         timerEl.textContent = String(clamped);
-        timerEl.classList.toggle("is-low", clamped <= 5);
+        timerEl.classList.toggle("is-low", clamped <= 3);
+    }
+
+    /**
+     * Shows or hides the intro waiting overlay while the Host plays Starting + Instructions.
+     *
+     * @param {boolean} waiting
+     */
+    function setIntroWaiting(waiting) {
+        isIntroWaiting = Boolean(waiting);
+        introOverlay.hidden = !isIntroWaiting;
+        if (isIntroWaiting) {
+            cooldownOverlay.hidden = true;
+            isCooldown = false;
+        }
+        syncInputLockState();
+    }
+
+    /**
+     * Shows or hides the pre-match 3-2-1 cooldown overlay and locks input while active.
+     * Auto-focuses input when the cooldown finishes (seconds <= 0).
+     *
+     * @param {number | null | undefined} seconds
+     */
+    function setCooldown(seconds) {
+        if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0) {
+            isIntroWaiting = false;
+            introOverlay.hidden = true;
+            isCooldown = true;
+            cooldownCount.textContent = String(Math.ceil(seconds));
+            cooldownOverlay.hidden = false;
+            syncInputLockState();
+            return;
+        }
+
+        const wasCooldown = isCooldown;
+        isCooldown = false;
+        cooldownOverlay.hidden = true;
+        syncInputLockState();
+
+        if (wasCooldown && !isIntroWaiting && !isDefeated && !isWaitingForNextTurn && !isGameOver) {
+            inputEl.focus();
+        }
+    }
+
+    /**
+     * Locks input and shows a banner when a player reconnects mid-turn
+     * until the next turn timer begins.
+     *
+     * @param {boolean} waiting
+     */
+    function setWaitingForNextTurn(waiting) {
+        isWaitingForNextTurn = Boolean(waiting);
+        waitTurnBanner.hidden = !isWaitingForNextTurn;
+        syncInputLockState();
+
+        if (!isWaitingForNextTurn && !isCooldown && !isDefeated && !isGameOver) {
+            inputEl.focus();
+        }
+    }
+
+    /**
+     * Displays the simplified Player post-game Result screen:
+     * only the outcome heading (VICTORY / DEFEAT) and "Waiting for host..."
+     * (no personal score or team leaderboard — those live on the Host Screen).
+     *
+     * @param {{ status?: string, reason?: string } | null} outcome
+     */
+    function showResults(outcome) {
+        isGameOver = true;
+        isIntroWaiting = false;
+        isCooldown = false;
+        isWaitingForNextTurn = false;
+        introOverlay.hidden = true;
+        cooldownOverlay.hidden = true;
+        waitTurnBanner.hidden = true;
+        syncInputLockState();
+
+        const isWin = Boolean(outcome && outcome.status === "WIN");
+
+        resultsOverlay.innerHTML = "";
+
+        const card = document.createElement("div");
+        card.className = "tb-play-results-card";
+
+        const title = document.createElement("h2");
+        title.className = `tb-play-results-title ${isWin ? "is-win" : "is-loss"}`;
+        title.textContent = isWin ? "VICTORY" : "DEFEAT";
+        card.appendChild(title);
+
+        const footer = document.createElement("p");
+        footer.className = "tb-play-results-footer";
+        footer.textContent = "Waiting for host...";
+        card.appendChild(footer);
+
+        resultsOverlay.appendChild(card);
+        resultsOverlay.hidden = false;
     }
 
     /**
@@ -471,8 +654,8 @@ export function mountPlayerScreen(container, options = {}) {
      */
     function showSystemMessage(message, lockInput = false) {
         if (lockInput) {
-            inputEl.disabled = true;
-            inputForm.classList.add("is-defeated");
+            isGameOver = true;
+            syncInputLockState();
         }
         terminalEntries.push({ text: message, kind: "system" });
         renderTerminal();
@@ -481,15 +664,6 @@ export function mountPlayerScreen(container, options = {}) {
     /**
      * Animates text letter-by-letter along either the player (right -> top)
      * or boss (top -> left -> HP) SVG track.
-     *
-     * - Player attack (`direction === "player"`):
-     *   Travels forward along `playerMotionPath` from Input top-right up to top center.
-     *   Fires `onArrive` as soon as the leading character exits the top edge.
-     *
-     * - Boss counterattack (`direction === "boss"`):
-     *   Travels backward along `bossMotionPath` from top center down & left into HP.
-     *   For dramatic effect, fires `onArrive` ONLY after the last character has
-     *   completely disappeared into the player's HP bar (`t >= 1`).
      *
      * @param {string} text
      * @param {"player" | "boss"} direction
@@ -632,6 +806,9 @@ export function mountPlayerScreen(container, options = {}) {
 
         animateRailText(text, "boss", () => {
             pulseClass(hpSection, "is-hit", 360);
+            if (typeof options.onHpLoss === "function") {
+                options.onHpLoss();
+            }
             if (
                 typeof attackOptions.health === "number"
                 && healthUpdateVersion === scheduledHealthVersion
@@ -656,7 +833,7 @@ export function mountPlayerScreen(container, options = {}) {
 
     inputForm.addEventListener("submit", (event) => {
         event.preventDefault();
-        if (isDefeated) {
+        if (isDefeated || isIntroWaiting || isCooldown || isWaitingForNextTurn || isGameOver) {
             return;
         }
 
@@ -693,14 +870,19 @@ export function mountPlayerScreen(container, options = {}) {
         setPlayer,
         setHealth,
         setTimer,
+        setIntroWaiting,
+        setCooldown,
+        setWaitingForNextTurn,
         setChallenge,
         setHints,
+        showResults,
         showSystemMessage,
         triggerPlayerAttack,
         triggerBossAttack,
         setDefeated,
+        isDefeated: () => isDefeated,
         focusInput() {
-            if (!isDefeated) {
+            if (!isDefeated && !isIntroWaiting && !isCooldown && !isWaitingForNextTurn && !isGameOver) {
                 inputEl.focus();
             }
         },

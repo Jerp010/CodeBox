@@ -173,7 +173,8 @@ function removePlayerByConnection(connection) {
 
         const player = room.players[index];
         const inActiveGame = Boolean(
-            room.codeblockPhase && room.codeblockPhase !== "lobby"
+            (room.codeblockPhase && room.codeblockPhase !== "lobby") ||
+            (room.gameMode === "TypeByte" && room.status === "playing")
         );
 
         if (inActiveGame) {
