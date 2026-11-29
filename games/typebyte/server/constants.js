@@ -49,7 +49,6 @@ const HOST_BOSS_HANDOFF_FALLBACK_MS = HOST_BOSS_TRAVEL_MS + 800;
 
 const BOSS_ATTACK_MESSAGES = [
     "SYNTAX_ERROR!",
-    'print("aray mo")',
     "RUNTIME_ERROR!",
     "SEGFAULT_0x00!",
     "NULL_POINTER!",
