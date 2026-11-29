@@ -22,13 +22,13 @@ test("ASCII_FONT defines every uppercase letter A-Z and digit 0-9 with 3 equal-w
     }
 });
 
-test("formatAsciiRoomCode renders Figma CS2ASX art case-insensitively", async () => {
+test("formatAsciiRoomCode renders CS2ASX art case-insensitively", async () => {
     const { formatAsciiRoomCode } = await import(asciiFontUrl);
     const rendered = formatAsciiRoomCode("cs2asx");
     const expected = [
-        "▄█████ ▄█████ ████▄  ▄████▄ ▄█████ ██  ██",
-        "██     ▀▀▀▄▄▄  ▄██▀  ██▄▄██ ▀▀▀▄▄▄  ████ ",
-        "▀█████ █████▀ ███▄▄  ██  ██ █████▀ ██  ██",
+        "▄████  ▄▄▄▄ █▀▀█▄ ▄███▄  ▄▄▄▄ ██  ██",
+        "██    ███▄▄  ▄██▀ ██▄██ ███▄▄  ████ ",
+        "▀████ ▄▄██▀ ███▄▄ ██ ██ ▄▄██▀ ██  ██",
     ].join("\n");
 
     assert.equal(rendered, expected);
