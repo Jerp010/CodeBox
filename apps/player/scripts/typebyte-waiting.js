@@ -252,6 +252,25 @@ function initializeTypebyteWaiting() {
         }
     });
 
+    document.addEventListener("codebox:room-closed", () => {
+        clearPendingPlayerTimers();
+        if (playerScreenController) {
+            playerScreenController.destroy();
+            playerScreenController = null;
+        }
+        waitingController = null;
+        activeSession = null;
+        currentChallengeId = null;
+
+        waitingContainer.hidden = true;
+        waitingContainer.innerHTML = "";
+        if (playerScreenContainer) {
+            playerScreenContainer.hidden = true;
+            playerScreenContainer.innerHTML = "";
+        }
+        joinWrapper.hidden = false;
+    });
+
     document.addEventListener("typebyte:ready-status", (event) => {
         if(waitingContainer.hidden || !waitingController) {
             return;

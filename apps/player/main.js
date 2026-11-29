@@ -495,10 +495,13 @@ function handleRoomClosed(response) {
     activePlayerSession = null;
     browserLobby.hidden = true;
 
-    // [CodeBlock] Clear active match storage, unmount Player Lobby, and return to join screen status
+    // [CodeBlock & TypeByte] Clear active match storage, unmount Player UIs, and return to join screen status
     clearActiveMatchSession();
     pendingCodeBlockPhase = null;
     closeCodeBlockPlayerLobby();
+    document.dispatchEvent(
+        new CustomEvent("codebox:room-closed", { detail: response })
+    );
 
     updateStatus(
         response.message || "The host has ended this session."
