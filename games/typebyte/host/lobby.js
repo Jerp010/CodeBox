@@ -14,7 +14,7 @@ const PLAYERS_LIST_CLASS =
 // How many line numbers the fake "editor" shows (extra ones are clipped).
 const LINE_COUNT = 60;
 
-const PS_PATH = "PS C:\\GroupngMasasarap\\softeng\\typebyte";
+const PS_PATH = "PS C:\\GroupNgMasasarap\\softeng\\typebyte";
 
 const MENU_ITEMS = ["File", "Edit", "Selection", "View", "Go", "Terminal", "Help"];
 
@@ -26,7 +26,6 @@ const TERMINAL_TABS = [
   { label: "Ports", active: false },
 ];
 
-// The 12 rows of the big TYPE / BYTE logo (box-drawing characters).
 const LOGO_LINES = [
   "████████╗██╗   ██╗██████╗ ███████╗",
   "╚══██╔══╝╚██╗ ██╔╝██╔══██╗██╔════╝",
@@ -42,7 +41,7 @@ const LOGO_LINES = [
   "       ╚═════╝    ╚═╝      ╚═╝   ╚══════╝",
 ];
 
-// Text shown after the logo (starts on editor line 13). gold = yellow heading.
+// Text shown after the logo. gold = yellow heading.
 const BRIEFING_LINES = [
   { text: "# MISSION BRIEFING", gold: true },
   { text: "" },
