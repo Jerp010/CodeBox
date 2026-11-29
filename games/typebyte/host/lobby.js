@@ -5,6 +5,11 @@ import "./lobby.css";
 
 const ROOM_CODE = "A12SAC";
 
+// === Lobby typewriter & starting sequence timing controls (ms) ===
+const TYPEWRITER_CHAR_DELAY_MS = 35;   // lower = faster typing, higher = slower
+const TYPEWRITER_LINE_PAUSE_MS = 220;  // pause after each instruction line finishes
+const TYPEWRITER_END_HOLD_MS   = 2500; // reading pause after all lines finish
+
 const PLAYERS_EMPTY_CLASS =
     "mb-[1rem] ml-[3.7rem] mr-[2.36rem] mt-[0.5rem] grid h-[34.8rem] place-items-center rounded-[0.25rem] border border-dashed border-white/25";
 
@@ -236,8 +241,11 @@ function terminal() {
       <span id="tb-start-cmd" class="ml-[1.05rem] hidden text-[#2c6bc4]">typebyte --start</span>
     </div>
 
+    <div id="tb-starting-status"
+         class="ml-[0.97rem] mt-[0.78rem] hidden text-[4.5rem] leading-[4.15rem]"></div>
+
     <div id="tb-instructions-box"
-         class="tb-font-code ml-[1.2rem] mr-[1.5rem] mt-[1.6rem] hidden space-y-[0.8rem] text-[1.125rem] leading-[1.65rem] text-white/95">
+         class="tb-font-code ml-[1.2rem] mr-[1.5rem] mt-[1.4rem] hidden space-y-[0.8rem] text-[1.125rem] leading-[1.65rem] text-white/95">
     </div>
   </section>`;
 }
@@ -339,10 +347,11 @@ export function renderPlayers(container, players, maxPlayers) {
 }
 
 /**
- * Runs the `TypeByte Starting` terminal slide-up animation:
- * 1. Slides the terminal up over the editor body and shows `typebyte --start`.
- * 2. Replaces only `#room-code` text (leaving "ROOM CODE" untouched):
- *    `STARTING.` (0s) -> `STARTING..` (1s) -> `STARTING...` (2s).
+ * Runs the `TypeByte Starting` terminal slide-up animation (Figma 179:150):
+ * 1. Slides the terminal up over the editor body and shows `typebyte --start`
+ *    while keeping the displayed `#room-code` intact.
+ * 2. Shows `#tb-starting-status` directly below `typebyte --start` in the same
+ *    4.5rem style as `#room-code`: `STARTING.` (0s) -> `STARTING..` (1s) -> `STARTING...` (2s).
  * 3. Types out the Mission Instructions character-by-character with a blinking cursor,
  *    followed by a brief reading pause.
  *
@@ -351,9 +360,9 @@ export function renderPlayers(container, players, maxPlayers) {
  * @returns {{ promise: Promise<boolean>, cancel: () => void }}
  */
 export function playStartingSequence(container, options = {}) {
-    const charDelayMs = typeof options.charDelayMs === "number" ? options.charDelayMs : 28;
-    const linePauseMs = typeof options.linePauseMs === "number" ? options.linePauseMs : 220;
-    const endHoldMs   = typeof options.endHoldMs   === "number" ? options.endHoldMs   : 2500;
+    const charDelayMs = typeof options.charDelayMs === "number" ? options.charDelayMs : TYPEWRITER_CHAR_DELAY_MS;
+    const linePauseMs = typeof options.linePauseMs === "number" ? options.linePauseMs : TYPEWRITER_LINE_PAUSE_MS;
+    const endHoldMs   = typeof options.endHoldMs   === "number" ? options.endHoldMs   : TYPEWRITER_END_HOLD_MS;
 
     /** @type {Set<number>} */
     const timers = new Set();
@@ -391,7 +400,7 @@ export function playStartingSequence(container, options = {}) {
         resolveFn = resolve;
 
         const terminalEl = container.querySelector("#tb-lobby-terminal");
-        const roomCodeEl = container.querySelector("#room-code");
+        const startingStatusEl = container.querySelector("#tb-starting-status");
         const startCmdEl = container.querySelector("#tb-start-cmd");
         const instructionsBox = container.querySelector("#tb-instructions-box");
         const startBtn = /** @type {HTMLButtonElement | null} */ (container.querySelector("#start-game-btn"));
@@ -412,18 +421,19 @@ export function playStartingSequence(container, options = {}) {
             terminalEl.classList.add("is-starting");
         }
 
-        // Step 1: Replace room code text with STARTING. -> STARTING.. -> STARTING... (1s per dot)
-        if (roomCodeEl) {
-            roomCodeEl.textContent = "STARTING.";
+        // Step 1: Keep #room-code intact and display STARTING. -> .. -> ... below `typebyte --start` (1s per dot)
+        if (startingStatusEl) {
+            startingStatusEl.classList.remove("hidden");
+            startingStatusEl.textContent = "STARTING.";
         }
         schedule(() => {
-            if (roomCodeEl) {
-                roomCodeEl.textContent = "STARTING..";
+            if (startingStatusEl) {
+                startingStatusEl.textContent = "STARTING..";
             }
         }, 1000);
         schedule(() => {
-            if (roomCodeEl) {
-                roomCodeEl.textContent = "STARTING...";
+            if (startingStatusEl) {
+                startingStatusEl.textContent = "STARTING...";
             }
         }, 2000);
 
