@@ -25,9 +25,9 @@ body:has(#typebyte-waiting) {
     box-sizing: border-box;
 }
 
-/* 
+/*
  * ==============================
- *      Top player name bar 
+ *      Top player name bar
  * ==============================
  */
 #typebyte-waiting .tb-wait-header {
@@ -66,7 +66,7 @@ body:has(#typebyte-waiting) {
     text-overflow: ellipsis;
 }
 
-/* 
+/*
  * ==============================
  *      Main waiting content
  * ==============================
@@ -90,7 +90,7 @@ body:has(#typebyte-waiting) {
     color: #ffffff;
     text-align: center;
 }
-/* 
+/*
  * ====================================
  *     Host-only "start" command box
  * ====================================
@@ -131,7 +131,7 @@ body:has(#typebyte-waiting) {
     outline-offset: 2px;
 }
 
-/* 
+/*
  * ==============================
  *     Language icon row
  * ==============================
@@ -179,7 +179,7 @@ body:has(#typebyte-waiting) {
     pointer-events: none;
 }
 
-/* 
+/*
  * ==============================
  *     Status feedback line
  * ==============================

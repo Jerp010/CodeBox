@@ -49,7 +49,14 @@ function clearActiveMatchSession() {
     }
 }
 
+const browserLobby = document.querySelector("#browser-lobby");
+const altc4StartButton = document.querySelector("#browser-altc4-start-game");
+const altc4Status = document.querySelector("#browser-altc4-status");
+const altc4RoleStatus = document.querySelector("#browser-altc4-role-status");
+const altc4RoleButtons = document.querySelectorAll("[data-altc4-role]");
+
 let sessionEnded = false;
+let activePlayerSession = null;
 
 /*WEBSOCKET CONNECTION*/
 
@@ -64,6 +71,28 @@ const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 const wsUrl = `${wsProtocol}//${window.location.host}`;
 
 let ws;
+
+altc4StartButton.addEventListener("click", () => {
+    if (
+        !activePlayerSession ||
+        activePlayerSession.gameMode !== "AltC4" ||
+        activePlayerSession.role !== "lobby_host"
+    ) {
+        return;
+    }
+
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+        altc4Status.textContent = "Connection lost. Please refresh the page.";
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type: "OPEN_ALT_C4_CONFIG",
+        roomCode: activePlayerSession.roomCode,
+        playerId: activePlayerSession.playerId
+    }));
+    altc4Status.textContent = "Opening settings in the host app...";
+});
 
 function connectToServer() {
     updateStatus("Connecting to CodeBox server...");
@@ -169,7 +198,49 @@ joinForm.addEventListener("submit", (event) => {
 
 /* SERVER RESPONSE HANDLER */
 
+function handleAltC4Response(response) {
+    if (activePlayerSession?.gameMode !== "AltC4" ||
+        (response.roomCode && response.roomCode !== activePlayerSession.roomCode)) return;
+    if (response.type === "ALT_C4_CONFIG_OPENED") {
+        if (response.roomCode === activePlayerSession?.roomCode) {
+            altc4Status.textContent = "Settings opened in the host app.";
+        }
+    }
+
+    else if (response.type === "ALT_C4_CONFIG_ERROR") {
+        const errorMessages = {
+            ROOM_NOT_FOUND: "This room is no longer available.",
+            ROOM_NOT_WAITING: "The game has already started.",
+            ROOM_NOT_FULL: "Waiting for a second player to join.",
+            PLAYER_NOT_IN_ROOM: "Your player session could not be verified.",
+            UNAUTHORIZED: "Only the lobby host can configure the round.",
+            HOST_UNAVAILABLE: "The Tauri host is not connected."
+        };
+        if (response.code === "ROOM_NOT_FULL") {
+            altc4StartButton.disabled = true;
+        }
+        altc4Status.textContent = errorMessages[response.code] ||
+            "Unable to open settings in the host app.";
+    }
+
+    else if (response.type === "ALT_C4_SETTINGS_APPLIED") {
+        if (
+            !activePlayerSession ||
+            response.roomCode !== activePlayerSession.roomCode ||
+            activePlayerSession.gameMode !== "AltC4" ||
+            activePlayerSession.role !== "lobby_host"
+        ) {
+            return;
+        }
+
+        window.codeboxAltC4Settings = response.settings;
+        showBrowserLobbyScreen("browser-lobby-altc4-role");
+    }
+
+}
+
 function handleServerResponse(response) {
+    handleAltC4Response(response);
 
     switch(response.type) {
         case "JOIN_SUCCESS":            handleJoinSuccess(response);           break;
@@ -207,6 +278,7 @@ function handleRejoinError() {
 
 // [CodeBlock] Live-update CodeBlock Player Lobby when another player joins, leaves, or toggles READY
 function handleLobbyUpdate(response) {
+    updateAltC4LobbyPlayers(response);
     if(window.codeboxPlayerSession?.gameMode !== "CodeBlock" || !codeblockController){
         return;
     }
@@ -266,6 +338,20 @@ function handleJoinSuccess(response) {
 
     // Store the player's session information for the next screen.
     window.codeboxPlayerSession = response;
+    activePlayerSession = response;
+    delete window.codeboxAltC4Role;
+    altc4RoleButtons.forEach((button) => {
+        button.classList.remove("is-selected");
+        button.setAttribute("aria-pressed", "false");
+    });
+    altc4RoleStatus.textContent = "";
+
+
+    if (response.gameMode === "AltC4") {
+        updateAltC4LobbyPlayers(response);
+        showBrowserLobbyScreen(response.role === "lobby_host"
+            ? "browser-lobby-host-altc4" : "browser-lobby-altc4");
+    }
 
     updateStatus(`Successfully joined ${response.roomCode}!`);
 
@@ -284,6 +370,64 @@ function handleJoinSuccess(response) {
     }
 
 }
+
+
+function showBrowserLobbyScreen(screenId) {
+    document.querySelectorAll(".browser-lobby-screen").forEach((screen) => {
+        screen.hidden = screen.id !== screenId;
+    });
+    browserLobby.hidden = false;
+    pageWrapper.hidden = true;
+    pageWrapper.style.display = "none";
+}
+
+function updateAltC4LobbyPlayers(update) {
+    if (
+        !activePlayerSession ||
+        activePlayerSession.gameMode !== "AltC4" ||
+        update.roomCode !== activePlayerSession.roomCode ||
+        !Array.isArray(update.players)
+    ) {
+        return;
+    }
+
+    const me = update.players.find(player => player.playerId === activePlayerSession.playerId);
+    if (me?.role) activePlayerSession.role = me.role;
+    if (activePlayerSession.role !== "lobby_host") return;
+    if (browserLobby.querySelector("#browser-lobby-host-altc4").hidden &&
+        browserLobby.querySelector("#browser-lobby-altc4-role").hidden) {
+        showBrowserLobbyScreen("browser-lobby-host-altc4");
+    }
+    activePlayerSession.players = update.players;
+    window.codeboxPlayerSession.players = update.players;
+
+    const hasTwoPlayers =
+        update.players.length === activePlayerSession.maxPlayers &&
+        activePlayerSession.maxPlayers === 2;
+    altc4StartButton.disabled = !hasTwoPlayers;
+    altc4Status.textContent = hasTwoPlayers
+        ? ""
+        : `Waiting for a second player (${update.players.length}/2).`;
+}
+
+altc4RoleButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+        const role = button.dataset.altc4Role;
+        if (!role) {
+            return;
+        }
+
+        window.codeboxAltC4Role = role;
+        altc4RoleButtons.forEach((roleButton) => {
+            const isSelected = roleButton === button;
+            roleButton.classList.toggle("is-selected", isSelected);
+            roleButton.setAttribute("aria-pressed", String(isSelected));
+        });
+
+        altc4RoleStatus.textContent =
+            `${button.textContent.trim()} selected.`;
+    });
+});
 
 
 /* JOIN ERROR */
@@ -348,6 +492,8 @@ function handleRoomClosed(response) {
     console.log("Room closed:", response);
 
     sessionEnded = true;
+    activePlayerSession = null;
+    browserLobby.hidden = true;
 
     // [CodeBlock] Clear active match storage, unmount Player Lobby, and return to join screen status
     clearActiveMatchSession();

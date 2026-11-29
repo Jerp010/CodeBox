@@ -30,8 +30,8 @@ export const LANGUAGE_OPTIONS = [
  * Format a player's name with the selected language file extension.
  * Returns the plain name when no language has been chosen yet.
  *
- * @param {string} playerName 
- * @param {string | null | undefined} language 
+ * @param {string} playerName
+ * @param {string | null | undefined} language
  * @returns {string}
  */
 export function formatPlayerName(playerName, language) {

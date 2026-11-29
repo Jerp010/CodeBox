@@ -8,18 +8,18 @@ const { SUPPORTED_LANGUAGES } = require("./constants");
 const roomLanguages = new Map();
 
 /**
- * Saves a player's chosen language for a TypeByte room. 
+ * Saves a player's chosen language for a TypeByte room.
  *
  * @param {string} roomCode
- * @param {string} playerId 
- * @param {string} language 
- * @returns {string} normalized language id 
+ * @param {string} playerId
+ * @param {string} language
+ * @returns {string} normalized language id
  */
 function setRoomPlayerLanguage(roomCode, playerId, language) {
-    const lang = typeof language === "string" 
+    const lang = typeof language === "string"
                ? language.trim().toLowerCase()
                : "";
-    
+
     if(!SUPPORTED_LANGUAGES.includes(lang)) {
         throw new Error(`Invalid language: ${lang}`);
     }
@@ -38,7 +38,7 @@ function setRoomPlayerLanguage(roomCode, playerId, language) {
  * Returns a player's chosen language or null if they haven't picked yet.
  *
  * @param {string} roomCode
- * @param {string} playerId 
+ * @param {string} playerId
  * @returns {string | null}
  */
 function getRoomPlayerLanguage(roomCode, playerId) {
@@ -95,7 +95,7 @@ function isAllPlayersHaveLanguage(roomCode, players) {
 /**
  * Cleans up stored languages when a room closes.
  *
- * @param {string} roomCode 
+ * @param {string} roomCode
  */
 function clearRoomLanguages(roomCode) {
     roomLanguages.delete(roomCode);

@@ -1,4 +1,4 @@
-// @ts-check 
+// @ts-check
 const { ROUND_DURATION_SECONDS } = require("./constants");
 
 /**
@@ -75,7 +75,7 @@ function stopTimer(timer) {
  * @param {number} [seconds] - how many seconds passed (default 1)
  * @returns {TickResult}
  */
-function tickTimer(timer, seconds = 1) { 
+function tickTimer(timer, seconds = 1) {
     if(!Number.isFinite(seconds) || seconds < 0) {
         throw new Error(`Invalid tick amount: ${seconds}`);
     }
@@ -122,7 +122,7 @@ function resetTimer(timer, durationSeconds = timer.durationSeconds) {
 }
 
 /**
- * Runs the timer on a real interval, calling onTick each second 
+ * Runs the timer on a real interval, calling onTick each second
  * and onExpire once when remainingSeconds reaches 0.
  *
  * @param {Timer} timer
@@ -152,7 +152,7 @@ function runTimer(timer, callbacks = {}, intervalMs = 1000) {
             intervalId = null;
         }
         stopTimer(timer);
-    } 
+    }
 
     intervalId = setInterval(() => {
         const result = tickTimer(timer, 1);
@@ -173,8 +173,8 @@ function runTimer(timer, callbacks = {}, intervalMs = 1000) {
                 callbacks.onExpire(result);
             }
         }
-    }, intervalMs); 
-    
+    }, intervalMs);
+
     return { stop };
 }
 
