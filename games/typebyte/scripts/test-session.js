@@ -108,7 +108,7 @@ test("correct submission (including extra spaces) damages boss, escalates phases
     const phaseTransitions = [];
     let lastResult = null;
 
-    // 1 player -> 12 HP -> thresholds at 9 (75%, P2), 6 (50%, P3 MEDIUM), 3 (25%, P4 HARD), 0 (WIN)
+    // 1 player -> 8 HP -> thresholds at 6 (75%, P2), 4 (50%, P3 MEDIUM), 2 (25%, P4 HARD), 0 (WIN)
     for (let i = 0; i < BOSS_HEALTH_PER_PLAYER; i++) {
         const prompt = session.players.get("p1").currentChallenge.syntax;
         const typed = i === 0 ? `  ${prompt}  ` : prompt;
@@ -127,9 +127,9 @@ test("correct submission (including extra spaces) damages boss, escalates phases
     }
 
     assert.deepEqual(phaseTransitions, [
-        { health: 9, phase: 2, difficulty: "EASY",   damage: BOSS_BASE_DAMAGE + 1, interval: 10 },
-        { health: 6, phase: 3, difficulty: "MEDIUM", damage: BOSS_BASE_DAMAGE + 2, interval: 15 },
-        { health: 3, phase: 4, difficulty: "HARD",   damage: BOSS_BASE_DAMAGE + 3, interval: 20 },
+        { health: 6, phase: 2, difficulty: "EASY",   damage: BOSS_BASE_DAMAGE + 1, interval: 30 },
+        { health: 4, phase: 3, difficulty: "MEDIUM", damage: BOSS_BASE_DAMAGE + 2, interval: 45 },
+        { health: 2, phase: 4, difficulty: "HARD",   damage: BOSS_BASE_DAMAGE + 3, interval: 60 },
     ]);
 
     assert.equal(lastResult.gameOver, true);

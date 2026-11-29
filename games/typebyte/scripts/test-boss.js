@@ -26,7 +26,7 @@ test("createBoss scales health with player count and starts in Phase 1 EASY", ()
     assert.equal(boss.phase, 1);
     assert.equal(boss.difficulty, "EASY");
     assert.equal(boss.damage, BOSS_BASE_DAMAGE);
-    assert.equal(boss.attackIntervalSeconds, 10);
+    assert.equal(boss.attackIntervalSeconds, 30);
     assert.equal(boss.specialty, BOSSES[0].specialty);
     assert.equal(boss.defeated, false);
 });
@@ -42,38 +42,38 @@ test("createBoss rejects bad input", () => {
 });
 
 test("damageBoss escalates phase, difficulty, damage, and timer at 75%, 50%, and 25% HP", () => {
-    // 1 player => maxHealth = 12 (exact quarters: 9 = 75%, 6 = 50%, 3 = 25%)
+    // 1 player => maxHealth = 8 (exact quarters: 6 = 75%, 4 = 50%, 2 = 25%)
     const boss = createBoss(1, 1);
     assert.equal(boss.phase, 1);
     assert.equal(boss.damage, BOSS_BASE_DAMAGE);
     assert.equal(boss.difficulty, "EASY");
-    assert.equal(boss.attackIntervalSeconds, 10);
+    assert.equal(boss.attackIntervalSeconds, 30);
 
-    // 10/12 (> 75%) -> still Phase 1
-    damageBoss(boss, 2);
+    // 7/8 (> 75%) -> still Phase 1
+    damageBoss(boss, 1);
     assert.equal(boss.phase, 1);
     assert.equal(boss.damage, BOSS_BASE_DAMAGE);
 
-    // 9/12 (75%) -> Phase 2 (+1 damage, EASY, 10s)
-    damageBoss(boss, 1);
+    // 5/8 (75%) -> Phase 2 (+1 damage, EASY, 30s)
+    damageBoss(boss, 2);
     assert.equal(boss.phase, 2);
     assert.equal(boss.damage, BOSS_BASE_DAMAGE + 1);
     assert.equal(boss.difficulty, "EASY");
-    assert.equal(boss.attackIntervalSeconds, 10);
+    assert.equal(boss.attackIntervalSeconds, 30);
 
-    // 6/12 (50%) -> Phase 3 (+2 damage, MEDIUM, 15s)
-    damageBoss(boss, 3);
+    // 4/8 (50%) -> Phase 3 (+2 damage, MEDIUM, 45s)
+    damageBoss(boss, 1);
     assert.equal(boss.phase, 3);
     assert.equal(boss.damage, BOSS_BASE_DAMAGE + 2);
     assert.equal(boss.difficulty, "MEDIUM");
-    assert.equal(boss.attackIntervalSeconds, 15);
+    assert.equal(boss.attackIntervalSeconds, 45);
 
-    // 3/12 (25%) -> Phase 4 (+3 damage, HARD, 20s)
+    // 1/8 (25%) -> Phase 4 (+3 damage, HARD, 60s)
     damageBoss(boss, 3);
     assert.equal(boss.phase, 4);
     assert.equal(boss.damage, BOSS_BASE_DAMAGE + 3);
     assert.equal(boss.difficulty, "HARD");
-    assert.equal(boss.attackIntervalSeconds, 20);
+    assert.equal(boss.attackIntervalSeconds, 60);
 });
 
 test("getReducedBossDamage returns half floored with a minimum of 1", () => {

@@ -8,7 +8,7 @@ const BOSSES = [
 const SUPPORTED_LANGUAGES = ["python", "javascript", "java", "cpp"];
 
 // Boss health scales with team size (divisible by 4 for exact 75% / 50% / 25% phase thresholds)
-const BOSS_HEALTH_PER_PLAYER = 12;
+const BOSS_HEALTH_PER_PLAYER = 8;
 
 const MIN_PLAYER_COUNT = 1;
 const MAX_PLAYER_COUNT = 8;
@@ -22,9 +22,9 @@ const PLAYER_ATTACK_DAMAGE = 1;
 // Pre-match 3-second cooldown and repeating boss turn attack intervals by difficulty.
 const MATCH_COOLDOWN_SECONDS = 3;
 const BOSS_ATTACK_INTERVAL_SECONDS = {
-    EASY:   10,
-    MEDIUM: 15,
-    HARD:   20,
+    EASY:   30,
+    MEDIUM: 45,
+    HARD:   60,
 };
 const ROUND_DURATION_SECONDS = BOSS_ATTACK_INTERVAL_SECONDS.EASY;
 
