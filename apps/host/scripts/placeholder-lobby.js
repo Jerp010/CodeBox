@@ -68,7 +68,7 @@ function initializePlaceholderLobby() {
         const room = event.detail;
 
         // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
-        if (room?.gameMode === "CodeBlock") {
+        if (room?.gameMode === "CodeBlock" || room?.gameMode === "TypeByte") {
             return;
         }
 
@@ -102,12 +102,15 @@ function initializePlaceholderLobby() {
         window.codeboxRoom = room;
     });
 
-        document.addEventListener("codebox:player-joined", (event) => {
+    document.addEventListener("codebox:player-joined", (event) => {
         // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
         if (window.codeboxRoom?.gameMode === "CodeBlock") {
             return;
         }
 
+        if(lobby.hidden) {
+            return;
+        }
         const update = event.detail;
 
         console.log("Player joined:", update);
@@ -187,6 +190,9 @@ function initializePlaceholderLobby() {
     });
 
     document.addEventListener("codebox:room-ended", () => {
+        if(lobby.hidden) {
+            return;
+        }
         console.log("Session successfully ended.");
 
         // Return to the main menu
@@ -201,6 +207,9 @@ function initializePlaceholderLobby() {
     });
 
     document.addEventListener("codebox:room-end-error", (event) => {
+        if(lobby.hidden) {
+            return;
+        }
         console.error("Room ending failed:", event.detail);
 
         endSessionButton.disabled = false;

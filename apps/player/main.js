@@ -60,10 +60,8 @@ const isLocalhost =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
 
-// [CodeBlock] Use local WebSocket on localhost for local testing, ngrok otherwise
-const wsUrl = isLocalhost
-    ? "ws://localhost:3000"
-    : "wss://gecko-uphold-timothy.ngrok-free.dev";
+const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+const wsUrl = `${wsProtocol}//${window.location.host}`;
 
 let ws;
 
@@ -173,90 +171,89 @@ joinForm.addEventListener("submit", (event) => {
 
 function handleServerResponse(response) {
 
-    if (response.type === "JOIN_SUCCESS") {
-        handleJoinSuccess(response);
+    switch(response.type) {
+        case "JOIN_SUCCESS":            handleJoinSuccess(response);           break;
+        case "JOIN_ERROR":              handleJoinError(response);             break;
+        case "ROOM_CLOSED":             handleRoomClosed(response);            break;
+        case "LANGUAGE_SELECTED":       handleLanguageSelected(response);      break;
+        case "LANGUAGE_ERROR":          handleLanguageError(response);         break;
+        case "GAME_STARTED":            handleGameStarted(response);           break;
+        case "START_GAME_ERROR":        handleStartGameError(response);        break;
+        case "TYPEBYTE_READY_STATUS":   handleTypeByteReadyStatus(response);   break;
+        case "REJOIN_ERROR":            handleRejoinError();                   break;
+        case "PLAYER_JOINED":
+        case "PLAYER_LEFT":
+        case "PLAYER_READY_UPDATED":    handleLobbyUpdate(response);           break;
+        case "CODEBLOCK_PHASE":         handleCodeBlockPhase(response);        break;
+        case "CODEBLOCK_ANSWER_LOCKED": handleCodeBlockAnswerLocked(response); break;
     }
+}
 
-    else if (response.type === "JOIN_ERROR") {
-        handleJoinError(response);
+/* JOIN SUCCESS */
+
+// [CodeBlock] Clear stale mid-game session if rejoin expired or match returned to lobby
+function handleRejoinError() {
+    clearActiveMatchSession();
+    pendingCodeBlockPhase = null;
+    updateStatus("Connected! Enter your room details.");
+    joinButton.disabled = false;
+    joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
+}
+
+// [CodeBlock] Live-update CodeBlock Player Lobby when another player joins, leaves, or toggles READY
+function handleLobbyUpdate(response) {
+    if(window.codeboxPlayerSession?.gameMode !== "CodeBlock" || !codeblockController){
+        return;
     }
-
-    else if (response.type === "ROOM_CLOSED") {
-        handleRoomClosed(response);
+    const players = response.players || [];
+    window.codeboxPlayerSession.players = players;
+    const me = players.find(
+        (p) => p.playerId === window.codeboxPlayerSession.playerId
+    );
+    if (me?.role) {
+        window.codeboxPlayerSession.role = me.role;
     }
+    codeblockController.renderLobby({
+        roomCode: window.codeboxPlayerSession.roomCode,
+        maxPlayers: response.maxPlayers || window.codeboxPlayerSession.maxPlayers || 8,
+        players,
+    });
+}
 
-    // [CodeBlock] Clear stale mid-game session if rejoin expired or match returned to lobby
-    else if (response.type === "REJOIN_ERROR") {
-        clearActiveMatchSession();
-        pendingCodeBlockPhase = null;
-        updateStatus("Connected! Enter your room details.");
-        joinButton.disabled = false;
-        joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
+// [CodeBlock] Transition Player UI across live game phases (instructions, round_intro, question_active, question_reveal, lobby)
+function handleCodeBlockPhase(response) {
+    if(window.codeboxPlayerSession?.gameMode !== "CodeBlock") {
+        return;
     }
-
-    // [CodeBlock] Live-update CodeBlock Player Lobby when another player joins, leaves, or toggles READY
-    else if (
-        (response.type === "PLAYER_JOINED" ||
-            response.type === "PLAYER_LEFT" ||
-            response.type === "PLAYER_READY_UPDATED") &&
-        window.codeboxPlayerSession?.gameMode === "CodeBlock" &&
-        codeblockController
-    ) {
-        const players = response.players || [];
-        window.codeboxPlayerSession.players = players;
-        const me = players.find(
+    if (Array.isArray(response.players)) {
+        window.codeboxPlayerSession.players = response.players;
+        const me = response.players.find(
             (p) => p.playerId === window.codeboxPlayerSession.playerId
         );
         if (me?.role) {
             window.codeboxPlayerSession.role = me.role;
         }
-        codeblockController.renderLobby({
-            roomCode: window.codeboxPlayerSession.roomCode,
-            maxPlayers: response.maxPlayers || window.codeboxPlayerSession.maxPlayers || 8,
-            players,
-        });
     }
-
-    // [CodeBlock] Transition Player UI across live game phases (instructions, round_intro, question_active, question_reveal, lobby)
-    else if (
-        response.type === "CODEBLOCK_PHASE" &&
-        window.codeboxPlayerSession?.gameMode === "CodeBlock"
-    ) {
-        if (Array.isArray(response.players)) {
-            window.codeboxPlayerSession.players = response.players;
-            const me = response.players.find(
-                (p) => p.playerId === window.codeboxPlayerSession.playerId
-            );
-            if (me?.role) {
-                window.codeboxPlayerSession.role = me.role;
-            }
-        }
-        if (response.phase && response.phase !== "lobby") {
-            saveActiveMatchSession(window.codeboxPlayerSession);
-        } else {
-            clearActiveMatchSession();
-        }
-        if (codeblockController) {
-            codeblockController.renderPhase(response);
-        } else {
-            // Buffer phase if controller is still finishing async mount during auto-rejoin
-            pendingCodeBlockPhase = response;
-        }
+    if (response.phase && response.phase !== "lobby") {
+        saveActiveMatchSession(window.codeboxPlayerSession);
+    } else {
+        clearActiveMatchSession();
     }
-
-    // [CodeBlock] Confirm locked answer + immediate correctness on Player Answers screen
-    else if (
-        response.type === "CODEBLOCK_ANSWER_LOCKED" &&
-        window.codeboxPlayerSession?.gameMode === "CodeBlock" &&
-        codeblockController
-    ) {
-        codeblockController.markAnswerLocked(response.optionId, response.isCorrect);
+    if (codeblockController) {
+        codeblockController.renderPhase(response);
+    } else {
+        // Buffer phase if controller is still finishing async mount during auto-rejoin
+        pendingCodeBlockPhase = response;
     }
-
 }
 
-
-/* JOIN SUCCESS */
+// [CodeBlock] Confirm locked answer + immediate correctness on Player Answers screen
+function handleCodeBlockAnswerLocked(response) {
+    if(window.codeboxPlayerSession?.gameMode !== "CodeBlock" && !codeblockController) {
+        return;
+    }
+    codeblockController.markAnswerLocked(response.optionId, response.isCorrect);
+}
 
 function handleJoinSuccess(response) {
 
@@ -304,6 +301,36 @@ function handleJoinError(response) {
     joinButton.disabled = false;
     joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
 
+}
+
+function handleLanguageSelected(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:language-selected", { detail: response })
+    );
+}
+
+function handleLanguageError(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:language-error", { detail: response })
+    );
+}
+
+function handleGameStarted(response) {
+    document.dispatchEvent(
+        new CustomEvent("codebox:game-started", { detail: response })
+    );
+}
+
+function handleStartGameError(response) {
+    document.dispatchEvent(
+        new CustomEvent("codebox:start-game-error", { detail: response })
+    );
+}
+
+function handleTypeByteReadyStatus(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:ready-status", { detail: response })
+    );
 }
 
 function handleRoomClosed(response) {
@@ -583,3 +610,27 @@ if (codeblockPreview === "codeblock-lobby") {
 } else {
     connectToServer();
 }
+
+// ==== for Typebyte only ====
+document.addEventListener("typebyte:select-language", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:     "SELECT_LANGUAGE",
+        roomCode: event.detail.roomCode,
+        language: event.detail.language,
+    }));
+});
+
+document.addEventListener("codebox:start-game-request", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:    "START_GAME",
+        roomCode: event.detail.roomCode,
+    }));
+});

@@ -1,14 +1,11 @@
-const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev";
-const localConnection = "ws://localhost:3000";
+const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
-// [CodeBlock] Default to shared ngrok server; pass ?local=1 for local ws://localhost:3000 testing
-const useLocal = new URLSearchParams(window.location.search).get("local") === "1";
-const wsUrl =
-    import.meta.env.VITE_WS_URL ||
-    (useLocal ? localConnection : ngrokConnection);
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+const protocol = location.protocol === "https:" ? ngrokConnection : `ws://${location.hostname}:3000`;
+const url = isLocal ? `ws://localhost:3000` : protocol;
 
 /* Establish a connection to the CodeBox backend */
-const ws = new WebSocket(wsUrl);
+const ws = new WebSocket(url);
 
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
@@ -94,6 +91,31 @@ function initializeMainMenu() {
 
                 document.dispatchEvent(
                     new CustomEvent("codebox:room-end-error", {
+                        detail: response
+                    })
+                );
+            }
+        
+            if (response.type === "PLAYER_LANGUAGE_UPDATED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-language-updated", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "GAME_STARTED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:game-started", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "START_GAME_ERROR") {
+                console.error("Failed to start game:", response.code);
+                document.dispatchEvent(
+                    new CustomEvent("codebox:start-game-error", {
                         detail: response
                     })
                 );
@@ -236,6 +258,17 @@ function initializeMainMenu() {
         }));
     });
 
+    document.addEventListener("codebox:start-game-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            console.error("Cannot start game: server connection unavailable.");
+            return;
+        }
+
+        ws.send(JSON.stringify({
+            type: "START_GAME",
+            roomCode: event.detail.roomCode
+        }));
+    });
 }
 
 initializeMainMenu();

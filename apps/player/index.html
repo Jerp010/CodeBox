@@ -8,6 +8,9 @@
 
     <title>CodeBox | Join a Game</title>
 
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./main.js"></script>
+
     <!-- [CodeBlock] Fonts required for CodeBlock Player Lobby & Answers (Jersey + JetBrains Mono) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,8 +19,9 @@
         rel="stylesheet"
     >
 
-    <link rel="stylesheet" href="./style.css">
-    <script type="module" src="./main.js"></script>
+    <!-- TypeByte: player waiting screen😈 -->
+    <link rel="stylesheet" href="../../games/typebyte/player/waiting.css">
+    <script type="module" src="./scripts/typebyte-waiting.js"></script>
 </head>
 
 <body>
@@ -119,8 +123,8 @@
         </main>
 
     </div>
-
     <!-- [CodeBlock] Player Lobby mount container (rendered by games/codeblock/player) -->
     <div id="codeblock-player-root" hidden></div>
+<section id="waiting-typbyt" hidden></section>
 </body>
 </html>
