@@ -59,6 +59,8 @@ export class LobbyClient {
   private lastCheckResult: CheckResult | null = null;
   private resumed = false;
   private stopped = false;
+  private sharedTransport = false;
+  private onSharedSocket?: (socket: WebSocket) => void;
   private heartbeatTimer: number | null = null;
   private reconnectTimer: number | null = null;
   private reconnecting = false;
@@ -71,6 +73,29 @@ export class LobbyClient {
     this.listeners.add(listener);
     listener(this.snapshot());
     return () => this.listeners.delete(listener);
+  }
+
+  // Use CodeBox's admitted connection; its join flow remains the sole entry point.
+  attachSharedSocket(socket: WebSocket, endpoint: string, onReplacement?: (socket: WebSocket) => void): void {
+    this.socket = socket;
+    this.sharedTransport = true;
+    this.onSharedSocket = onReplacement;
+    this.endpoint = normalizeBackendBase(endpoint);
+    this.status = socket.readyState === WebSocket.OPEN ? 'connected' : 'connecting';
+    socket.addEventListener('open', () => this.setStatus('connected'));
+    socket.addEventListener('message', (event) => {
+      try { if (JSON.parse(event.data).v !== 1) return; } catch { return; }
+      this.handleMessage(event.data);
+    });
+    socket.addEventListener('close', () => {
+      if (this.heartbeatTimer !== null) window.clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+      if (!this.stopped && this.resumeToken) {
+        this.setStatus('reconnecting');
+        this.scheduleReconnect();
+      } else this.setStatus('disconnected');
+    });
+    this.startHeartbeat();
   }
 
   // Connect as a new host and request a room with a private resume credential.
@@ -200,6 +225,7 @@ export class LobbyClient {
       }
       const socket = new WebSocket(websocketUrlForBackend(this.endpoint));
       this.socket = socket;
+      this.onSharedSocket?.(socket);
       let settled = false;
       socket.onopen = () => {
         if (this.socket !== socket) return;
@@ -208,7 +234,13 @@ export class LobbyClient {
         this.startHeartbeat();
         resolve();
       };
-      socket.onmessage = (event) => { if (this.socket === socket) this.handleMessage(event.data); };
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
+        if (this.sharedTransport) {
+          try { if (JSON.parse(event.data).v !== 1) return; } catch { return; }
+        }
+        this.handleMessage(event.data);
+      };
       socket.onerror = () => {
         if (this.socket !== socket) return;
         if (!settled) {

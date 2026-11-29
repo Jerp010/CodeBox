@@ -24,3 +24,4 @@ npm-debug.log*
 /apps/player/dist/
 /dist-server/
 /artifacts/altc4/
+agent-memory

@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [tailwindcss()],
   resolve: { dedupe: ['react', 'react-dom'] },
   server: {
-    fs: { allow: [here('.'), here('../../games/altc4/ui'), here('../../node_modules')] },
-    watch: { ignored: ['**/src-tauri/**'] }, // Prevents Vite from restarting the server when files in src-tauri change
+    fs: { allow: [here('../..')] },
+    watch: { ignored: ['**/src-tauri/**'] },
   },
 })

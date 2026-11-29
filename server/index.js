@@ -78,7 +78,7 @@ function createServer(options = {}) {
   const tickMs = Number.isInteger(options.tickMs) && options.tickMs > 0 ? options.tickMs : TICK_MS;
   // Test-only gate at the checker continuation; production leaves it unset.
   const checkGate = typeof options.checkGate === 'function' ? options.checkGate : null;
-  const registry = makeRegistry(backendBaseUrl, maxRooms, clock, recoveryMs, resumeReplayMs, seatRetentionMs);
+  const registry = options.registry || makeRegistry(backendBaseUrl, maxRooms, clock, recoveryMs, resumeReplayMs, seatRetentionMs);
   const httpServer = http.createServer(app);
   const wss = new WebSocket.Server({ noServer: true, maxPayload: MAX_FRAME_BYTES * 2 });
   const connections = new Set();
@@ -178,7 +178,10 @@ function createServer(options = {}) {
   // sweep may itself advance a round to terminal, so publish through the normal
   // path while the room still exists and before its credentials are revoked.
   function sweepRetired() {
-    const sweep = registry.sweepRetired(undefined, (roomId) => flushRound(roomId));
+    const sweep = registry.sweepRetired(undefined, (roomId) => {
+      flushRound(roomId);
+      options.onRoomRetired?.(roomId);
+    });
     for (const roomId of sweep.changedRoomIds) broadcastRoom(roomId);
     for (const ws of sweep.sockets) {
       for (const connection of connections) {
@@ -193,6 +196,7 @@ function createServer(options = {}) {
   function broadcastRoom(roomId, type = 'lobby_state', givenState) {
     const state = givenState || registry.getState(roomId);
     if (!state) return;
+    options.onState?.(state);
     for (const connection of connections) {
       if (connection.bound?.roomId !== roomId || !registry.isCurrentSocket(connection.bound.participantId, connection.ws)) continue;
       const roleView = roleViewFor(state, connection.bound.participantId);
@@ -322,6 +326,7 @@ function createServer(options = {}) {
     connection.handshakeTimer = null;
     connection.bound = { roomId: participant.roomId, participantId: participant.participantId };
     registry.bindSocket(participant.participantId, connection.ws);
+    options.onBound?.(participant, connection.ws);
     sendReply(connection, envelope, kind, payload, state);
   }
 
@@ -348,6 +353,9 @@ function createServer(options = {}) {
         typeof envelope.payload !== 'object' || Array.isArray(envelope.payload)
       ) {
         throw new LobbyError('bad_request', 'invalid_envelope');
+      }
+      if (options.sharedTransport && ['create_room', 'join', 'leave_room'].includes(envelope.type)) {
+        throw new LobbyError('bad_request', 'use_shared_room_lifecycle');
       }
     } catch (error) {
       sendError(connection, envelope, withinRate ? (error instanceof LobbyError ? error.code : 'bad_request') : 'rate_limited', withinRate ? (error instanceof LobbyError ? error.message : 'invalid_json') : 'message_rate_exceeded', !withinRate);
@@ -630,7 +638,7 @@ function createServer(options = {}) {
   }
 
   // Unauthenticated sockets have one absolute deadline, even after rejected requests.
-  wss.on('connection', (ws) => {
+  function attachConnection(ws, participant) {
     const connection = { ws, bound: null, cache: new Map(), inflight: new Map(), messageTimes: [], lastMessageAt: Date.now(), lastPingAt: 0 };
     if (connections.size >= maxConnections) {
       ws.close(1013, 'server busy');
@@ -641,8 +649,14 @@ function createServer(options = {}) {
       if (!connection.bound && ws.readyState !== WebSocket.CLOSED) ws.terminate();
     }, handshakeTimeoutMs);
     connection.handshakeTimer.unref?.();
-    ws.on('message', (data, isBinary) => { void handleMessage(connection, data, isBinary); });
-    ws.on('close', () => {
+    connection.onMessage = (data, isBinary) => {
+      if (options.sharedTransport) {
+        try { if (JSON.parse(data.toString()).v !== 1) return; } catch { return; }
+      }
+      void handleMessage(connection, data, isBinary);
+    };
+    ws.on('message', connection.onMessage);
+    connection.onClose = () => {
       clearTimeout(connection.handshakeTimer);
       connection.handshakeTimer = null;
       connections.delete(connection);
@@ -653,9 +667,29 @@ function createServer(options = {}) {
       // opens the recovery window — unless the deadline already passed.
       const state = registry.disconnect(connection.bound.participantId, ws);
       if (state) publishPresence(roomId, !!prior?.round?.paused);
-    });
+    };
+    ws.on('close', connection.onClose);
     ws.on('error', () => {});
-  });
+    if (participant) {
+      sendHandshake(connection, { id: crypto.randomUUID() }, 'joined', participant);
+      broadcastRoom(participant.roomId);
+    }
+    return (data) => handleMessage(connection, data, false);
+  }
+  wss.on('connection', (ws) => attachConnection(ws));
+  // Shared CodeBox has already admitted this socket; keep the same identity and transport.
+  httpServer.attachParticipant = attachConnection;
+  httpServer.publishRoom = broadcastRoom;
+  httpServer.detachParticipant = (ws) => {
+    for (const connection of connections) {
+      if (connection.ws !== ws) continue;
+      clearTimeout(connection.handshakeTimer);
+      connection.bound = null;
+      ws.off('message', connection.onMessage);
+      ws.off('close', connection.onClose);
+      connections.delete(connection);
+    }
+  };
 
   // Presence monitoring only. Round deadlines are owned by the tick loop below.
   heartbeatTimer = setInterval(() => {

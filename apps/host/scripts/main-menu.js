@@ -1,20 +1,194 @@
+import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
+const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
+
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+const protocol = location.protocol === "https:" ? ngrokConnection : `ws://${location.hostname}:3000`;
+const url = isLocal ? `ws://localhost:3000` : protocol;
+
+/* Establish a connection to the CodeBox backend */
+let ws = new WebSocket(url);
+
 function initializeMainMenu() {
-    let mainMenuButtons = document.querySelectorAll('button'); //gets all the data mode values for buttons
+    let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
+    let mode = ""
+
+    ws.addEventListener("open", () => {
+        console.log("Connected to CodeBox Server");
+    });
+
+    ws.addEventListener("error", (event) => {
+        console.error("WebSocket connection error:", event);
+    });
+
+    function handleSharedServerMessage(event) {
+        try {
+            const response = JSON.parse(event.data);
+
+            console.log("Server response:", response);
+
+            // Announces that a room has been created
+            if (response.type === "ROOM_CREATED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:room-created", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "PLAYER_JOINED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:player-joined", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live player disconnects in Lobby to Host UI
+            if (response.type === "PLAYER_LEFT") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:player-left", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live player ready state changes to the Host Lobby
+            if (response.type === "PLAYER_READY_UPDATED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:player-ready-updated", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live CodeBlock phase changes (instructions, round_intro, question_active, question_reveal, lobby)
+            if (response.type === "CODEBLOCK_PHASE") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-phase", {
+                        detail: response
+                    })
+                );
+            }
+
+            // [CodeBlock] Forward live answered-player count during active question
+            if (response.type === "CODEBLOCK_ANSWER_COUNT") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-answer-count", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "OPEN_ALT_C4_CONFIG") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:open-altc4-config", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ALT_C4_SETTINGS_SHARED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:altc4-settings-shared", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ALT_C4_SETTINGS_ERROR") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:altc4-settings-error", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ROOM_ENDED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:room-ended", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ROOM_END_ERROR") {
+                console.error("Failed to end room:", response.code);
+
+                document.dispatchEvent(
+                    new CustomEvent("codebox:room-end-error", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "PLAYER_LANGUAGE_UPDATED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-language-updated", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "GAME_STARTED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:game-started", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "START_GAME_ERROR") {
+                console.error("Failed to start game:", response.code);
+                document.dispatchEvent(
+                    new CustomEvent("codebox:start-game-error", {
+                        detail: response
+                    })
+                );
+            }
+
+        } catch (error) {
+            // Handle non-JSON messages, such as the welcome message
+            console.log("Server message:", event.data);
+        }
+    }
+
+    ws.addEventListener("message", handleSharedServerMessage);
+    mountSharedAltC4(ws, "host", replacement => {
+        ws = replacement;
+        ws.addEventListener("message", handleSharedServerMessage);
+    });
 
     // Add event listeners to each button
     mainMenuButtons.forEach(button => { 
         button.addEventListener('click', function() {
             // Get the data-mode and data-info attributes of the clicked button
             // No value or function is being returned, just logging to the console
-            let mode = button.getAttribute('data-mode');
-            let info = button.getAttribute('data-info');
-            console.log(`Button clicked: Mode = ${mode}, Info = ${info}`);
+            mode = button.getAttribute('data-mode');
+            console.log(`Button clicked: Mode = ${mode}`);
 
-            // Toggle the 'selected' class on the clicked button
-            if (!button.classList.contains('selected')) {
-                button.classList.add('selected');
-            } else {
-                button.classList.remove('selected');
+            // [CodeBlock] Show CodeBlock loading screen immediately instead of transferring straight to Lobby
+            if (mode === "CodeBlock") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:codeblock-loading", {
+                        detail: { gameMode: mode }
+                    })
+                );
+            }
+
+            // must be inside the button listener so it responds with all the buttons
+            if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "CREATE_ROOM",
+                    gameMode: mode
+                }));
+            } else if (mode === "CodeBlock" && ws.readyState === WebSocket.CONNECTING) {
+                // [CodeBlock] Queue CREATE_ROOM if socket finishes opening while loading screen is visible
+                ws.addEventListener("open", () => {
+                    ws.send(JSON.stringify({
+                        type: "CREATE_ROOM",
+                        gameMode: "CodeBlock"
+                    }));
+                }, { once: true });
             }
         });
     })
@@ -69,6 +243,63 @@ function initializeMainMenu() {
     previousX = targetX;
     });
 
+    document.addEventListener("codebox:end-room-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            console.error("Cannot end room: server connection unavailable.");
+
+            document.dispatchEvent(
+                new CustomEvent("codebox:room-end-error", {
+                    detail: { code: "SERVER_UNAVAILABLE" }
+                })
+            );
+
+            return;
+        }
+
+        console.log("Sending END_ROOM request:", event.detail.roomCode);
+
+        ws.send(JSON.stringify({
+            type: "END_ROOM",
+            roomCode: event.detail.roomCode
+        }));
+    });
+
+    // [CodeBlock] Sync Host Lobby game settings to the server room state
+    document.addEventListener("codebox:update-settings-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode, settings } = event.detail || {};
+        if (!roomCode || !settings) return;
+
+        ws.send(JSON.stringify({
+            type: "UPDATE_SETTINGS",
+            roomCode,
+            settings
+        }));
+    });
+
+    // [CodeBlock] Send Host request to return room to Lobby
+    document.addEventListener("codebox:return-to-lobby-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode } = event.detail || {};
+        if (!roomCode) return;
+
+        ws.send(JSON.stringify({
+            type: "CODEBLOCK_RETURN_TO_LOBBY",
+            roomCode
+        }));
+    });
+
+    document.addEventListener("codebox:start-game-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            console.error("Cannot start game: server connection unavailable.");
+            return;
+        }
+
+        ws.send(JSON.stringify({
+            type: "START_GAME",
+            roomCode: event.detail.roomCode
+        }));
+    });
 }
 
 initializeMainMenu();

@@ -1,0 +1,763 @@
+/* Pixel-exact CodeBlock Player Lobby — Figma CodeBox-UI node 1:116 (412x917)
+   Scales responsively on both mobile phones and desktop monitors while preserving exact visuals. */
+
+.cb-p-lobby-viewport {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    overflow: hidden;
+    background: #ff91c1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    z-index: 20;
+}
+
+.cb-p-lobby-stage {
+    position: relative;
+    width: 412px;
+    height: 917px;
+    flex-shrink: 0;
+    background: #ff91c1;
+    transform: scale(var(--cb-p-scale, 1));
+    transform-origin: center center;
+}
+
+/* Bottom-left mint teal floor (Figma 2:2) — extended seamlessly for wide desktop screens */
+.cb-p-bg-teal-wrap {
+    position: absolute;
+    left: -272px;
+    top: 460px;
+    width: 894.775px;
+    height: 712.545px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.cb-p-bg-teal {
+    flex: none;
+    width: 3600px;
+    height: 1800px;
+    transform: rotate(27.52deg) translateY(709.38px);
+    background: #8fe4dd;
+}
+
+/* Top-right lighter pink diagonal band (Figma 2:6) — extended seamlessly for wide desktop screens */
+.cb-p-bg-pink-light-wrap {
+    position: absolute;
+    left: -35px;
+    top: -261px;
+    width: 747.178px;
+    height: 563.93px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.cb-p-bg-pink-light {
+    flex: none;
+    width: 3600px;
+    height: 1400px;
+    transform: rotate(27.07deg) translateY(-561.62px);
+    background: #ffb6d6;
+}
+
+/* CODEBLOCK title (Figma 2:10) */
+.cb-p-title {
+    position: absolute;
+    left: 0;
+    top: 29px;
+    width: 412px;
+    margin: 0;
+    text-align: center;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 80px;
+    line-height: normal;
+    letter-spacing: -4.8px;
+    color: #ffffff;
+    text-shadow: -5px -4px 0px #401c16;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* Status subtitle (Figma 4:2) */
+.cb-p-status {
+    position: absolute;
+    left: 0;
+    top: 116px;
+    width: 412px;
+    margin: 0;
+    text-align: center;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 28px;
+    line-height: normal;
+    letter-spacing: -1.68px;
+    color: #ffffff;
+    text-shadow: -2px 1px 0px #000000;
+    white-space: pre;
+    pointer-events: none;
+    z-index: 3;
+}
+
+/* Dark isometric floor pads (Figma 4:42, 4:44..4:50) & dashed empty sockets */
+.cb-p-pad {
+    position: absolute;
+    width: 104px;
+    height: 56px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.cb-p-pad-inner {
+    position: absolute;
+    inset: -3.57% -3.85% -10.71% -3.85%;
+}
+
+.cb-p-socket-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.cb-p-socket-label {
+    position: absolute;
+    left: 51%;
+    top: 50%;
+    margin: 0;
+    font-family: "Jersey 10", sans-serif;
+    font-weight: 400;
+    font-size: 26px;
+    line-height: 1;
+    letter-spacing: 1px;
+    color: rgba(4, 21, 2, 0.36);
+    transform: translate(-50%, -50%) matrix(0.74, 0.45, -0.74, 0.45, 0, 0);
+    white-space: nowrap;
+}
+
+.cb-p-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+}
+
+/* Vertical 3D Isometric Player Pillars */
+.cb-p-pillar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    transition:
+        transform 0.2s cubic-bezier(0.22, 1.25, 0.36, 1),
+        filter 0.2s ease;
+}
+
+.cb-p-pillar--new {
+    animation: cb-p-pillar-rise 0.32s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.cb-p-pillar--ready {
+    transform: translateY(-10px);
+    filter: drop-shadow(0px 9px 5px rgba(64, 28, 22, 0.26));
+}
+
+.cb-p-pillar-body {
+    position: absolute;
+    width: 76px;
+}
+
+/* Floating pixel YOU marker over the local player's pillar */
+.cb-p-you-tag {
+    position: absolute;
+    padding: 2px 7px 1px;
+    background: #ffffff;
+    color: #041502;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 16px;
+    line-height: 1;
+    letter-spacing: 0.4px;
+    box-shadow: -3px -2px 0px 0px #401c16;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    animation: cb-p-you-bob 1.5s ease-in-out infinite;
+    z-index: 4;
+}
+
+.cb-p-you-tag::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -5px;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid #ffffff;
+    filter: drop-shadow(-1px 1px 0px #401c16);
+}
+
+/* Crisp green pixel checkmark badge on ready pillars */
+.cb-p-ready-badge {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    background: #4ed519;
+    border: 2px solid #401c16;
+    box-shadow: -2px 2px 0px 0px #401c16;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+}
+
+.cb-p-ready-check-svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+}
+
+/* White top-cap initial centered mathematically at (38.5px, 19.5px) of the 76x39 diamond */
+.cb-p-pillar-initial-wrap {
+    position: absolute;
+    width: 76px;
+    height: 39px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cb-p-pillar-initial {
+    margin: 0;
+    padding: 0;
+    font-family: "Jersey 10", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 44px;
+    line-height: 0.78;
+    text-align: center;
+    text-shadow: 0px 1px 0px #000000;
+    transform: matrix(0.74, 0.38, -0.74, 0.38, 0, 0);
+}
+
+/* Upright stacked player name on the exact front-left isometric face (skewY +26.86deg) */
+.cb-p-pillar-name-wrap {
+    position: absolute;
+    width: 38.5px;
+    padding: 6px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transform-origin: left top;
+    transform: skewY(26.86deg);
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.cb-p-pillar-letter {
+    margin: 0;
+    padding: 0;
+    font-family: "Jersey 10", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 0.78;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: -1.5px 1px 0px rgba(4, 21, 2, 0.55);
+    transform: scaleX(0.88);
+}
+
+.cb-p-pillar-space {
+    display: block;
+    width: 100%;
+    flex-shrink: 0;
+}
+
+/* Clean 3-Tone Isometric Button Block on Dark Pad (READY / START) */
+.cb-p-action-btn {
+    --cb-btn-top: #e44025;
+    --cb-btn-left: #c2321b;
+    --cb-btn-right: #9b2412;
+    --cb-btn-text: #ffffff;
+    --cb-btn-text-shadow: 0px 2px 0px rgba(0, 0, 0, 0.28);
+    position: absolute;
+    left: 48px;
+    top: 724px;
+    width: 220px;
+    height: 144px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    z-index: 30;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cb-p-action-btn:focus-visible {
+    outline: none;
+    filter: drop-shadow(0px 0px 6px rgba(255, 255, 255, 0.85));
+}
+
+.cb-p-action-btn:disabled {
+    --cb-btn-top: #b8b3af;
+    --cb-btn-left: #918c88;
+    --cb-btn-right: #706b68;
+    --cb-btn-text: #4a4542;
+    --cb-btn-text-shadow: none;
+    cursor: not-allowed;
+}
+
+.cb-p-action-btn--ready {
+    --cb-btn-top: #4ed519;
+    --cb-btn-left: #3eb313;
+    --cb-btn-right: #2c8a0b;
+    --cb-btn-text: #ffffff;
+    --cb-btn-text-shadow: 0px 2px 0px rgba(0, 0, 0, 0.28);
+}
+
+.cb-p-action-btn--leader:not(:disabled) {
+    --cb-btn-top: #ffde20;
+    --cb-btn-left: #d9b90e;
+    --cb-btn-right: #b59806;
+    --cb-btn-text: #401c16;
+    --cb-btn-text-shadow: none;
+}
+
+.cb-p-switch-base,
+.cb-p-switch-plunger,
+.cb-p-switch-rim {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+}
+
+.cb-p-switch-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* Subtle plunger travel into the dark pad */
+.cb-p-switch-plunger {
+    transform: translateY(-5px);
+    transition: transform 0.14s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+.cb-p-action-btn:hover:not(:disabled) .cb-p-switch-plunger {
+    transform: translateY(-8px);
+}
+
+.cb-p-action-btn:active:not(:disabled) .cb-p-switch-plunger {
+    transform: translateY(4px);
+}
+
+.cb-p-action-btn--ready .cb-p-switch-plunger {
+    transform: translateY(1px);
+}
+
+.cb-p-action-btn--ready:hover:not(:disabled) .cb-p-switch-plunger {
+    transform: translateY(-2px);
+}
+
+.cb-p-action-btn--ready:active:not(:disabled) .cb-p-switch-plunger {
+    transform: translateY(5px);
+}
+
+.cb-p-action-btn:disabled .cb-p-switch-plunger {
+    transform: translateY(0px);
+}
+
+.cb-p-action-label {
+    position: absolute;
+    left: 111px;
+    top: 55.5px;
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-style: normal;
+    font-size: 32px;
+    line-height: 1;
+    letter-spacing: -1px;
+    color: var(--cb-btn-text);
+    text-shadow: var(--cb-btn-text-shadow);
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, -50%) matrix(0.91, 0.42, -0.84, 0.44, 0, 0);
+}
+
+@keyframes cb-p-pillar-rise {
+    0% {
+        opacity: 0;
+        transform: translateY(28px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes cb-p-you-bob {
+    0%,
+    100% {
+        transform: translate(-50%, 0);
+    }
+    50% {
+        transform: translate(-50%, -4px);
+    }
+}
+
+/* ======================================================
+   JACKBOX-STYLE PLAYER INTERSTITIAL, ANSWERS & VERDICT
+   (Borderless White Plates + Dark 3D Charcoal Bars + Blue Timer)
+   ====================================================== */
+.cb-p-phase-stack {
+    position: absolute;
+    left: 30px;
+    right: 30px;
+    top: 292px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    z-index: 5;
+}
+
+.cb-p-white-plate {
+    width: 100%;
+    padding: 30px 20px;
+    background: #ffffff;
+    box-shadow: 8px 10px 0px 0px #000000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+    box-sizing: border-box;
+    animation: cb-p-pillar-rise 0.28s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.cb-p-white-plate.is-winner {
+    background: #ffde20;
+}
+
+.cb-pa-tally-kicker {
+    padding: 4px 14px;
+    background: #252222;
+    color: #ffde20;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 22px;
+    line-height: 1;
+}
+
+.cb-p-white-plate-title {
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-size: 50px;
+    line-height: 1;
+    letter-spacing: -2px;
+    color: #000000;
+}
+
+.cb-p-dark-bar {
+    width: 100%;
+    padding: 20px 18px;
+    background: #232323;
+    box-shadow: 7px 9px 0px 0px #111111;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-align: center;
+    box-sizing: border-box;
+    animation: cb-p-pillar-rise 0.3s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+
+.cb-p-dark-bar-text {
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-weight: 400;
+    font-size: 30px;
+    line-height: 1.08;
+    letter-spacing: -1px;
+    color: #ffffff;
+}
+
+.cb-p-blue-timer-track {
+    width: 100%;
+    height: 16px;
+    background: #ffffff;
+    border: 2px solid #000000;
+    border-radius: 15px;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.cb-p-blue-timer-fill {
+    width: 100%;
+    height: 100%;
+    background: #0092ed;
+    transform-origin: left center;
+    transform: scaleX(1);
+}
+
+/* ======================================================
+   STREAMLINED PLAYER ANSWERS (Pure Controller Focus)
+   ====================================================== */
+.cb-pa-heading {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 156px;
+    margin: 0;
+    text-align: center;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 46px;
+    line-height: 1;
+    letter-spacing: -1.8px;
+    color: #ffffff;
+    text-shadow: -3px -2px 0px #401c16;
+    z-index: 5;
+}
+
+.cb-pa-heading.is-correct {
+    color: #96ff72;
+}
+
+.cb-pa-heading.is-incorrect {
+    color: #ffe2e0;
+    text-shadow: -3px -2px 0px #8a1610;
+}
+
+.cb-pa-active-timer {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    top: 222px;
+    width: auto;
+    z-index: 5;
+}
+
+/* 4 Spacious Straight 3D Choice Blocks (centered comfortably in thumb zone) */
+.cb-pa-blocks-list {
+    position: absolute;
+    left: 26px;
+    right: 34px;
+    top: 278px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    z-index: 6;
+}
+
+.cb-pa-block-btn {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-height: 102px;
+    padding: 0;
+    border: none;
+    background: var(--cb-opt-face);
+    box-shadow: 8px 10px 0px 0px var(--cb-opt-edge);
+    color: #ffffff;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        transform 0.12s cubic-bezier(0.22, 1.15, 0.36, 1),
+        box-shadow 0.12s cubic-bezier(0.22, 1.15, 0.36, 1),
+        opacity 0.18s ease,
+        filter 0.18s ease;
+}
+
+.cb-pa-block-btn:hover:not(:disabled) {
+    transform: translate(-2px, -2px);
+    box-shadow: 10px 12px 0px 0px var(--cb-opt-edge);
+    filter: brightness(1.04);
+}
+
+.cb-pa-block-btn:active:not(:disabled) {
+    transform: translate(5px, 6px);
+    box-shadow: 3px 4px 0px 0px var(--cb-opt-edge);
+}
+
+.cb-pa-block-btn:disabled {
+    cursor: default;
+}
+
+.cb-pa-block-btn.is-selected {
+    transform: translate(-2px, -2px);
+    box-shadow: 10px 12px 0px 0px #000000;
+    outline: 3px solid #ffffff;
+    z-index: 2;
+}
+
+.cb-pa-block-btn.is-correct {
+    outline: 4px solid #4ed519;
+    box-shadow: 10px 12px 0px 0px #1f6806;
+}
+
+.cb-pa-block-btn.is-incorrect {
+    outline: 4px solid #e44025;
+    box-shadow: 10px 12px 0px 0px #7a1408;
+    animation: cb-pa-shake 0.32s ease both;
+}
+
+.cb-pa-block-btn.is-dimmed {
+    opacity: 0.34;
+}
+
+.cb-pa-block-letter {
+    flex: 0 0 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--cb-opt-badge);
+    font-family: "Jersey 25", sans-serif;
+    font-size: 54px;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: -2px 2px 0px rgba(0, 0, 0, 0.45);
+}
+
+.cb-pa-block-code {
+    flex: 1;
+    min-width: 0;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #ffffff;
+    text-align: center;
+    text-shadow: 1px 2px 0px rgba(0, 0, 0, 0.45);
+    word-break: break-word;
+}
+
+.cb-pa-locked-chip {
+    display: none;
+    position: absolute;
+    right: 8px;
+    top: -12px;
+    padding: 3px 9px;
+    background: #ffffff;
+    color: #000000;
+    box-shadow: 3px 3px 0px 0px #000000;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.cb-pa-block-btn.is-selected .cb-pa-locked-chip {
+    display: inline-block;
+}
+
+.cb-pa-block-btn.is-correct .cb-pa-locked-chip {
+    background: #4ed519;
+    color: #ffffff;
+}
+
+.cb-pa-block-btn.is-incorrect .cb-pa-locked-chip {
+    background: #e44025;
+    color: #ffffff;
+}
+
+/* Private Reveal Verdict Styling */
+.cb-pa-verdict-plate {
+    padding: 28px 18px;
+}
+
+.cb-pa-verdict-title {
+    margin: 0;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 52px;
+    line-height: 1;
+    letter-spacing: -1.5px;
+}
+
+.cb-pa-verdict-plate.is-correct .cb-pa-verdict-title {
+    color: #2f9b0a;
+}
+
+.cb-pa-verdict-plate.is-wrong .cb-pa-verdict-title {
+    color: #c52214;
+}
+
+.cb-pa-verdict-plate.is-timeout .cb-pa-verdict-title {
+    color: #b56500;
+}
+
+.cb-pa-verdict-delta {
+    padding: 5px 18px;
+    background: #ffde20;
+    color: #000000;
+    box-shadow: 4px 4px 0px 0px #000000;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 34px;
+    line-height: 1;
+}
+
+.cb-pa-steal-bar {
+    padding: 12px 14px;
+    text-align: center;
+    font-family: "Jersey 25", sans-serif;
+    font-size: 24px;
+    line-height: 1;
+    color: #ffffff;
+    box-shadow: 6px 7px 0px 0px #000000;
+}
+
+.cb-pa-steal-bar.is-gain {
+    background: #4ed519;
+}
+
+.cb-pa-steal-bar.is-loss {
+    background: #e44025;
+}
+
+@keyframes cb-pa-shake {
+    0%,
+    100% {
+        transform: translate(-2px, -2px);
+    }
+    25% {
+        transform: translate(-9px, -2px);
+    }
+    50% {
+        transform: translate(6px, -2px);
+    }
+    75% {
+        transform: translate(-5px, -2px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cb-p-pillar,
+    .cb-p-pillar--new,
+    .cb-p-you-tag,
+    .cb-p-switch-plunger,
+    .cb-p-white-plate,
+    .cb-p-dark-bar,
+    .cb-pa-block-btn {
+        animation: none;
+        transition: none;
+    }
+}

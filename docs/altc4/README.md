@@ -5,6 +5,9 @@ This is the main technical ALTC4 document. It consolidates the former brief,
 stack audit, contracts, phase plan, integration notes, reports and learning guide.
 Earlier versions remain in Git history. Update this file as the project advances.
 
+Latest local integration (November 29, 2026): [shared lobby integration handoff](shared-lobby-integration.md).
+The phase-status table below is historical; the handoff records the current integrated engine/UI and verified shared entry path.
+
 For an introduction with a worked template example, read
 [Phase 3 in plain English](phase3-plain-english.md). That learning companion
 explains this specification; keep detailed contracts and task status here.

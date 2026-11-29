@@ -622,6 +622,13 @@ export class LobbyRegistry<SocketRef = unknown> {
     return this.touch(room);
   }
 
+  // Shared CodeBox may end the entire session, including an active round.
+  // Individual leave_room still follows the round's departure rules.
+  closeSession(participantId: string): SocketRef[] {
+    const { room } = this.requireHost(participantId);
+    return this.deleteRoom(room);
+  }
+
   // Explicit departure from a room that is not in a live round. Authorization
   // and phase eligibility are checked before the transport flushes terminal
   // delivery, so a destructive departure can never skip a pending settlement.
