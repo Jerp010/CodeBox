@@ -88,9 +88,30 @@ function isDigit(ch) {
 }
 
 /**
+ * Checks whether removing whitespace between `prev` and `next` could fuse
+ * separate punctuation characters into a multi-character operator
+ * (e.g. `+` + `+` -> `++`, `<` + `<` -> `<<`, `:` + `:` -> `::`).
+ *
+ * @param {string} prev
+ * @param {string} next
+ * @returns {boolean}
+ */
+function canMergeOperators(prev, next) {
+    const pair = prev + next;
+    for (let i = 0; i < MULTI_CHAR_OPS.length; i++) {
+        if (MULTI_CHAR_OPS[i].startsWith(pair)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Normalizes spacing in a code string so extra/missing spaces around
- * punctuation or operators are ignored, while keeping a single required space
- * between adjacent word characters (e.g. `for i` vs `fori`, `int x` vs `intx`).
+ * punctuation or operators are ignored, while preserving:
+ * - exact contents inside quoted string/char literals (including whitespace & escapes)
+ * - a single space between adjacent word characters (e.g. `for i`, `int x`)
+ * - a single space when removing it would merge separate operators (e.g. `i+ +`)
  *
  * @param {string} code
  * @returns {string}
@@ -101,19 +122,42 @@ function normalizeSpacing(code) {
     let i = 0;
 
     while (i < trimmed.length) {
-        if (isWhitespace(trimmed[i])) {
+        const ch = trimmed[i];
+
+        // Preserve string / char literals verbatim, including internal spaces and escapes
+        if (ch === '"' || ch === "'") {
+            const quote = ch;
+            out += ch;
+            i++;
+            while (i < trimmed.length) {
+                if (trimmed[i] === "\\" && i + 1 < trimmed.length) {
+                    out += trimmed[i] + trimmed[i + 1];
+                    i += 2;
+                    continue;
+                }
+                out += trimmed[i];
+                if (trimmed[i] === quote) {
+                    i++;
+                    break;
+                }
+                i++;
+            }
+            continue;
+        }
+
+        if (isWhitespace(ch)) {
             while (i < trimmed.length && isWhitespace(trimmed[i])) {
                 i++;
             }
             if (out.length > 0 && i < trimmed.length) {
                 const prev = out[out.length - 1];
                 const next = trimmed[i];
-                if (isWordChar(prev) && isWordChar(next)) {
+                if ((isWordChar(prev) && isWordChar(next)) || canMergeOperators(prev, next)) {
                     out += " ";
                 }
             }
         } else {
-            out += trimmed[i];
+            out += ch;
             i++;
         }
     }
@@ -331,8 +375,8 @@ function evaluateSubmission(challenge, typed) {
         ? challenge.language.trim().toLowerCase()
         : "";
 
-    // 1. Exact or spacing-only match -> no damage, player attacks boss
-    if (normalizeSpacing(typed) === normalizeSpacing(syntax)) {
+    // 1. Exact character-for-character match -> no damage, player attacks boss
+    if (typed === syntax) {
         return {
             verdict: SUBMISSION_VERDICT.MATCH,
             errorCode: null,
@@ -355,7 +399,8 @@ function evaluateSubmission(challenge, typed) {
         };
     }
 
-    // 3. Tokenize both sides (catches unclosed quotes, unbalanced brackets, bad char literals)
+    // 3. Tokenize both sides (preserves exact string literals and operator boundaries,
+    //    and catches unclosed quotes, unbalanced brackets, and bad char literals)
     const expectedLex = tokenizeCode(syntax, lang);
     const typedLex = tokenizeCode(trimmedTyped, lang);
 
@@ -376,8 +421,12 @@ function evaluateSubmission(challenge, typed) {
         };
     }
 
-    // 4. Compare token structure: punctuation & keywords/functions must match;
-    //    string literals, numbers, and plain variable names may differ -> INCORRECT_INPUT.
+    // 4. Compare token sequences:
+    //    - All token types and values equal -> MATCH (harmless spacing outside literals/operators).
+    //    - Punctuation & structural keywords/functions match, but literal/number/name differs -> INCORRECT_INPUT.
+    //    - Any structural mismatch -> SYNTAX_ERROR.
+    let exactTokenMatch = true;
+
     for (let i = 0; i < expectedTokens.length; i++) {
         const exp = expectedTokens[i];
         const got = typedTokens[i];
@@ -402,6 +451,17 @@ function evaluateSubmission(challenge, typed) {
                 errorCode: "SYNTAX_ERROR!",
             };
         }
+
+        if (got.value !== exp.value) {
+            exactTokenMatch = false;
+        }
+    }
+
+    if (exactTokenMatch) {
+        return {
+            verdict: SUBMISSION_VERDICT.MATCH,
+            errorCode: null,
+        };
     }
 
     return {

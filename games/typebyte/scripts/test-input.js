@@ -77,7 +77,129 @@ test("isCorrectSubmission accepts exact syntax and spacing-only differences", ()
         syntax: 'print("Hello, World!")',
     };
     assert.equal(isCorrectSubmission(printChallenge, 'print( "Hello, World!" )'), true);
-    assert.equal(isCorrectSubmission(printChallenge, 'print("Hello,World!")'), true);
+    assert.equal(isCorrectSubmission(printChallenge, '  print("Hello, World!")  '), true);
+});
+
+test("preserves whitespace and escaped quotes inside string literals", () => {
+    const cppPrint = {
+        id: "runtime-reaper:cpp:EASY:0",
+        language: "cpp",
+        difficulty: "EASY",
+        syntax: 'std::cout << "Hello, World!";',
+    };
+    // Harmless spacing outside the literal is accepted
+    assert.equal(evaluateSubmission(cppPrint, 'std::cout<<"Hello, World!";').verdict, SUBMISSION_VERDICT.MATCH);
+    assert.equal(evaluateSubmission(cppPrint, 'std::cout << "Hello, World!" ;').verdict, SUBMISSION_VERDICT.MATCH);
+
+    // Missing or extra space inside the literal changes its value -> rejected (INCORRECT_INPUT)
+    assert.equal(isCorrectSubmission(cppPrint, 'std::cout << "Hello,World!";'), false);
+    assert.equal(evaluateSubmission(cppPrint, 'std::cout << "Hello,World!";').verdict, SUBMISSION_VERDICT.INCORRECT_INPUT);
+    assert.equal(evaluateSubmission(cppPrint, 'std::cout << "Hello,  World!";').verdict, SUBMISSION_VERDICT.INCORRECT_INPUT);
+
+    // Space-only string literal must not collapse to empty string
+    const jsSplit = {
+        id: "runtime-reaper:javascript:MEDIUM:2",
+        language: "javascript",
+        difficulty: "MEDIUM",
+        syntax: 'const words = text.trim().split(" ");',
+    };
+    assert.equal(evaluateSubmission(jsSplit, 'const words=text.trim().split(" ");').verdict, SUBMISSION_VERDICT.MATCH);
+    assert.equal(evaluateSubmission(jsSplit, 'const words = text.trim().split("");').verdict, SUBMISSION_VERDICT.INCORRECT_INPUT);
+
+    // Escaped quotes inside string literals preserve internal whitespace
+    const escapedQuoteChallenge = {
+        id: "python:EASY:escaped",
+        language: "python",
+        difficulty: "EASY",
+        syntax: 'print("Say \\"Hi there\\"")',
+    };
+    assert.equal(
+        evaluateSubmission(escapedQuoteChallenge, 'print( "Say \\"Hi there\\"" )').verdict,
+        SUBMISSION_VERDICT.MATCH
+    );
+    assert.equal(
+        evaluateSubmission(escapedQuoteChallenge, 'print("Say \\"Hithere\\"")').verdict,
+        SUBMISSION_VERDICT.INCORRECT_INPUT
+    );
+
+    // normalizeSpacing itself preserves literal whitespace and escaped quotes
+    assert.equal(normalizeSpacing('std::cout << "Hello, World!";'), 'std::cout<<"Hello, World!";');
+    assert.notEqual(
+        normalizeSpacing('std::cout << "Hello, World!";'),
+        normalizeSpacing('std::cout << "Hello,World!";')
+    );
+    assert.equal(normalizeSpacing('print( "Say \\"Hi there\\"" )'), 'print("Say \\"Hi there\\"")');
+});
+
+test("rejects split multi-character operators while accepting valid operator spacing", () => {
+    const cppLoop = {
+        id: "syntax-slime:cpp:MEDIUM:0",
+        language: "cpp",
+        difficulty: "MEDIUM",
+        syntax: "for (int i = 0; i < 5; i++) std::cout << i;",
+    };
+
+    // Valid spacing variations around intact operators -> MATCH
+    assert.equal(
+        evaluateSubmission(cppLoop, "for (int i = 0; i < 5; i ++) std::cout << i;").verdict,
+        SUBMISSION_VERDICT.MATCH
+    );
+    assert.equal(
+        evaluateSubmission(cppLoop, "for(int i=0;i<5;i++)std::cout<<i;").verdict,
+        SUBMISSION_VERDICT.MATCH
+    );
+
+    // Split operators must fail as SYNTAX_ERROR (never merged into ++, <<, or ::)
+    assert.equal(isCorrectSubmission(cppLoop, "for (int i = 0; i < 5; i+ +) std::cout << i;"), false);
+    assert.equal(
+        evaluateSubmission(cppLoop, "for (int i = 0; i < 5; i+ +) std::cout << i;").verdict,
+        SUBMISSION_VERDICT.SYNTAX_ERROR
+    );
+    assert.equal(
+        evaluateSubmission(cppLoop, "for (int i = 0; i < 5; i++) std::cout < < i;").verdict,
+        SUBMISSION_VERDICT.SYNTAX_ERROR
+    );
+    assert.equal(
+        evaluateSubmission(cppLoop, "for (int i = 0; i < 5; i++) std: :cout << i;").verdict,
+        SUBMISSION_VERDICT.SYNTAX_ERROR
+    );
+
+    // Additional split multi-char operators across languages
+    const jsFilter = {
+        id: "bug-beast:javascript:HARD:0",
+        language: "javascript",
+        difficulty: "HARD",
+        syntax: "const evens = nums.filter((n) => n % 2 === 0);",
+    };
+    assert.equal(
+        evaluateSubmission(jsFilter, "const evens=nums.filter((n)=>n%2===0);").verdict,
+        SUBMISSION_VERDICT.MATCH
+    );
+    assert.equal(
+        evaluateSubmission(jsFilter, "const evens = nums.filter((n) = > n % 2 === 0);").verdict,
+        SUBMISSION_VERDICT.SYNTAX_ERROR
+    );
+    assert.equal(
+        evaluateSubmission(jsFilter, "const evens = nums.filter((n) => n % 2 == = 0);").verdict,
+        SUBMISSION_VERDICT.SYNTAX_ERROR
+    );
+
+    const pyWhile = {
+        id: "syntax-slime:python:EASY:1",
+        language: "python",
+        difficulty: "EASY",
+        syntax: "while x < 5: x += 1",
+    };
+    assert.equal(
+        evaluateSubmission(pyWhile, "while x < 5: x + = 1").verdict,
+        SUBMISSION_VERDICT.SYNTAX_ERROR
+    );
+
+    // normalizeSpacing also does not fuse split operators
+    assert.notEqual(
+        normalizeSpacing("for (int i = 0; i < 5; i++) std::cout << i;"),
+        normalizeSpacing("for (int i = 0; i < 5; i+ +) std::cout << i;")
+    );
 });
 
 test("normalizeSpacing preserves required spaces between adjacent keywords/identifiers", () => {
