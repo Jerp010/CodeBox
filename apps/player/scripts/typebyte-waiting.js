@@ -16,8 +16,21 @@ function initializeTypebyteWaiting() {
     let activeSession = null;
     let waitingController = null;
     let playerScreenController = null;
+    /** @type {{ status?: string, reason?: string } | null} */
+    let queuedGameOverOutcome = null;
+    let gameOverRevealed = false;
     /** @type {Set<number>} */
     const activePlayerTimers = new Set();
+
+    function revealPlayerGameOver(outcome) {
+        if (gameOverRevealed || !playerScreenController) {
+            return;
+        }
+        gameOverRevealed = true;
+        queuedGameOverOutcome = null;
+        playerAudio.stop("playerLoop");
+        playerScreenController.showResults(outcome);
+    }
 
     function clearPendingPlayerTimers() {
         for (const id of activePlayerTimers) {
@@ -49,6 +62,8 @@ function initializeTypebyteWaiting() {
         }
 
         clearPendingPlayerTimers();
+        queuedGameOverOutcome = null;
+        gameOverRevealed = false;
         playerAudio.stop("playerLoop");
         playerAudio.stop("countdown");
         playerAudio.stop("defeat");
@@ -121,6 +136,12 @@ function initializeTypebyteWaiting() {
             onDefeated() {
                 playerAudio.stop("playerLoop");
                 playerAudio.playSfx("defeat", { volume: 0.9 });
+                if (queuedGameOverOutcome && !gameOverRevealed) {
+                    const outcome = queuedGameOverOutcome;
+                    schedulePlayerAction(() => {
+                        revealPlayerGameOver(outcome);
+                    }, 700);
+                }
             },
         });
 
@@ -348,21 +369,36 @@ function initializeTypebyteWaiting() {
         }
         const detail = event.detail || {};
         const outcome = detail.outcome || {};
+        queuedGameOverOutcome = outcome;
 
-        // Stop player background loop immediately on match end
-        playerAudio.stop("playerLoop");
+        const isWin = outcome.status === "WIN";
+        if (isWin) {
+            // Wait until the winning syntax finishes flying off the phone + colliding with the Boss on Host (~2.4s)
+            schedulePlayerAction(() => {
+                revealPlayerGameOver(outcome);
+            }, 2400);
+            return;
+        }
 
-        // Let the final dramatic attack finish animating before revealing the Results overlay
-        const settleDelayMs = outcome.reason === "ALL_PLAYERS_DEFEATED" ? 2800 : 1200;
+        // LOSS: if this player is still alive on screen, wait for the fatal boss attack to hit their HP bar
+        // (onDefeated will release the result screen after hp-loss + defeat SFX; fallback guards dropped packets).
+        if (!playerScreenController.isDefeated()) {
+            schedulePlayerAction(() => {
+                revealPlayerGameOver(outcome);
+            }, 5200);
+            return;
+        }
+
+        // Player was already defeated earlier — let the final Host boss attacks finish hitting teammates first
         schedulePlayerAction(() => {
-            if (playerScreenController) {
-                playerScreenController.showResults(outcome);
-            }
-        }, settleDelayMs);
+            revealPlayerGameOver(outcome);
+        }, 1400);
     });
 
     document.addEventListener("codebox:room-closed", () => {
         clearPendingPlayerTimers();
+        queuedGameOverOutcome = null;
+        gameOverRevealed = false;
         playerAudio.stopAll();
         if (playerScreenController) {
             playerScreenController.destroy();

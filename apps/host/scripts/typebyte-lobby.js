@@ -18,6 +18,8 @@ import { createTypeByteAudio } from "../../../games/typebyte/shared/audio.js";
 
 const BLACK_HOLD_MS = 2000;
 const HOST_FADE_IN_MS = 1000;
+const FINAL_IMPACT_BEAT_MS = 450;
+const GAME_OVER_IMPACT_FALLBACK_MS = 4500;
 
 function initializeTypeByteLobby() {
     const mainMenu = document.querySelector("#main-menu");
@@ -39,6 +41,101 @@ function initializeTypeByteLobby() {
     let exitModalOpen = false;
     let lastTimerSeconds = null;
     let matchSequenceId = 0;
+
+    // Defer game-over audio & Results until the final winning hit or all fatal boss attacks collide
+    let pendingWinningImpact = false;
+    /** @type {Set<string>} */
+    const pendingFatalBossAttackIds = new Set();
+    /** @type {Record<string, any> | null} */
+    let queuedGameOverDetail = null;
+    let gameOverFinalized = false;
+
+    function resetPendingGameOverState() {
+        pendingWinningImpact = false;
+        pendingFatalBossAttackIds.clear();
+        queuedGameOverDetail = null;
+        gameOverFinalized = false;
+    }
+
+    /**
+     * Stops battle music, plays the Host win/game-over stinger, shows Results,
+     * and loops result-audio once both the stinger finishes and Results are visible.
+     *
+     * @param {Record<string, any>} detail
+     * @param {number} seqId
+     */
+    function finalizeHostGameOver(detail, seqId) {
+        if (gameOverFinalized || seqId !== matchSequenceId || hostScreen.hidden) {
+            return;
+        }
+        gameOverFinalized = true;
+        queuedGameOverDetail = null;
+        pendingWinningImpact = false;
+        pendingFatalBossAttackIds.clear();
+
+        const roomCode = detail.roomCode || window.codeboxRoom?.roomCode || "";
+        const isWin = Boolean(detail.outcome && detail.outcome.status === "WIN");
+
+        // Stop bg-audio right when the final collision completes and play win / game-over stinger
+        hostAudio.stop("bgAudio");
+
+        let stingerEnded = false;
+        let resultsVisible = false;
+
+        function maybeStartResultAudio() {
+            if (seqId !== matchSequenceId || hostScreen.hidden) {
+                return;
+            }
+            if (stingerEnded && resultsVisible) {
+                hostAudio.playLoop("resultAudio", 0.55);
+            }
+        }
+
+        hostAudio.playSfx(isWin ? "winner" : "gameOver", {
+            volume: 0.9,
+            onEnded() {
+                stingerEnded = true;
+                maybeStartResultAudio();
+            },
+        });
+
+        showResults(hostScreen, detail.outcome || null, detail.results || [], {
+            onPlayAgain() {
+                if (!roomCode) return;
+                hostAudio.stop("resultAudio");
+                hostAudio.stop("winner");
+                hostAudio.stop("gameOver");
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:play-again-request", {
+                        detail: { roomCode },
+                    })
+                );
+            },
+            onMainMenu() {
+                requestEndCurrentRoom();
+            },
+        });
+        resultsVisible = true;
+        maybeStartResultAudio();
+    }
+
+    /**
+     * Releases a queued game-over once the winning boss hit or every fatal boss attack has landed.
+     */
+    function maybeReleaseQueuedGameOver() {
+        if (!queuedGameOverDetail || gameOverFinalized) {
+            return;
+        }
+        if (pendingWinningImpact || pendingFatalBossAttackIds.size > 0) {
+            return;
+        }
+
+        const detail = queuedGameOverDetail;
+        const seqId = matchSequenceId;
+        scheduleHostAction(() => {
+            finalizeHostGameOver(detail, seqId);
+        }, FINAL_IMPACT_BEAT_MS);
+    }
 
     function clearPendingHostTimers() {
         for (const id of activeHostTimers) {
@@ -180,6 +277,7 @@ function initializeTypeByteLobby() {
         }
 
         matchSequenceId += 1;
+        resetPendingGameOverState();
         closeExitModal();
         cancelIntroAndCurtain();
         clearPendingHostTimers();
@@ -243,6 +341,7 @@ function initializeTypeByteLobby() {
         }
 
         matchSequenceId += 1;
+        resetPendingGameOverState();
         closeExitModal();
         cancelIntroAndCurtain();
         clearPendingHostTimers();
@@ -281,6 +380,7 @@ function initializeTypeByteLobby() {
         }
 
         const currentSeq = ++matchSequenceId;
+        resetPendingGameOverState();
         const roomCode = detail.roomCode || window.codeboxRoom?.roomCode || "";
 
         console.log("TypeByte game started:", detail);
@@ -427,6 +527,10 @@ function initializeTypeByteLobby() {
 
         const detail = event.detail || {};
         const handoffDelayMs = typeof detail.handoffDelayMs === "number" ? detail.handoffDelayMs : 0;
+        const isWinningAttack = Boolean(detail.gameOver);
+        if (isWinningAttack) {
+            pendingWinningImpact = true;
+        }
 
         scheduleHostAction(() => {
             if (hostScreen.hidden) {
@@ -442,6 +546,10 @@ function initializeTypeByteLobby() {
                         showPhaseBanner(hostScreen, detail.boss);
                     }
                 }
+                if (isWinningAttack) {
+                    pendingWinningImpact = false;
+                    maybeReleaseQueuedGameOver();
+                }
             });
         }, handoffDelayMs);
     });
@@ -454,6 +562,11 @@ function initializeTypeByteLobby() {
 
         const detail = event.detail || {};
         const roomCode = detail.roomCode || window.codeboxRoom?.roomCode || "";
+        const isFatalAttack = Boolean(detail.gameOver);
+        const attackKey = detail.attackId || `boss-${detail.playerId}-${Date.now()}-${Math.random()}`;
+        if (isFatalAttack) {
+            pendingFatalBossAttackIds.add(attackKey);
+        }
 
         triggerBossAttack(hostScreen, detail.playerId, detail.attackText, () => {
             if (detail.attackId && roomCode) {
@@ -468,6 +581,10 @@ function initializeTypeByteLobby() {
             }
             if (detail.defeated) {
                 setPlayerDefeated(hostScreen, detail.playerId, true);
+            }
+            if (isFatalAttack) {
+                pendingFatalBossAttackIds.delete(attackKey);
+                maybeReleaseQueuedGameOver();
             }
         });
     });
@@ -507,56 +624,19 @@ function initializeTypeByteLobby() {
 
         const currentSeq = matchSequenceId;
         const detail = event.detail || {};
-        const roomCode = detail.roomCode || window.codeboxRoom?.roomCode || "";
-        const isWin = Boolean(detail.outcome && detail.outcome.status === "WIN");
-        const settleDelayMs = isWin ? 1550 : 1250;
+        queuedGameOverDetail = detail;
 
-        // Immediately stop bg-audio and play the Host win/game-over stinger
-        hostAudio.stop("bgAudio");
-
-        let stingerEnded = false;
-        let resultsVisible = false;
-
-        function maybeStartResultAudio() {
-            if (currentSeq !== matchSequenceId || hostScreen.hidden) {
-                return;
-            }
-            if (stingerEnded && resultsVisible) {
-                hostAudio.playLoop("resultAudio", 0.55);
-            }
+        if (!pendingWinningImpact && pendingFatalBossAttackIds.size === 0) {
+            scheduleHostAction(() => {
+                finalizeHostGameOver(detail, currentSeq);
+            }, FINAL_IMPACT_BEAT_MS);
+            return;
         }
 
-        hostAudio.playSfx(isWin ? "winner" : "gameOver", {
-            volume: 0.9,
-            onEnded() {
-                stingerEnded = true;
-                maybeStartResultAudio();
-            },
-        });
-
+        // Safety fallback so Results still show even if the tab is backgrounded during animation
         scheduleHostAction(() => {
-            if (currentSeq !== matchSequenceId || hostScreen.hidden) {
-                return;
-            }
-            showResults(hostScreen, detail.outcome || null, detail.results || [], {
-                onPlayAgain() {
-                    if (!roomCode) return;
-                    hostAudio.stop("resultAudio");
-                    hostAudio.stop("winner");
-                    hostAudio.stop("gameOver");
-                    document.dispatchEvent(
-                        new CustomEvent("typebyte:play-again-request", {
-                            detail: { roomCode },
-                        })
-                    );
-                },
-                onMainMenu() {
-                    requestEndCurrentRoom();
-                },
-            });
-            resultsVisible = true;
-            maybeStartResultAudio();
-        }, settleDelayMs);
+            finalizeHostGameOver(detail, currentSeq);
+        }, GAME_OVER_IMPACT_FALLBACK_MS);
     });
 }
 
