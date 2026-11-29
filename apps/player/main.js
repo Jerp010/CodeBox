@@ -75,14 +75,17 @@ function connectToServer() {
     ws.addEventListener("open", () => {
         console.log("Connected to CodeBox server.");
 
-        // [CodeBlock] Hybrid auto-rejoin: resume active match if player accidentally refreshed mid-game
+        // [CodeBlock & TypeByte] Hybrid auto-rejoin: resume active match if player accidentally refreshed mid-game
         const savedMatch = readActiveMatchSession();
         if (savedMatch) {
             updateStatus("Reconnecting to your match...");
             joinButton.disabled = true;
+            const rejoinType = savedMatch.gameMode === "TypeByte"
+                ? "TYPEBYTE_REJOIN"
+                : "CODEBLOCK_REJOIN";
             ws.send(
                 JSON.stringify({
-                    type: "CODEBLOCK_REJOIN",
+                    type: rejoinType,
                     roomCode: savedMatch.roomCode,
                     playerId: savedMatch.playerId,
                 })
@@ -179,12 +182,17 @@ function handleServerResponse(response) {
         case "LANGUAGE_ERROR":          handleLanguageError(response);         break;
         case "GAME_STARTED":            handleGameStarted(response);           break;
         case "START_GAME_ERROR":        handleStartGameError(response);        break;
-        case "TYPEBYTE_READY_STATUS":   handleTypeByteReadyStatus(response);   break;
-        case "TYPEBYTE_PLAYER_ATTACK":  dispatchTypeByteEvent("typebyte:player-attack", response); break;
-        case "TYPEBYTE_BOSS_ATTACK":    dispatchTypeByteEvent("typebyte:boss-attack", response);   break;
-        case "TYPEBYTE_NEXT_BOSS":      dispatchTypeByteEvent("typebyte:next-boss", response);     break;
-        case "TYPEBYTE_TIMER_TICK":     dispatchTypeByteEvent("typebyte:timer-tick", response);    break;
-        case "TYPEBYTE_GAME_OVER":      dispatchTypeByteEvent("typebyte:game-over", response);     break;
+        case "TYPEBYTE_READY_STATUS":     handleTypeByteReadyStatus(response);                          break;
+        case "TYPEBYTE_COOLDOWN_TICK":    dispatchTypeByteEvent("typebyte:cooldown-tick", response);    break;
+        case "TYPEBYTE_ROUND_START":      dispatchTypeByteEvent("typebyte:round-start", response);      break;
+        case "TYPEBYTE_CHALLENGE_UPDATE": dispatchTypeByteEvent("typebyte:challenge-update", response); break;
+        case "TYPEBYTE_TURN_ACTIVATED":   dispatchTypeByteEvent("typebyte:turn-activated", response);   break;
+        case "TYPEBYTE_REJOIN_SUCCESS":   handleTypeByteRejoinSuccess(response);                        break;
+        case "TYPEBYTE_PLAYER_ATTACK":    dispatchTypeByteEvent("typebyte:player-attack", response);    break;
+        case "TYPEBYTE_BOSS_ATTACK":      dispatchTypeByteEvent("typebyte:boss-attack", response);      break;
+        case "TYPEBYTE_NEXT_BOSS":        dispatchTypeByteEvent("typebyte:next-boss", response);        break;
+        case "TYPEBYTE_TIMER_TICK":       dispatchTypeByteEvent("typebyte:timer-tick", response);       break;
+        case "TYPEBYTE_GAME_OVER":        dispatchTypeByteEvent("typebyte:game-over", response);        break;
         case "REJOIN_ERROR":            handleRejoinError();                   break;
         case "PLAYER_JOINED":
         case "PLAYER_LEFT":
@@ -321,8 +329,19 @@ function handleLanguageError(response) {
 }
 
 function handleGameStarted(response) {
+    if (response?.gameMode === "TypeByte" && window.codeboxPlayerSession?.playerId) {
+        saveActiveMatchSession(window.codeboxPlayerSession);
+    }
     document.dispatchEvent(
         new CustomEvent("codebox:game-started", { detail: response })
+    );
+}
+
+function handleTypeByteRejoinSuccess(response) {
+    window.codeboxPlayerSession = response;
+    saveActiveMatchSession(response);
+    document.dispatchEvent(
+        new CustomEvent("typebyte:rejoin-success", { detail: response })
     );
 }
 
@@ -349,10 +368,13 @@ function handleRoomClosed(response) {
 
     sessionEnded = true;
 
-    // [CodeBlock] Clear active match storage, unmount Player Lobby, and return to join screen status
+    // [CodeBlock & TypeByte] Clear active match storage, unmount Player UIs, and return to join screen status
     clearActiveMatchSession();
     pendingCodeBlockPhase = null;
     closeCodeBlockPlayerLobby();
+    document.dispatchEvent(
+        new CustomEvent("codebox:room-closed", { detail: response })
+    );
 
     updateStatus(
         response.message || "The host has ended this session."

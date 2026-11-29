@@ -19,6 +19,7 @@ body:has(#typebyte-player-screen) {
     --tb-timer-color: #d4dc48;
     --tb-timer-low-color: #ef4444;
 
+    position: relative;
     width: 100%;
     max-width: 420px;
     min-height: 100dvh;
@@ -352,4 +353,199 @@ body:has(#typebyte-player-screen) {
 
 #typebyte-player-screen .tb-play-input:disabled {
     cursor: not-allowed;
+}
+
+/*
+ * ==========================================
+ *   Pre-match Cooldown Overlay (3 - 2 - 1)
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-cooldown-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(18, 18, 20, 0.84);
+    backdrop-filter: blur(2px);
+    user-select: none;
+}
+
+#typebyte-player-screen .tb-play-cooldown-overlay[hidden] {
+    display: none;
+}
+
+#typebyte-player-screen .tb-play-cooldown-label {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: var(--tb-timer-color);
+}
+
+#typebyte-player-screen .tb-play-cooldown-count {
+    margin: 10px 0 0;
+    font-size: 84px;
+    font-weight: 700;
+    line-height: 1;
+    color: #ffffff;
+    text-shadow: 0 0 18px rgba(212, 220, 72, 0.45);
+}
+
+/*
+ * ==========================================
+ *   Mid-turn Rejoin Waiting Banner
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-wait-turn {
+    position: absolute;
+    left: 50px;
+    top: 111px;
+    width: 279px;
+    padding: 8px 10px;
+    z-index: 6;
+    background-color: rgba(245, 158, 11, 0.94);
+    color: #111111;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.4px;
+}
+
+#typebyte-player-screen .tb-play-wait-turn[hidden] {
+    display: none;
+}
+
+/*
+ * ==========================================
+ *   Post-game Ranked Results Overlay
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-results-overlay {
+    position: absolute;
+    inset: 49px 0 0 0;
+    z-index: 20;
+    padding: 16px;
+    background-color: rgba(20, 20, 22, 0.96);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+#typebyte-player-screen .tb-play-results-overlay[hidden] {
+    display: none;
+}
+
+#typebyte-player-screen .tb-play-results-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+#typebyte-player-screen .tb-play-results-title {
+    margin: 4px 0 0;
+    text-align: center;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 3px;
+}
+
+#typebyte-player-screen .tb-play-results-title.is-win {
+    color: #4ade80;
+}
+
+#typebyte-player-screen .tb-play-results-title.is-loss {
+    color: #ef4444;
+}
+
+#typebyte-player-screen .tb-play-results-own {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 10px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+#typebyte-player-screen .tb-play-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+
+#typebyte-player-screen .tb-play-stat-label {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.6);
+    letter-spacing: 0.6px;
+}
+
+#typebyte-player-screen .tb-play-stat-value {
+    font-size: 15px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+#typebyte-player-screen .tb-play-results-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#typebyte-player-screen .tb-play-results-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.04);
+    font-size: 13px;
+}
+
+#typebyte-player-screen .tb-play-results-row.is-self {
+    border-color: rgba(74, 222, 128, 0.7);
+    background-color: rgba(74, 222, 128, 0.12);
+}
+
+#typebyte-player-screen .tb-play-results-row-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+#typebyte-player-screen .tb-play-results-rank {
+    font-weight: 700;
+    color: var(--tb-timer-color);
+    flex-shrink: 0;
+}
+
+#typebyte-player-screen .tb-play-results-icon {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+#typebyte-player-screen .tb-play-results-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#typebyte-player-screen .tb-play-results-score {
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+#typebyte-player-screen .tb-play-results-footer {
+    margin: 4px 0 0;
+    text-align: center;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.55);
 }

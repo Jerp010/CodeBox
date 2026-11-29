@@ -13,14 +13,14 @@ function initializeTypebyteWaiting() {
     let activeSession = null;
     let waitingController = null;
     let playerScreenController = null;
-    /** @type {number[]} */
-    let pendingPlayerTimers = [];
+    /** @type {Set<number>} */
+    const activePlayerTimers = new Set();
 
     function clearPendingPlayerTimers() {
-        for (let i = 0; i < pendingPlayerTimers.length; i++) {
-            window.clearTimeout(pendingPlayerTimers[i]);
+        for (const id of activePlayerTimers) {
+            window.clearTimeout(id);
         }
-        pendingPlayerTimers = [];
+        activePlayerTimers.clear();
     }
 
     /**
@@ -29,15 +29,112 @@ function initializeTypebyteWaiting() {
      */
     function schedulePlayerAction(fn, delayMs) {
         const id = window.setTimeout(() => {
+            activePlayerTimers.delete(id);
             fn();
         }, Math.max(0, delayMs));
-        pendingPlayerTimers.push(id);
+        activePlayerTimers.add(id);
+    }
+
+    /**
+     * Mounts (or remounts for replay / rejoin) the TypeByte Player Screen from a server payload.
+     *
+     * @param {Record<string, any>} payload
+     */
+    function mountActivePlayerScreen(payload) {
+        if (!playerScreenContainer || !activeSession) {
+            return;
+        }
+
+        clearPendingPlayerTimers();
+
+        if (playerScreenController) {
+            playerScreenController.destroy();
+            playerScreenController = null;
+        }
+
+        let selectedLanguage = typeof payload.language === "string" && payload.language
+            ? payload.language
+            : (waitingController ? waitingController.getLanguage() : null);
+        let initialHealth = typeof payload.health === "number" ? payload.health : 20;
+        let maxHealth = typeof payload.maxHealth === "number" ? payload.maxHealth : 20;
+        let isDefeated = Boolean(payload.defeated);
+
+        if (Array.isArray(payload.players)) {
+            for (let i = 0; i < payload.players.length; i++) {
+                const p = payload.players[i];
+                if (p && p.playerId === activeSession.playerId) {
+                    if (!selectedLanguage && p.language) {
+                        selectedLanguage = p.language;
+                    }
+                    if (typeof p.health === "number") {
+                        initialHealth = p.health;
+                    }
+                    if (typeof p.maxHealth === "number") {
+                        maxHealth = p.maxHealth;
+                    }
+                    if (typeof p.defeated === "boolean") {
+                        isDefeated = p.defeated;
+                    }
+                    break;
+                }
+            }
+        }
+
+        joinWrapper.hidden = true;
+        waitingContainer.hidden = true;
+        waitingContainer.innerHTML = "";
+        waitingController = null;
+
+        const initialChallenge = payload.challenge && typeof payload.challenge.syntax === "string"
+            ? payload.challenge.syntax
+            : (payload.waitingForNextTurn ? "" : "waiting for challenge...");
+
+        playerScreenController = mountPlayerScreen(playerScreenContainer, {
+            playerName: activeSession.playerName,
+            language: selectedLanguage,
+            health: initialHealth,
+            maxHealth: maxHealth,
+            timerSeconds: typeof payload.timerRemainingSeconds === "number"
+                ? payload.timerRemainingSeconds
+                : null,
+            challenge: initialChallenge,
+            onSubmit(typed) {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:submit-code", {
+                        detail: {
+                            roomCode: activeSession.roomCode,
+                            typed: typed,
+                        },
+                    })
+                );
+            },
+        });
+
+        playerScreenContainer.hidden = false;
+
+        if (isDefeated) {
+            playerScreenController.setDefeated(true);
+        }
+
+        const cooldownSeconds = typeof payload.cooldownSeconds === "number"
+            ? payload.cooldownSeconds
+            : payload.cooldownRemainingSeconds;
+
+        if (payload.phase === "FINISHED" && payload.outcome) {
+            playerScreenController.showResults(payload.outcome, payload.results || [], activeSession.playerId);
+        } else if (typeof cooldownSeconds === "number" && cooldownSeconds > 0) {
+            playerScreenController.setCooldown(cooldownSeconds);
+        } else if (payload.waitingForNextTurn) {
+            playerScreenController.setWaitingForNextTurn(true);
+        } else {
+            playerScreenController.focusInput();
+        }
     }
 
     document.addEventListener("codebox:join-success", (event) => {
         const session = event.detail;
 
-        if(!session || session.gameMode !== "TypeByte") {
+        if (!session || session.gameMode !== "TypeByte") {
             return;
         }
 
@@ -62,7 +159,7 @@ function initializeTypebyteWaiting() {
                         detail: {
                             roomCode: session.roomCode,
                             language: language,
-                        }
+                        },
                     })
                 );
             },
@@ -71,11 +168,11 @@ function initializeTypebyteWaiting() {
                     new CustomEvent("codebox:start-game-request", {
                         detail: {
                             roomCode: session.roomCode,
-                        }
+                        },
                     })
                 );
                 console.log("TypeByte host requested start with:", language);
-            }
+            },
         });
 
         joinWrapper.hidden = true;
@@ -83,68 +180,56 @@ function initializeTypebyteWaiting() {
     });
 
     document.addEventListener("codebox:game-started", (event) => {
-        if(waitingContainer.hidden || !activeSession || activeSession.gameMode !== "TypeByte") {
-            return;
-        }
-
-        if (!playerScreenContainer) {
-            return;
-        }
-
         const payload = event.detail || {};
-        let selectedLanguage = waitingController ? waitingController.getLanguage() : null;
-        let initialHealth = 3;
-        let maxHealth = 3;
-
-        if (Array.isArray(payload.players)) {
-            for (let i = 0; i < payload.players.length; i++) {
-                const p = payload.players[i];
-                if (p && p.playerId === activeSession.playerId) {
-                    if (!selectedLanguage && p.language) {
-                        selectedLanguage = p.language;
-                    }
-                    if (typeof p.health === "number") {
-                        initialHealth = p.health;
-                    }
-                    if (typeof p.maxHealth === "number") {
-                        maxHealth = p.maxHealth;
-                    }
-                    break;
-                }
-            }
+        if (!activeSession || activeSession.gameMode !== "TypeByte") {
+            return;
         }
 
-        waitingContainer.hidden = true;
-        waitingContainer.innerHTML = "";
-        waitingController = null;
+        const fromWaiting = !waitingContainer.hidden;
+        const isReplayOnPlayer = Boolean(playerScreenContainer && !playerScreenContainer.hidden && payload.isReplay);
+        if (!fromWaiting && !isReplayOnPlayer) {
+            return;
+        }
 
-        const initialChallenge = payload.challenge && typeof payload.challenge.syntax === "string"
-            ? payload.challenge.syntax
-            : "waiting for challenge...";
+        mountActivePlayerScreen(payload);
+    });
 
-        playerScreenController = mountPlayerScreen(playerScreenContainer, {
-            playerName: activeSession.playerName,
-            language: selectedLanguage,
-            health: initialHealth,
-            maxHealth: maxHealth,
-            timerSeconds: typeof payload.timerRemainingSeconds === "number"
-                ? payload.timerRemainingSeconds
-                : null,
-            challenge: initialChallenge,
-            onSubmit(typed) {
-                document.dispatchEvent(
-                    new CustomEvent("typebyte:submit-code", {
-                        detail: {
-                            roomCode: activeSession.roomCode,
-                            typed: typed,
-                        }
-                    })
-                );
-            },
-        });
+    document.addEventListener("typebyte:rejoin-success", (event) => {
+        const payload = event.detail || {};
+        if (payload.gameMode !== "TypeByte") {
+            return;
+        }
 
-        playerScreenContainer.hidden = false;
-        playerScreenController.focusInput();
+        activeSession = {
+            roomCode:   payload.roomCode,
+            gameMode:   payload.gameMode,
+            playerId:   payload.playerId,
+            playerName: payload.playerName,
+            role:       payload.role,
+        };
+
+        mountActivePlayerScreen(payload);
+    });
+
+    document.addEventListener("typebyte:cooldown-tick", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        if (typeof detail.remainingSeconds === "number") {
+            playerScreenController.setCooldown(detail.remainingSeconds);
+        }
+    });
+
+    document.addEventListener("typebyte:round-start", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        playerScreenController.setCooldown(0);
+        if (typeof detail.timerRemainingSeconds === "number") {
+            playerScreenController.setTimer(detail.timerRemainingSeconds);
+        }
     });
 
     document.addEventListener("typebyte:timer-tick", (event) => {
@@ -155,6 +240,31 @@ function initializeTypebyteWaiting() {
         if (typeof detail.remainingSeconds === "number") {
             playerScreenController.setTimer(detail.remainingSeconds);
         }
+    });
+
+    document.addEventListener("typebyte:challenge-update", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        if (detail.challenge && typeof detail.challenge.syntax === "string") {
+            playerScreenController.setChallenge(detail.challenge.syntax);
+        }
+    });
+
+    document.addEventListener("typebyte:turn-activated", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        playerScreenController.setWaitingForNextTurn(false);
+        if (typeof detail.timerRemainingSeconds === "number") {
+            playerScreenController.setTimer(detail.timerRemainingSeconds);
+        }
+        if (detail.challenge && typeof detail.challenge.syntax === "string") {
+            playerScreenController.setChallenge(detail.challenge.syntax);
+        }
+        playerScreenController.focusInput();
     });
 
     document.addEventListener("typebyte:player-attack", (event) => {
@@ -168,82 +278,74 @@ function initializeTypebyteWaiting() {
         }
     });
 
+    // Host-synced arrival: server delivers this right when Host lane impact occurs (no blind hostTravelMs delay)
     document.addEventListener("typebyte:boss-attack", (event) => {
         if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
             return;
         }
         const detail = event.detail || {};
-        const hostTravelMs = typeof detail.hostTravelMs === "number" ? detail.hostTravelMs : 0;
 
-        // Immediately retire the missed prompt (past words grey out, next word is active white)
         if (detail.nextChallenge && typeof detail.nextChallenge.syntax === "string") {
             playerScreenController.setChallenge(detail.nextChallenge.syntax);
         }
 
-        // Start sliding red boss text into the phone right when it collides with the player on Host Screen
-        schedulePlayerAction(() => {
-            if (!playerScreenController) {
-                return;
-            }
-            playerScreenController.triggerBossAttack(detail.attackText, {
-                health: detail.health,
-                maxHealth: detail.maxHealth,
-            });
-        }, hostTravelMs);
-    });
-
-    document.addEventListener("typebyte:next-boss", (event) => {
-        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
-            return;
-        }
-        const detail = event.detail || {};
-        if (typeof detail.timerRemainingSeconds === "number") {
-            playerScreenController.setTimer(detail.timerRemainingSeconds);
-        }
-        if (detail.challenge && typeof detail.challenge.syntax === "string") {
-            playerScreenController.setChallenge(detail.challenge.syntax);
-        }
+        playerScreenController.triggerBossAttack(detail.attackText, {
+            health: detail.health,
+            maxHealth: detail.maxHealth,
+        });
     });
 
     document.addEventListener("typebyte:game-over", (event) => {
         if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
             return;
         }
-        const outcome = event.detail?.outcome || {};
-        const isWin = outcome.status === "WIN";
-        const message = isWin
-            ? "[VICTORY] All bosses defeated!"
-            : outcome.reason === "TIMER_EXPIRED"
-                ? "[GAME OVER] Time expired!"
-                : "[GAME OVER] Team defeated.";
+        const detail = event.detail || {};
+        const outcome = detail.outcome || {};
+        const results = Array.isArray(detail.results) ? detail.results : [];
+        const ownPlayerId = activeSession ? activeSession.playerId : null;
 
-        if (outcome.reason === "ALL_PLAYERS_DEFEATED") {
-            // Let the final dramatic boss counterattack finish draining into HP before printing GAME OVER
-            schedulePlayerAction(() => {
-                if (playerScreenController) {
-                    playerScreenController.showSystemMessage(message, true);
-                }
-            }, 3000);
-        } else {
-            playerScreenController.showSystemMessage(message, true);
+        // Let the final dramatic attack finish animating before revealing the Results overlay
+        const settleDelayMs = outcome.reason === "ALL_PLAYERS_DEFEATED" ? 2800 : 1200;
+        schedulePlayerAction(() => {
+            if (playerScreenController) {
+                playerScreenController.showResults(outcome, results, ownPlayerId);
+            }
+        }, settleDelayMs);
+    });
+
+    document.addEventListener("codebox:room-closed", () => {
+        clearPendingPlayerTimers();
+        if (playerScreenController) {
+            playerScreenController.destroy();
+            playerScreenController = null;
         }
+        waitingController = null;
+        activeSession = null;
+
+        waitingContainer.hidden = true;
+        waitingContainer.innerHTML = "";
+        if (playerScreenContainer) {
+            playerScreenContainer.hidden = true;
+            playerScreenContainer.innerHTML = "";
+        }
+        joinWrapper.hidden = false;
     });
 
     document.addEventListener("typebyte:ready-status", (event) => {
-        if(waitingContainer.hidden || !waitingController) {
+        if (waitingContainer.hidden || !waitingController) {
             return;
         }
         waitingController.setAllReady(event.detail.allReady);
     });
 
     document.addEventListener("codebox:start-game-error", (event) => {
-        if(waitingContainer.hidden || !waitingController) {
+        if (waitingContainer.hidden || !waitingController) {
             return;
         }
 
         const msg = event.detail.code === "PLAYERS_NOT_READY"
-           ? "wait for all players to choose a language" 
-           : "could not start game";
+            ? "wait for all players to choose a language"
+            : "could not start game";
 
         waitingController.resetStart(msg);
     });

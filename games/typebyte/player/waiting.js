@@ -97,8 +97,6 @@ export function mountWaitingScreen(container, options = {}) {
             startInput.disabled = true;
             setStatus("Starting game...", "is-ready");
 
-            // TODO: (start-game) send START_GAME to the server once 
-            // WebSocket message format is ready.
             if(typeof options.onStartGame === "function") {
                 options.onStartGame(selectedLanguage);
             }
@@ -228,8 +226,6 @@ export function mountWaitingScreen(container, options = {}) {
             setStatus("");
         }
 
-        // TODO: (language-select) send the chosen language to the server once 
-        // the WebSocket message format is agreed 
         if(typeof options.onLanguageSelect === "function") {
             options.onLanguageSelect(lang);
         }
