@@ -180,6 +180,11 @@ function handleServerResponse(response) {
         case "GAME_STARTED":            handleGameStarted(response);           break;
         case "START_GAME_ERROR":        handleStartGameError(response);        break;
         case "TYPEBYTE_READY_STATUS":   handleTypeByteReadyStatus(response);   break;
+        case "TYPEBYTE_PLAYER_ATTACK":  dispatchTypeByteEvent("typebyte:player-attack", response); break;
+        case "TYPEBYTE_BOSS_ATTACK":    dispatchTypeByteEvent("typebyte:boss-attack", response);   break;
+        case "TYPEBYTE_NEXT_BOSS":      dispatchTypeByteEvent("typebyte:next-boss", response);     break;
+        case "TYPEBYTE_TIMER_TICK":     dispatchTypeByteEvent("typebyte:timer-tick", response);    break;
+        case "TYPEBYTE_GAME_OVER":      dispatchTypeByteEvent("typebyte:game-over", response);     break;
         case "REJOIN_ERROR":            handleRejoinError();                   break;
         case "PLAYER_JOINED":
         case "PLAYER_LEFT":
@@ -330,6 +335,12 @@ function handleStartGameError(response) {
 function handleTypeByteReadyStatus(response) {
     document.dispatchEvent(
         new CustomEvent("typebyte:ready-status", { detail: response })
+    );
+}
+
+function dispatchTypeByteEvent(eventName, response) {
+    document.dispatchEvent(
+        new CustomEvent(eventName, { detail: response })
     );
 }
 
@@ -632,5 +643,17 @@ document.addEventListener("codebox:start-game-request", (event) => {
     ws.send(JSON.stringify({
         type:    "START_GAME",
         roomCode: event.detail.roomCode,
+    }));
+});
+
+document.addEventListener("typebyte:submit-code", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:     "TYPEBYTE_SUBMIT_CODE",
+        roomCode: event.detail.roomCode,
+        typed:    event.detail.typed,
     }));
 });

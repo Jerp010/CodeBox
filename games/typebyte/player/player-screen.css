@@ -16,6 +16,8 @@ body:has(#typebyte-player-screen) {
     --tb-track-color: #000000;
     --tb-player-attack-color: #ffffff;
     --tb-boss-attack-color: #ef4444;
+    --tb-timer-color: #d4dc48;
+    --tb-timer-low-color: #ef4444;
 
     width: 100%;
     max-width: 420px;
@@ -143,6 +145,34 @@ body:has(#typebyte-player-screen) {
 #typebyte-player-screen .tb-rail-char--boss {
     fill: var(--tb-boss-attack-color);
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+}
+
+/*
+ * ==========================================
+ *   Top-left countdown timer
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-timer {
+    position: absolute;
+    left: 20px;
+    top: 14px;
+    margin: 0;
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.5px;
+    color: var(--tb-timer-color);
+    user-select: none;
+    z-index: 2;
+}
+
+#typebyte-player-screen .tb-play-timer.is-low {
+    color: var(--tb-timer-low-color);
+}
+
+#typebyte-player-screen .tb-play-timer[hidden] {
+    display: none;
 }
 
 /*

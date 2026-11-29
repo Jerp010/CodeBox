@@ -13,6 +13,26 @@ function initializeTypebyteWaiting() {
     let activeSession = null;
     let waitingController = null;
     let playerScreenController = null;
+    /** @type {number[]} */
+    let pendingPlayerTimers = [];
+
+    function clearPendingPlayerTimers() {
+        for (let i = 0; i < pendingPlayerTimers.length; i++) {
+            window.clearTimeout(pendingPlayerTimers[i]);
+        }
+        pendingPlayerTimers = [];
+    }
+
+    /**
+     * @param {() => void} fn
+     * @param {number} delayMs
+     */
+    function schedulePlayerAction(fn, delayMs) {
+        const id = window.setTimeout(() => {
+            fn();
+        }, Math.max(0, delayMs));
+        pendingPlayerTimers.push(id);
+    }
 
     document.addEventListener("codebox:join-success", (event) => {
         const session = event.detail;
@@ -22,6 +42,7 @@ function initializeTypebyteWaiting() {
         }
 
         activeSession = session;
+        clearPendingPlayerTimers();
 
         if (playerScreenController) {
             playerScreenController.destroy();
@@ -106,6 +127,9 @@ function initializeTypebyteWaiting() {
             language: selectedLanguage,
             health: initialHealth,
             maxHealth: maxHealth,
+            timerSeconds: typeof payload.timerRemainingSeconds === "number"
+                ? payload.timerRemainingSeconds
+                : null,
             challenge: initialChallenge,
             onSubmit(typed) {
                 document.dispatchEvent(
@@ -121,6 +145,88 @@ function initializeTypebyteWaiting() {
 
         playerScreenContainer.hidden = false;
         playerScreenController.focusInput();
+    });
+
+    document.addEventListener("typebyte:timer-tick", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        if (typeof detail.remainingSeconds === "number") {
+            playerScreenController.setTimer(detail.remainingSeconds);
+        }
+    });
+
+    document.addEventListener("typebyte:player-attack", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        playerScreenController.triggerPlayerAttack(detail.syntax);
+        if (detail.nextChallenge && typeof detail.nextChallenge.syntax === "string") {
+            playerScreenController.setChallenge(detail.nextChallenge.syntax);
+        }
+    });
+
+    document.addEventListener("typebyte:boss-attack", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        const hostTravelMs = typeof detail.hostTravelMs === "number" ? detail.hostTravelMs : 0;
+
+        // Immediately retire the missed prompt (past words grey out, next word is active white)
+        if (detail.nextChallenge && typeof detail.nextChallenge.syntax === "string") {
+            playerScreenController.setChallenge(detail.nextChallenge.syntax);
+        }
+
+        // Start sliding red boss text into the phone right when it collides with the player on Host Screen
+        schedulePlayerAction(() => {
+            if (!playerScreenController) {
+                return;
+            }
+            playerScreenController.triggerBossAttack(detail.attackText, {
+                health: detail.health,
+                maxHealth: detail.maxHealth,
+            });
+        }, hostTravelMs);
+    });
+
+    document.addEventListener("typebyte:next-boss", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        if (typeof detail.timerRemainingSeconds === "number") {
+            playerScreenController.setTimer(detail.timerRemainingSeconds);
+        }
+        if (detail.challenge && typeof detail.challenge.syntax === "string") {
+            playerScreenController.setChallenge(detail.challenge.syntax);
+        }
+    });
+
+    document.addEventListener("typebyte:game-over", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const outcome = event.detail?.outcome || {};
+        const isWin = outcome.status === "WIN";
+        const message = isWin
+            ? "[VICTORY] All bosses defeated!"
+            : outcome.reason === "TIMER_EXPIRED"
+                ? "[GAME OVER] Time expired!"
+                : "[GAME OVER] Team defeated.";
+
+        if (outcome.reason === "ALL_PLAYERS_DEFEATED") {
+            // Let the final dramatic boss counterattack finish draining into HP before printing GAME OVER
+            schedulePlayerAction(() => {
+                if (playerScreenController) {
+                    playerScreenController.showSystemMessage(message, true);
+                }
+            }, 3000);
+        } else {
+            playerScreenController.showSystemMessage(message, true);
+        }
     });
 
     document.addEventListener("typebyte:ready-status", (event) => {

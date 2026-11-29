@@ -32,6 +32,7 @@ const controller = mountPlayerScreen(app, {
     language: LANGUAGES[langIndex],
     health: currentHealth,
     maxHealth,
+    timerSeconds: 20,
     hints: [
         "print",
         'print("Hello World")',
@@ -43,22 +44,23 @@ const controller = mountPlayerScreen(app, {
 
         if (cleaned === activePrompt) {
             controller.triggerPlayerAttack(cleaned, () => {
-                console.log("[test] Player attack reached boss!");
+                console.log("[test] Player attack exited phone toward Host Screen!");
             });
-
-            promptIndex = (promptIndex + 1) % SAMPLE_PROMPTS.length;
-            activePrompt = SAMPLE_PROMPTS[promptIndex];
-            controller.setChallenge(activePrompt);
         } else {
             currentHealth = Math.max(0, currentHealth - 1);
             controller.triggerBossAttack('print("aray mo")', {
                 health: currentHealth,
                 maxHealth,
                 onArrive() {
-                    console.log("[test] Boss counterattack hit! Remaining HP:", currentHealth);
+                    console.log("[test] Boss counterattack finished entering HP! Remaining HP:", currentHealth);
                 },
             });
         }
+
+        // Move past the current prompt whether right or wrong (past words grey out)
+        promptIndex = (promptIndex + 1) % SAMPLE_PROMPTS.length;
+        activePrompt = SAMPLE_PROMPTS[promptIndex];
+        controller.setChallenge(activePrompt);
     },
 });
 

@@ -4,10 +4,10 @@ import { LANGUAGE_EXTENSIONS, formatPlayerName } from "../shared/languages.js";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HP_BAR_COUNT = 10;
 
-// Spacing and timing for the letter-by-letter rail animations.
+// === Animation speed controls (px/sec — lower number = slower, more dramatic) ===
 const RAIL_CHAR_STEP_PX = 6.8;
-const PLAYER_ATTACK_SPEED_PX_PER_SEC = 430;
-const BOSS_ATTACK_SPEED_PX_PER_SEC = 330;
+const PLAYER_ATTACK_SPEED_PX_PER_SEC = 445; // white player attack (~1150ms to reach top edge)
+const BOSS_ATTACK_SPEED_PX_PER_SEC   = 155; // red boss counterattack (slower for dramatic effect)
 const DEFAULT_BOSS_ATTACK_TEXT = 'print("aray mo")';
 
 // Circuit track coordinates in the 360x406 playfield stage (y=0 sits right under the top bar).
@@ -58,6 +58,7 @@ function getPathAngleDeg(pathEl, d, totalLength) {
  *   language?:      string | null,
  *   health?:        number,
  *   maxHealth?:     number,
+ *   timerSeconds?:  number | null,
  *   hints?:         string[],
  *   challenge?:     string | null,
  *   onSubmit?:      (typed: string) => void,
@@ -145,6 +146,14 @@ export function mountPlayerScreen(container, options = {}) {
     tracksSvg.appendChild(baseTrack);
     tracksSvg.appendChild(attackCharsLayer);
     stage.appendChild(tracksSvg);
+
+    // 1b. Top-left countdown timer
+    const timerEl = document.createElement("p");
+    timerEl.id = "tb-play-timer";
+    timerEl.className = "tb-play-timer";
+    timerEl.setAttribute("aria-label", "Time remaining");
+    timerEl.hidden = true;
+    stage.appendChild(timerEl);
 
     // 2. Left column: HP label + vertical 10-bar gauge
     const hpSection = document.createElement("section");
@@ -421,24 +430,57 @@ export function mountPlayerScreen(container, options = {}) {
     }
 
     /**
+     * Updates the top-left countdown timer display.
+     *
+     * @param {number | null | undefined} seconds
+     */
+    function setTimer(seconds) {
+        if (typeof seconds !== "number" || !Number.isFinite(seconds)) {
+            timerEl.hidden = true;
+            timerEl.textContent = "";
+            timerEl.classList.remove("is-low");
+            return;
+        }
+
+        const clamped = Math.max(0, Math.ceil(seconds));
+        timerEl.hidden = false;
+        timerEl.textContent = String(clamped);
+        timerEl.classList.toggle("is-low", clamped <= 5);
+    }
+
+    /**
+     * Locks input and appends a terminal status message (e.g. win / loss).
+     *
+     * @param {string} message
+     * @param {boolean} [lockInput]
+     */
+    function showSystemMessage(message, lockInput = false) {
+        if (lockInput) {
+            inputEl.disabled = true;
+            inputForm.classList.add("is-defeated");
+        }
+        terminalEntries.push({ text: message, kind: "system" });
+        renderTerminal();
+    }
+
+    /**
      * Animates text letter-by-letter along either the player (right -> top)
      * or boss (top -> left -> HP) SVG track.
      *
      * - Player attack (`direction === "player"`):
      *   Travels forward along `playerMotionPath` from Input top-right up to top center.
-     *   Character `i` is placed at `d = headDist - (N - 1 - i) * step`, so the final
-     *   character `)` enters first: `)`, `")`, `d")`, `ld")`, ... sliding up the rail.
+     *   Fires `onArrive` as soon as the leading character exits the top edge.
      *
      * - Boss counterattack (`direction === "boss"`):
      *   Travels backward along `bossMotionPath` from top center down & left into HP.
-     *   Character `i` is placed at `d = headDist + i * step`, so character `0` enters
-     *   first and reads right-side up left-to-right across the horizontal rail in red.
+     *   For dramatic effect, fires `onArrive` ONLY after the last character has
+     *   completely disappeared into the player's HP bar (`t >= 1`).
      *
      * @param {string} text
      * @param {"player" | "boss"} direction
-     * @param {() => void} [onHeadArrive]
+     * @param {() => void} [onArrive]
      */
-    function animateRailText(text, direction, onHeadArrive) {
+    function animateRailText(text, direction, onArrive) {
         const cleanText = text.trim();
         if (!cleanText || destroyed) {
             return;
@@ -506,8 +548,8 @@ export function mountPlayerScreen(container, options = {}) {
 
                 if (!arrivedFired && headDist >= pathLength) {
                     arrivedFired = true;
-                    if (typeof onHeadArrive === "function") {
-                        onHeadArrive();
+                    if (typeof onArrive === "function") {
+                        onArrive();
                     }
                 }
             } else {
@@ -524,13 +566,6 @@ export function mountPlayerScreen(container, options = {}) {
                         node.setAttribute("opacity", "1");
                     }
                 }
-
-                if (!arrivedFired && headDist <= 0) {
-                    arrivedFired = true;
-                    if (typeof onHeadArrive === "function") {
-                        onHeadArrive();
-                    }
-                }
             }
 
             if (t < 1) {
@@ -538,6 +573,13 @@ export function mountPlayerScreen(container, options = {}) {
                 activeRafIds.add(currentRafId);
             } else {
                 group.remove();
+                // For boss counterattacks, trigger impact only after the last letter disappears into HP.
+                if (!isPlayer && !arrivedFired) {
+                    arrivedFired = true;
+                    if (typeof onArrive === "function") {
+                        onArrive();
+                    }
+                }
             }
         }
 
@@ -612,6 +654,7 @@ export function mountPlayerScreen(container, options = {}) {
 
     setPlayer(currentPlayerName, currentLanguage);
     setHealth(currentHealth, maxHealth);
+    setTimer(options.timerSeconds);
 
     if (Array.isArray(options.hints) && options.hints.length > 0) {
         setHints(options.hints);
@@ -622,8 +665,10 @@ export function mountPlayerScreen(container, options = {}) {
     return {
         setPlayer,
         setHealth,
+        setTimer,
         setChallenge,
         setHints,
+        showSystemMessage,
         triggerPlayerAttack,
         triggerBossAttack,
         setDefeated,
