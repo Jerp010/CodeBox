@@ -1,5 +1,4 @@
 // @ts-check
-const { hasNextBoss } = require("./boss");
 const { allPlayersDefeated } = require("./player");
 
 /** @typedef {import("./boss").Boss} Boss */
@@ -21,13 +20,23 @@ const OUTCOME_REASON = {
 };
 
 /**
- * Evaluates the current boss, players, and timer to decide
- * whether the round continues, advances to the next boss, or ends.
- * Does not mutate any of the inputs.
+ * @typedef {Object} Outcome
+ * @property {string} status
+ * @property {string | null} reason
+ * @property {boolean} gameOver
+ */
+
+/**
+ * Evaluates the current single-boss match state to decide whether the round
+ * continues, the team won, or the team lost.
+ *
+ * Timer expiry triggers a boss turn attack (handled by session.js) rather than
+ * ending the match immediately, so only ALL_PLAYERS_DEFEATED and boss.defeated
+ * end the game. Does not mutate any inputs.
  *
  * @param {Boss} boss
  * @param {Player[]} players
- * @param {Timer} timer
+ * @param {Timer} [timer]
  * @returns {Outcome}
  */
 function checkGameOutcome(boss, players, timer) {
@@ -37,7 +46,7 @@ function checkGameOutcome(boss, players, timer) {
     if (!Array.isArray(players)) {
         throw new Error("Invalid players list");
     }
-    if (!timer || typeof timer !== "object") {
+    if (timer !== undefined && (!timer || typeof timer !== "object")) {
         throw new Error("Invalid timer state");
     }
 
@@ -50,25 +59,9 @@ function checkGameOutcome(boss, players, timer) {
     }
 
     if (boss.defeated) {
-        if (hasNextBoss(boss.index)) {
-            return {
-                status:   GAME_STATUS.NEXT_BOSS,
-                reason:   OUTCOME_REASON.BOSS_DEFEATED,
-                gameOver: false,
-            };
-        }
-
         return {
             status:   GAME_STATUS.WIN,
-            reason:   OUTCOME_REASON.ALL_BOSSES_DEFEATED,
-            gameOver: true,
-        };
-    }
-
-    if (timer.expired) {
-        return {
-            status:   GAME_STATUS.LOSS,
-            reason:   OUTCOME_REASON.TIMER_EXPIRED,
+            reason:   OUTCOME_REASON.BOSS_DEFEATED,
             gameOver: true,
         };
     }
@@ -81,13 +74,11 @@ function checkGameOutcome(boss, players, timer) {
 }
 
 /**
- * True only while the current boss round is still in progress.
- * Use this to block late typing submissions or boss attacks after
- * the boss falls, the timer expires, or all players are defeated.
+ * True only while the current boss fight is still in progress.
  *
  * @param {Boss} boss
  * @param {Player[]} players
- * @param {Timer} timer
+ * @param {Timer} [timer]
  * @returns {boolean}
  */
 function isRoundActive(boss, players, timer) {
