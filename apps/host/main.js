@@ -1,4 +1,5 @@
 import "./style.css";
+import "./scripts/altc4-host-adapter.css";
 import "./styles/main-menu.css";
 import "./styles/altc4-lobby.css";
 import "./styles/placeholder-lobby.css";

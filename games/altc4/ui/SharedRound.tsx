@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { LobbyHeader, ErrorNotice } from './LobbyScreens';
 import { LobbyClient } from './lobbyClient';
 import type { LobbyView, ProgrammerPanelView } from './lobbyProtocol';
 import { HostRoundView } from './HostRoundView';
@@ -16,8 +17,10 @@ function SharedRound({ client }: { client: LobbyClient }) {
   useEffect(() => client.subscribe(setView), [client]);
   const { state, roleView } = view;
   if (!state || state.phase === 'lobby') return null;
-  return <main className="altc4-shell">
-    {view.error && <p role="alert">{view.error.message}</p>}
+  return <main className="altc4-shell altc4-lobby-shell">
+    <LobbyHeader title={roleView?.role === 'host' ? 'Host station' : 'Player station'} status={view.status} />
+    <div className="altc4-mockup-banner altc4-live-banner"><span className="altc4-banner-dot" /> {roleView?.role === 'host' ? 'LIVE LOBBY · SERVER CONTROLLED' : 'LIVE LOBBY · ROLE ASSIGNED BY SERVER'}</div>
+    <ErrorNotice error={view.error} />
     {state.phase === 'results'
       ? <RoundResultsView role={roleView?.role || 'host'} state={state} results={roleView?.results} busy={busy}
           onReturnToLobby={roleView?.role === 'host' ? async () => {
@@ -45,6 +48,7 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   client.attachSharedSocket(socket, endpoint.origin, onReplacement);
   const container = document.createElement('div');
   container.id = 'altc4-shared-round';
+  if (station === 'host') container.className = 'altc4-host-overlay';
   container.hidden = true;
   document.body.append(container);
   const root = createRoot(container);

@@ -15,10 +15,13 @@
     --border: #DDD4C0;
 }
 
-* {
+* { box-sizing: border-box; }
+
+/* Keep shared-page resets outside the Alt+C4 gameplay root and its Tailwind layer. */
+:where(body > :not(#altc4-shared-round)),
+:where(body > :not(#altc4-shared-round)) * {
     margin: 0;
     padding: 0;
-    box-sizing: border-box;
 }
 
 [hidden] {
@@ -32,8 +35,7 @@ body {
     font-family: "Onest", Arial, sans-serif;
 }
 
-button,
-input {
+:where(body > :not(#altc4-shared-round)) :is(button, input) {
     font: inherit;
 }
 

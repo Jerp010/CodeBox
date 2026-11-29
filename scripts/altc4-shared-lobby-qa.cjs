@@ -77,14 +77,30 @@ async function main() {
   const spec = programmer === a ? b : a;
   await expect(programmer.getByTestId('programmer-round-view')).toBeVisible();
   await expect(spec.getByTestId('spec-holder-round-view')).toBeVisible();
+  for (const p of [host, programmer, spec]) {
+    await expect(p.locator('#altc4-shared-round .altc4-topbar')).toBeVisible();
+    await expect(p.locator('#altc4-shared-round .altc4-live-banner')).toBeVisible();
+    await expect(p.locator('#altc4-shared-round .altc4-lobby-shell')).toBeVisible();
+  }
+  for (const [p, testId, left] of [[host, 'host-round-view', '24px'], [programmer, 'programmer-round-view', '12px'], [spec, 'spec-holder-round-view', '12px']]) {
+    await expect(p.getByTestId(testId)).toHaveCSS('padding-left', left);
+    await expect(p.getByTestId(testId)).toHaveCSS('padding-top', '16px');
+  }
   const started = programmer.framesReceived.find(m => (m.payload?.lobbyState?.phase || m.payload?.phase) === 'inRound');
   assert.equal((started.payload.lobbyState || started.payload).config.durationSec, 300);
   assert.equal(started.payload.roleView.panels.length, 3);
   await Promise.all([host.screenshot({ path: path.join(artifacts, 'host-round.png') }), programmer.screenshot({ path: path.join(artifacts, 'programmer-round.png') }), spec.screenshot({ path: path.join(artifacts, 'spec-round.png') })]);
+  for (const [p, name] of [[programmer, 'programmer'], [spec, 'spec']]) {
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await expect(p.getByTestId(name === 'programmer' ? 'programmer-round-view' : 'spec-holder-round-view')).toHaveCSS('padding-left', '24px');
+    await p.screenshot({ path: path.join(artifacts, `${name}-desktop.png`) });
+    await p.setViewportSize({ width: 412, height: 917 });
+  }
   for (const panel of started.payload.roleView.panels) {
     const definition = puzzles.find(p => p.panelId === panel.panelId);
     await programmer.getByTestId(`workshop-panel-${panel.manualId}`).click();
     for (const [slot, value] of Object.entries(definition.referenceEdits)) await programmer.getByTestId(`slot-input-${slot}`).fill(value);
+    await expect(programmer.getByTestId('slot-input-edit')).toHaveCSS('padding-left', '8px');
     await programmer.getByTestId('editor-submit-check').click();
     if (started.payload.roleView.panels.indexOf(panel) < 2) {
       await expect(programmer.getByTestId('programmer-progress')).toContainText(`${started.payload.roleView.panels.indexOf(panel) + 1} / 3`);

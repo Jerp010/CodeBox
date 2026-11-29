@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [tailwindcss()],
   resolve: { dedupe: ['react', 'react-dom'] },
   server: {
+    port: 5173,
+    strictPort: true,
     fs: { allow: [here('../..')] },
     watch: { ignored: ['**/src-tauri/**'] },
   },

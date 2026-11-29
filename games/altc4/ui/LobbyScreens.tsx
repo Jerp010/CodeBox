@@ -206,7 +206,7 @@ function ParticipantCard({ participant, slot }: { participant?: LobbyState['part
 }
 
 // Show the station’s connection status and optional route back to the existing menu.
-function LobbyHeader({ title, status, onExit }: { title: string; status: LobbyView['status']; onExit?: () => void }) {
+export function LobbyHeader({ title, status, onExit }: { title: string; status: LobbyView['status']; onExit?: () => void }) {
   return <header className="altc4-topbar"><a className="altc4-brand" href="#lobby-home"><span className="altc4-brand-mark">C4</span><span>BOOM BANANA <small>ALT+C4 / {title.toUpperCase()}</small></span></a><div className="altc4-toolbar"><span className={`altc4-connection-chip connection-${status}`}><i />{statusLabel(status)}</span>{onExit && <button className="altc4-button altc4-button-quiet" onClick={onExit}>Return to menu</button>}</div></header>;
 }
 
@@ -216,7 +216,7 @@ function ConnectionNotice({ status, resumed }: { status: LobbyView['status']; re
 }
 
 // Present a failed action or connection error with its retry guidance.
-function ErrorNotice({ error }: { error: LobbyError | null }) {
+export function ErrorNotice({ error }: { error: LobbyError | null }) {
   if (!error) return null;
   return <div className="altc4-error-notice" role="alert"><b>{errorTitle(error.code, error.message)}</b><span>{friendlyErrorMessage(error.message)}</span>{error.retryable && <small>You can try again when the connection is ready.</small>}</div>;
 }
