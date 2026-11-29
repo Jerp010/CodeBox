@@ -9,6 +9,7 @@ const {
     handleDisconnect
 } = require("../rooms/roomManager.js");
 const typebyteLobby = require("../../games/typebyte/server/lobby.js");
+const typebyteBoss = require("../../games/typebyte/server/boss.js");
 
 /* Import required modules */
 const { WebSocketServer } = require("ws");
@@ -377,12 +378,18 @@ wss.on("connection", (ws) => {
                   ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
                   : safePlayers;
 
-              const payload = JSON.stringify({
+              const gameStartedMessage = {
                   type:     "GAME_STARTED",
                   roomCode: room.roomCode,
                   gameMode: room.gameMode,
                   players:  players,
-              });
+              };
+
+              if (room.gameMode === "TypeByte" && room.players.length > 0) {
+                  gameStartedMessage.boss = typebyteBoss.createBoss(0, room.players.length);
+              }
+
+              const payload = JSON.stringify(gameStartedMessage);
 
               // notify desktop host
               if(room.creatorConnection && room.creatorConnection.readyState === 1){
