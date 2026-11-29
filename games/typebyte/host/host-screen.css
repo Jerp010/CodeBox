@@ -1,0 +1,101 @@
+/* Scale the TypeByte Host Screen with desktop windows.
+   Figma Host Screen frame is 1444 x 1024 px = 90.25 x 64 rem (at 16px per rem).
+   :has() ensures this scaling only applies while the Host Screen is mounted. */
+html:has(#typebyte-host-screen) {
+  font-size: clamp(10px, min(calc(100vw / 90.25), calc(100vh / 64)), 28px);
+}
+
+.tb-host-font-code {
+  font-family: "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.tb-host-font-player {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+/* Slanted boss name & 10-bar HP gauge (matching Figma "Bug beast boss") */
+.tb-boss-name-slanted {
+  transform: rotate(-5.25deg) skewX(-14.25deg);
+  transform-origin: left bottom;
+}
+
+.tb-hp-shell {
+  transform: rotate(-6deg) skewX(-19.26deg);
+  transform-origin: left center;
+}
+
+.tb-hp-bar {
+  background-color: #ffffff;
+  transition: opacity 250ms ease;
+}
+
+.tb-boss-sprite {
+  image-rendering: pixelated;
+}
+
+/* Attack lanes (SVG lines) */
+.tb-attack-lane {
+  stroke: rgba(255, 255, 255, 0.65);
+  stroke-width: 2;
+  transition: stroke 160ms ease, stroke-width 160ms ease;
+}
+
+.tb-attack-lane--player {
+  stroke: #4ade80;
+  stroke-width: 3.5;
+}
+
+.tb-attack-lane--boss {
+  stroke: #ff4d6d;
+  stroke-width: 3.5;
+}
+
+/* Flying syntax / boss attack text along a lane */
+.tb-attack-projectile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  font-family: "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  will-change: transform, opacity;
+}
+
+.tb-attack-projectile--player {
+  color: #ffffff;
+  text-shadow: 0 0 0.5rem rgba(74, 222, 128, 0.85), 0 0.125rem 0.25rem rgba(0, 0, 0, 0.85);
+}
+
+.tb-attack-projectile--boss {
+  color: #ff4d6d;
+  font-weight: 700;
+  text-shadow: 0 0 0.6rem rgba(255, 77, 109, 0.9), 0 0.125rem 0.25rem rgba(0, 0, 0, 0.9);
+}
+
+/* Impact animations & defeated player state */
+@keyframes tb-hit-shake {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-0.4rem, -0.15rem); }
+  40%  { transform: translate(0.4rem, 0.15rem); }
+  60%  { transform: translate(-0.25rem, 0.1rem); }
+  80%  { transform: translate(0.25rem, -0.1rem); }
+  100% { transform: translate(0, 0); }
+}
+
+.tb-boss-hit {
+  animation: tb-hit-shake 320ms ease-out;
+  filter: brightness(1.35) drop-shadow(0 0 1.25rem rgba(74, 222, 128, 0.75));
+}
+
+.tb-player-hit {
+  animation: tb-hit-shake 340ms ease-out;
+  filter: drop-shadow(0 0 0.9rem rgba(255, 77, 109, 0.9));
+}
+
+.tb-player-defeated {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
