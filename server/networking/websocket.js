@@ -408,6 +408,13 @@ wss.on("connection", (ws) => {
               }
           }
 
+          else if (roomRequest.type === "TYPEBYTE_INTRO_COMPLETE") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              typebyteWs.handleIntroComplete(getRoom(code), ws, getRoom);
+          }
+
           else if (roomRequest.type === "TYPEBYTE_SUBMIT_CODE") {
               const code = typeof roomRequest.roomCode === "string"
                   ? roomRequest.roomCode.trim().toUpperCase()

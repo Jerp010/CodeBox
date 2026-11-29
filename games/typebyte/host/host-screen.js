@@ -14,22 +14,41 @@ const HP_BAR_COUNT = 10;
 const DEFAULT_ROOM_CODE = "CS2ASX";
 const DEFAULT_BOSS_NAME = "BUG BEAST";
 const DEFAULT_BOSS_ATTACK_TEXT = "SYNTAX_ERROR!";
+const DEFAULT_BOSS_THEME = {
+    color: "#4E1A6D",
+    bgBaseColor: "#3A2E46",
+    bgImageOpacity: 0.7,
+};
+
+const ASCII_WINNER_BANNER = [
+    "██╗    ██╗██╗███╗   ██╗███╗   ██╗███████╗██████╗ ",
+    "██║    ██║██║████╗  ██║████╗  ██║██╔════╝██╔══██╗",
+    "██║ █╗ ██║██║██╔██╗ ██║██╔██╗ ██║█████╗  ██████╔╝",
+    "██║███╗██║██║██║╚██╗██║██║╚██╗██║██╔══╝  ██╔══██╗",
+    "╚███╔███╔╝██║██║ ╚████║██║ ╚████║███████╗██║  ██║",
+    " ╚══╝╚══╝ ╚═╝╚═╝  ╚═══╝╚═╝  ╚═══╝╚══════╝╚═╝  ╚═╝",
+].join("\n");
+
+const ASCII_DEFEAT_BANNER = [
+    "██████╗ ███████╗███████╗███████╗ █████╗ ████████╗",
+    "██╔══██╗██╔════╝██╔════╝██╔════╝██╔══██╗╚══██╔══╝",
+    "██║  ██║█████╗  █████╗  █████╗  ███████║   ██║   ",
+    "██║  ██║██╔══╝  ██╔══╝  ██╔══╝  ██╔══██║   ██║   ",
+    "██████╔╝███████╗██║     ███████╗██║  ██║   ██║   ",
+    "╚═════╝ ╚══════╝╚═╝     ╚══════╝╚═╝  ╚═╝   ╚═╝   ",
+].join("\n");
 
 // === Host attack animation speed controls (ms to travel from one end of a lane to the other) ===
 const HOST_PLAYER_ATTACK_TRAVEL_MS = 900; // player code chipping up into the boss
 const HOST_BOSS_ATTACK_TRAVEL_MS   = 950; // boss counterattack flying down to player icon
 const HOST_CHAR_STEP_PX            = 12;  // character spacing along diagonal SVG lane
-const BOSS_DAMAGED_FLASH_MS        = 320; // duration to show -damaged.GIF on impact
+const BOSS_DAMAGED_FLASH_MS        = 320; // duration to show -damaged.gif on impact
 
-// Uniform Y positions so every player box and its attack line end line up cleanly.
-// Adjacent slot centers (slot.x1) are 173px apart, so 164px width leaves clean breathing room
-// while displaying full nicknames without "..." truncation.
+// Reference slot positions from the 1444x1024 Figma frame (scaled flexibly to viewport width).
 const PLAYER_BOX_WIDTH = 164;
-const PLAYER_BOX_Y = 890;
 const LINE_PLAYER_Y = 876;
 const LINE_BOSS_Y = 586;
 
-// Fixed 8 slots (0 = leftmost .. 7 = rightmost)
 const SLOT_POSITIONS = [
     { x1: 114,  y1: LINE_PLAYER_Y, x2: 623, y2: LINE_BOSS_Y },
     { x1: 287,  y1: LINE_PLAYER_Y, x2: 646, y2: LINE_BOSS_Y },
@@ -65,11 +84,13 @@ const BOSS_PLACEHOLDER_ICON = `
   </svg>`;
 
 /**
- * Per-container runtime state (slot lookup, boss sprite URLs, and self-cleaning timers).
+ * Per-container runtime state (slot lookup, live geometry, boss assets, and self-cleaning timers).
  * @type {WeakMap<Element, {
  *   slotByPlayerId: Map<string, number>,
+ *   slotCoords: Map<number, { x1: number, y1: number, x2: number, y2: number }>,
  *   laneTimers: Map<number, number>,
  *   activeTimers: Set<number>,
+ *   resizeObserver: ResizeObserver | null,
  *   bossDamageTimer: number | null,
  *   phaseBannerTimer: number | null,
  *   spriteUrl: string | null,
@@ -78,6 +99,7 @@ const BOSS_PLACEHOLDER_ICON = `
  *   bossSpecialty: string,
  *   bossPhase: number,
  *   bossDifficulty: string,
+ *   bossTheme: { color: string, bgBaseColor: string, bgImageOpacity: number },
  * }>}
  */
 const hostStateMap = new WeakMap();
@@ -136,8 +158,10 @@ function getHostState(container) {
     if (!state) {
         state = {
             slotByPlayerId:   new Map(),
+            slotCoords:       new Map(),
             laneTimers:       new Map(),
             activeTimers:     new Set(),
+            resizeObserver:   null,
             bossDamageTimer:  null,
             phaseBannerTimer: null,
             spriteUrl:        null,
@@ -146,6 +170,7 @@ function getHostState(container) {
             bossSpecialty:    "",
             bossPhase:        1,
             bossDifficulty:   "EASY",
+            bossTheme:        { ...DEFAULT_BOSS_THEME },
         };
         hostStateMap.set(container, state);
     }
@@ -171,7 +196,62 @@ function scheduleContainerTimer(container, fn, delayMs) {
 }
 
 /**
- * Clears all tracked timers for a Host Screen container (used on unmount / replay).
+ * Measures the flexible stage, boss container, and rendered player slots so SVG
+ * attack lanes always connect cleanly from each player icon to the boss at any aspect ratio.
+ *
+ * @param {Element} container
+ */
+function syncAttackLaneGeometry(container) {
+    const stage = container.querySelector("#tb-host-stage");
+    const svg = container.querySelector("#tb-attack-lines-svg");
+    const bossContainer = container.querySelector("#tb-boss-container");
+    if (!stage || !svg || !bossContainer) {
+        return;
+    }
+
+    const stageRect = stage.getBoundingClientRect();
+    if (stageRect.width <= 0 || stageRect.height <= 0) {
+        return;
+    }
+
+    svg.setAttribute("viewBox", `0 0 ${stageRect.width.toFixed(1)} ${stageRect.height.toFixed(1)}`);
+
+    const bossRect = bossContainer.getBoundingClientRect();
+    const bossCenterX = (bossRect.left + bossRect.width / 2) - stageRect.left;
+    const bossAnchorY = (bossRect.bottom - stageRect.top) - bossRect.height * 0.06;
+    const maxFanSpread = Math.min(bossRect.width * 0.24, 90);
+
+    const state = getHostState(container);
+    const slotEls = container.querySelectorAll("[data-player-slot]");
+
+    for (let i = 0; i < slotEls.length; i++) {
+        const slotEl = slotEls[i];
+        const slotIndex = Number(slotEl.getAttribute("data-player-slot"));
+        if (!Number.isInteger(slotIndex)) {
+            continue;
+        }
+
+        const slotRect = slotEl.getBoundingClientRect();
+        const x1 = (slotRect.left + slotRect.width / 2) - stageRect.left;
+        const y1 = Math.max(bossAnchorY + 24, slotRect.top - stageRect.top - 10);
+        const fanFactor = (slotIndex - 3.5) / 3.5;
+        const x2 = bossCenterX + fanFactor * maxFanSpread;
+        const y2 = bossAnchorY;
+
+        state.slotCoords.set(slotIndex, { x1, y1, x2, y2 });
+
+        const line = container.querySelector(`[data-attack-lane="${slotIndex}"]`);
+        if (line) {
+            line.setAttribute("x1", x1.toFixed(1));
+            line.setAttribute("y1", y1.toFixed(1));
+            line.setAttribute("x2", x2.toFixed(1));
+            line.setAttribute("y2", y2.toFixed(1));
+        }
+    }
+}
+
+/**
+ * Clears all tracked timers and observers for a Host Screen container (used on unmount / replay).
  *
  * @param {Element} container
  */
@@ -179,6 +259,11 @@ export function clearHostTimers(container) {
     const state = hostStateMap.get(container);
     if (!state) {
         return;
+    }
+
+    if (state.resizeObserver) {
+        state.resizeObserver.disconnect();
+        state.resizeObserver = null;
     }
 
     for (const timerId of state.laneTimers.values()) {
@@ -294,7 +379,8 @@ function flashBossDamagedSprite(container) {
  */
 function animateLaneProjectile(container, slotIndex, text, direction, onArrive) {
     const charsLayer = container.querySelector("#tb-host-attack-chars-layer");
-    const slot = SLOT_POSITIONS[slotIndex];
+    const state = getHostState(container);
+    const slot = state.slotCoords.get(slotIndex) || SLOT_POSITIONS[slotIndex];
     if (!charsLayer || !slot) {
         return;
     }
@@ -392,6 +478,29 @@ function animateLaneProjectile(container, slotIndex, text, direction, onArrive) 
     window.requestAnimationFrame(step);
 }
 
+/**
+ * Toggles battle-only layers when switching between active battle and Results view.
+ *
+ * @param {Element} container
+ * @param {boolean} hidden
+ */
+function setBattleLayersHidden(container, hidden) {
+    const ids = [
+        "#tb-boss-hud",
+        "#tb-host-timer-pill",
+        "#tb-phase-banner",
+        "#tb-boss-container",
+        "#tb-attack-lines-svg",
+        "#tb-players-layer",
+    ];
+    for (let i = 0; i < ids.length; i++) {
+        const el = container.querySelector(ids[i]);
+        if (el) {
+            el.classList.toggle("invisible", hidden);
+        }
+    }
+}
+
 // ---------- public API ----------
 
 /**
@@ -445,8 +554,8 @@ export function setBossHealth(container, health, maxHealth) {
 
 /**
  * Updates the boss name, sprite image (supports .gif / .png / .svg), damaged hit-flash URL,
- * full-bleed stage background, phase metadata, and HP bars.
- * Automatically resolves assets from `shared/bosses.js` when `boss.id` is provided.
+ * layered boss background (base hex + image opacity), boss badge/result color theme,
+ * phase metadata, and HP bars.
  *
  * @param {Element} container
  * @param {{
@@ -480,9 +589,20 @@ export function setBoss(container, boss) {
         state.bossDifficulty = safeBoss.difficulty.trim().toUpperCase();
     }
 
+    const theme = assets && assets.theme ? assets.theme : DEFAULT_BOSS_THEME;
+    state.bossTheme = { ...theme };
+
     const nameEl = container.querySelector("#tb-boss-name");
     if (nameEl) {
         nameEl.textContent = state.bossName;
+    }
+
+    // Apply boss theme color to room-code ASCII text and layered stage background
+    const stageEl = /** @type {HTMLElement | null} */ (container.querySelector("#tb-host-stage"));
+    if (stageEl) {
+        stageEl.style.setProperty("--tb-boss-color", theme.color);
+        stageEl.style.setProperty("--tb-boss-bg-base", theme.bgBaseColor);
+        stageEl.style.setProperty("--tb-boss-bg-opacity", String(theme.bgImageOpacity));
     }
 
     // Resolve sprite URL: explicit imageUrl (including null to force placeholder) wins over lookup.
@@ -521,16 +641,16 @@ export function setBoss(container, boss) {
     }
 
     const bgEl = /** @type {HTMLImageElement | null} */ (container.querySelector("#tb-boss-bg"));
-    const scrimEl = /** @type {HTMLElement | null} */ (container.querySelector("#tb-boss-scrim"));
-    if (bgEl && scrimEl) {
+    if (bgEl) {
         if (resolvedBg) {
             bgEl.src = resolvedBg;
             bgEl.classList.remove("hidden");
-            scrimEl.classList.remove("hidden");
         } else {
             bgEl.removeAttribute("src");
             bgEl.classList.add("hidden");
-            scrimEl.classList.add("hidden");
+            if (stageEl) {
+                stageEl.style.setProperty("--tb-boss-bg-base", "#303030");
+            }
         }
     }
 
@@ -681,9 +801,8 @@ export function showPhaseBanner(container, boss) {
 }
 
 /**
- * Renders 1..8 players into the fixed 8 Figma slots using SLOT_FILL_ORDER
- * (1-based: [3, 5, 1, 6, 2, 7, 4, 8]) and draws matching SVG attack lines.
- * Empty slots are omitted.
+ * Renders 1..8 players into the fixed 8 slots distributed flexibly across the full width
+ * using SLOT_FILL_ORDER (1-based: [3, 5, 1, 6, 2, 7, 4, 8]) and draws live SVG attack lines.
  *
  * @param {Element} container
  * @param {Array<{
@@ -707,6 +826,7 @@ export function renderPlayers(container, players) {
     const list = Array.isArray(players) ? players : [];
     const state = getHostState(container);
     state.slotByPlayerId.clear();
+    state.slotCoords.clear();
 
     playersLayer.innerHTML = "";
     linesGroup.innerHTML = "";
@@ -728,7 +848,7 @@ export function renderPlayers(container, players) {
 
         state.slotByPlayerId.set(playerId, slotIndex);
 
-        // 1. Draw the straight SVG lane from directly above the player icon to the boss.
+        // 1. Create the SVG lane (exact coordinates synced immediately below via syncAttackLaneGeometry).
         const line = document.createElementNS(svgNs, "line");
         line.setAttribute("x1", String(slot.x1));
         line.setAttribute("y1", String(slot.y1));
@@ -739,15 +859,14 @@ export function renderPlayers(container, players) {
         line.setAttribute("class", "tb-attack-lane");
         linesGroup.appendChild(line);
 
-        // 2. Render the player slot (language icon + full non-truncated name) centered on slot.x1.
+        // 2. Render the player slot positioned proportionally across the full viewport width.
         const slotEl = document.createElement("div");
         slotEl.dataset.playerSlot = String(slotIndex);
         slotEl.dataset.playerId = playerId;
-        slotEl.className = `absolute flex flex-col items-center transition-opacity duration-200 ${
+        slotEl.className = `absolute bottom-[1.75rem] flex -translate-x-1/2 flex-col items-center transition-opacity duration-200 ${
             isDefeated ? "tb-player-defeated" : ""
         } ${isDisconnected ? "tb-player-disconnected" : ""}`;
-        slotEl.style.left = pxToRem(slot.x1 - PLAYER_BOX_WIDTH / 2);
-        slotEl.style.top = pxToRem(PLAYER_BOX_Y);
+        slotEl.style.left = `${((slot.x1 / STAGE_WIDTH) * 100).toFixed(4)}%`;
         slotEl.style.width = pxToRem(PLAYER_BOX_WIDTH);
 
         const iconWrap = document.createElement("div");
@@ -781,6 +900,9 @@ export function renderPlayers(container, players) {
         slotEl.appendChild(nameEl);
         playersLayer.appendChild(slotEl);
     }
+
+    syncAttackLaneGeometry(container);
+    window.requestAnimationFrame(() => syncAttackLaneGeometry(container));
 }
 
 /**
@@ -832,7 +954,11 @@ export function setPlayerDisconnected(container, playerId, disconnected) {
 }
 
 /**
- * Displays the ranked post-game Results leaderboard overlay with PLAY AGAIN and MAIN MENU actions.
+ * Displays the Figma-matched Host Result UI over the current boss's layered background:
+ * - Top-right room-code badge stays visible
+ * - ASCII WINNER / DEFEAT banner
+ * - 5-column leaderboard (RANK, PLAYER, HITS, ACCURACY, POINTS) styled in the boss's theme color
+ * - Bottom-left PLAY AGAIN and MAIN MENU buttons
  *
  * @param {Element} container
  * @param {{ status?: string, reason?: string } | null} outcome
@@ -853,29 +979,18 @@ export function setPlayerDisconnected(container, playerId, disconnected) {
  */
 export function showResults(container, outcome, results, callbacks = {}) {
     const overlay = /** @type {HTMLElement | null} */ (container.querySelector("#tb-results-overlay"));
-    const headingEl = container.querySelector("#tb-results-heading");
-    const subEl = container.querySelector("#tb-results-sub");
+    const bannerEl = container.querySelector("#tb-results-ascii");
     const rowsEl = container.querySelector("#tb-results-rows");
     const playAgainBtn = /** @type {HTMLButtonElement | null} */ (container.querySelector("#tb-results-play-again"));
     const mainMenuBtn = /** @type {HTMLButtonElement | null} */ (container.querySelector("#tb-results-main-menu"));
 
-    if (!overlay || !headingEl || !rowsEl) {
+    if (!overlay || !bannerEl || !rowsEl) {
         return;
     }
 
-    const state = getHostState(container);
     const isWin = Boolean(outcome && outcome.status === "WIN");
-
-    headingEl.textContent = isWin ? "VICTORY" : "DEFEAT";
-    headingEl.className = `tb-host-font-code text-[3.5rem] font-bold tracking-widest ${
-        isWin ? "text-[#4ade80]" : "text-[#ef4444]"
-    }`;
-
-    if (subEl) {
-        subEl.textContent = isWin
-            ? `${state.bossName} DEFEATED!`
-            : `TEAM WIPED OUT BY ${state.bossName}`;
-    }
+    bannerEl.textContent = isWin ? ASCII_WINNER_BANNER : ASCII_DEFEAT_BANNER;
+    bannerEl.setAttribute("aria-label", isWin ? "WINNER" : "DEFEAT");
 
     rowsEl.innerHTML = "";
     const list = Array.isArray(results) ? results : [];
@@ -884,19 +999,16 @@ export function showResults(container, outcome, results, callbacks = {}) {
         const entry = list[i];
         const lang = typeof entry.language === "string" ? entry.language.toLowerCase() : "";
         const langData = LANGUAGE_EXTENSIONS[lang];
+        const paddedRank = String(entry.rank).padStart(2, "0");
 
         const row = document.createElement("div");
-        row.className = `grid grid-cols-[4rem_1fr_7rem_8rem_8rem_9rem] items-center gap-[0.75rem] rounded-[0.4rem] border px-[1.25rem] py-[0.75rem] ${
-            entry.rank === 1
-                ? "border-[#facc15]/70 bg-[#facc15]/10"
-                : "border-white/15 bg-white/5"
+        row.className = `tb-results-row-card grid grid-cols-[5.5rem_1fr_6.5rem_8.5rem_7.5rem] items-center gap-[0.75rem] rounded-[0.45rem] px-[1.5rem] py-[0.65rem] ${
+            entry.rank === 1 ? "is-first" : ""
         }`;
 
         const rankCell = document.createElement("span");
-        rankCell.className = `tb-host-font-code text-[1.4rem] font-bold ${
-            entry.rank === 1 ? "text-[#facc15]" : "text-white/80"
-        }`;
-        rankCell.textContent = `#${entry.rank}`;
+        rankCell.className = "tb-host-font-code text-[1.65rem] font-bold leading-none";
+        rankCell.textContent = paddedRank;
 
         const nameCell = document.createElement("div");
         nameCell.className = "flex min-w-0 items-center gap-[0.75rem]";
@@ -904,38 +1016,31 @@ export function showResults(container, outcome, results, callbacks = {}) {
             const icon = document.createElement("img");
             icon.src = langData.url;
             icon.alt = lang;
-            icon.className = "h-[1.75rem] w-[1.75rem] shrink-0 object-contain";
+            icon.className = "h-[1.85rem] w-[1.85rem] shrink-0 object-contain";
             nameCell.appendChild(icon);
         }
         const nameText = document.createElement("span");
-        nameText.className = "tb-host-font-player truncate text-[1.25rem] font-semibold text-white";
+        nameText.className = "tb-host-font-code truncate text-[1.5rem] font-bold uppercase leading-none";
         nameText.textContent = entry.playerName;
         nameCell.appendChild(nameText);
 
         const hitsCell = document.createElement("span");
-        hitsCell.className = "tb-host-font-code text-right text-[1.2rem] text-white/85";
+        hitsCell.className = "tb-host-font-code text-right text-[1.5rem] font-bold leading-none";
         hitsCell.textContent = String(entry.correctCount);
 
         const accCell = document.createElement("span");
-        accCell.className = "tb-host-font-code text-right text-[1.2rem] text-white/85";
+        accCell.className = "tb-host-font-code text-right text-[1.5rem] font-bold leading-none";
         accCell.textContent = `${entry.accuracy}%`;
 
-        const hpCell = document.createElement("span");
-        hpCell.className = `tb-host-font-code text-right text-[1.2rem] ${
-            entry.health <= 0 ? "text-[#f87171]" : "text-[#4ade80]"
-        }`;
-        hpCell.textContent = `${entry.health}/${entry.maxHealth}`;
-
-        const scoreCell = document.createElement("span");
-        scoreCell.className = "tb-host-font-code text-right text-[1.45rem] font-bold text-white";
-        scoreCell.textContent = String(entry.score);
+        const pointsCell = document.createElement("span");
+        pointsCell.className = "tb-host-font-code text-right text-[1.5rem] font-bold leading-none";
+        pointsCell.textContent = String(entry.score);
 
         row.appendChild(rankCell);
         row.appendChild(nameCell);
         row.appendChild(hitsCell);
         row.appendChild(accCell);
-        row.appendChild(hpCell);
-        row.appendChild(scoreCell);
+        row.appendChild(pointsCell);
         rowsEl.appendChild(row);
     }
 
@@ -955,11 +1060,12 @@ export function showResults(container, outcome, results, callbacks = {}) {
         };
     }
 
+    setBattleLayersHidden(container, true);
     overlay.classList.remove("hidden");
 }
 
 /**
- * Hides the post-game Results leaderboard overlay.
+ * Hides the post-game Results overlay and restores battle layers.
  *
  * @param {Element} container
  */
@@ -968,6 +1074,24 @@ export function hideResults(container) {
     if (overlay) {
         overlay.classList.add("hidden");
     }
+    setBattleLayersHidden(container, false);
+    syncAttackLaneGeometry(container);
+}
+
+/**
+ * Slowly fades a Host Screen mounted with `{ startHidden: true }` from opacity 0 to 1 over 1 second.
+ *
+ * @param {Element} container
+ */
+export function fadeInHostScreen(container) {
+    const stage = /** @type {HTMLElement | null} */ (container.querySelector("#tb-host-stage"));
+    if (!stage) {
+        return;
+    }
+    stage.classList.add("tb-host-stage--fade-init");
+    void stage.offsetWidth;
+    stage.classList.remove("tb-host-stage--fade-init");
+    stage.classList.add("tb-host-stage--fade-in");
 }
 
 /**
@@ -999,7 +1123,7 @@ export function setExitModalOpen(isOpen, callbacks = {}) {
 
     modal.innerHTML = `
       <div class="tb-exit-modal-card">
-        <h2 id="tb-exit-modal-title" class="tb-exit-modal-title">Leave TypeByte Session?</h2>
+        <h2 id="tb-exit-modal-title" class="tb-exit-modal-title">Leave TypeByte?</h2>
         <p class="tb-exit-modal-body">
           Returning to the Main Menu will close this room and disconnect all players.
         </p>
@@ -1101,6 +1225,7 @@ export function triggerBossAttack(container, playerId, attackText = DEFAULT_BOSS
  * @param {Element} container
  * @param {{
  *   roomCode?: string,
+ *   startHidden?: boolean,
  *   boss?: {
  *     id?: string,
  *     name?: string,
@@ -1136,23 +1261,23 @@ export function mountHostScreen(container, options = {}) {
         maxHealth: 100,
     };
     const players = Array.isArray(options.players) ? options.players : [];
+    const fadeInitClass = options.startHidden ? "tb-host-stage--fade-init" : "";
 
     container.innerHTML = `
     <div id="typebyte-host-screen"
-         class="flex h-screen w-screen min-w-[1024px] min-h-[640px] items-center justify-center overflow-hidden bg-[#181818] text-white select-none">
-      <div id="tb-host-stage" class="relative h-[64rem] w-[90.25rem] shrink-0 overflow-hidden bg-[#303030]">
+         class="relative h-screen w-screen min-w-[1024px] min-h-[640px] overflow-hidden bg-black text-white select-none">
+      <div id="tb-host-stage" class="relative h-full w-full overflow-hidden ${fadeInitClass}">
 
-        <!-- Full-Bleed Boss Arena Background + Dark Readability Scrim -->
+        <!-- Full-Bleed Boss Arena Background (stacked over boss base color with boss opacity) -->
         <img id="tb-boss-bg"
              alt=""
              class="pointer-events-none absolute inset-0 z-0 hidden h-full w-full object-cover" />
-        <div id="tb-boss-scrim"
-             class="tb-boss-scrim pointer-events-none absolute inset-0 z-0 hidden"></div>
 
-        <!-- Top-Left: Centered Slanted Boss Name + 10-Bar Fading HP Gauge -->
-        <section class="absolute left-[4.375rem] top-[4.25rem] z-20 flex w-[20.375rem] flex-col items-center">
+        <!-- Top-Left: Unified Rotated Boss Name + 10-Bar Fading HP Gauge -->
+        <section id="tb-boss-hud"
+                 class="tb-boss-hud-slanted absolute left-[5rem] top-[4.75rem] z-20 flex flex-col items-center">
           <h1 id="tb-boss-name"
-              class="tb-host-font-code tb-boss-name-slanted mb-[0.65rem] w-full whitespace-nowrap text-center text-[2.35rem] font-semibold leading-none tracking-wide text-white uppercase drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)]">
+              class="tb-host-font-code tb-boss-name-slanted mb-[0.65rem] whitespace-nowrap text-center text-[2.35rem] font-semibold leading-none tracking-wide text-white uppercase drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)]">
             ${DEFAULT_BOSS_NAME}
           </h1>
           <div id="tb-boss-hp-shell"
@@ -1168,7 +1293,7 @@ export function mountHostScreen(container, options = {}) {
 
         <!-- Top-Center: Repeating Boss Attack Countdown Pill + Phase Metadata -->
         <div id="tb-host-timer-pill"
-             class="tb-host-timer-pill pointer-events-none absolute left-1/2 top-[3.75rem] z-20 hidden -translate-x-1/2 flex flex-col items-center rounded-[0.6rem] border border-white/25 bg-black/65 px-[1.5rem] py-[0.55rem] backdrop-blur-xs">
+             class="tb-host-timer-pill pointer-events-none absolute left-1/2 top-[3.5rem] z-20 hidden -translate-x-1/2 flex flex-col items-center rounded-[0.6rem] border border-white/25 bg-black/65 px-[1.5rem] py-[0.55rem] backdrop-blur-xs">
           <div class="tb-host-font-code flex items-baseline gap-[0.55rem] text-[1.1rem] font-semibold tracking-wider text-white/85">
             <span>BOSS ATTACK IN</span>
             <span id="tb-host-timer-value" class="tb-host-timer-value text-[1.85rem] font-bold leading-none text-[#d4dc48]">10s</span>
@@ -1181,28 +1306,30 @@ export function mountHostScreen(container, options = {}) {
 
         <!-- Phase Escalation Callout Banner -->
         <div id="tb-phase-banner"
-             class="tb-phase-banner pointer-events-none absolute left-1/2 top-[11.2rem] z-40 hidden -translate-x-1/2 rounded-[0.5rem] border border-[#facc15]/80 bg-black/85 px-[1.75rem] py-[0.55rem] shadow-lg">
+             class="tb-phase-banner pointer-events-none absolute left-1/2 top-[11rem] z-40 hidden -translate-x-1/2 rounded-[0.5rem] border border-[#facc15]/80 bg-black/85 px-[1.75rem] py-[0.55rem] shadow-lg">
           <span id="tb-phase-banner-text"
                 class="tb-host-font-code text-[1.25rem] font-bold tracking-widest text-[#facc15] uppercase"></span>
         </div>
 
-        <!-- Top-Right: Room Code Polygon Badge + Dynamic ASCII Art -->
-        <aside class="absolute left-[70.9375rem] top-[3.6875rem] z-20 h-[7.0625rem] w-[17.5rem]">
+        <!-- Top-Right: Black-Bordered Room Code Badge + Boss-Colored ASCII Code (stays visible on Results) -->
+        <aside id="tb-room-code-badge"
+               class="absolute right-[2.5rem] top-[3.5rem] z-[60] h-[7.0625rem] w-[17.5rem]">
           <img src="${ROOM_CODE_BADGE_URL}"
                alt=""
-               width="280"
-               height="113"
+               width="300"
+               height="130"
                class="pointer-events-none absolute inset-0 h-[7.0625rem] w-[17.5rem]" />
           <div class="relative z-10 flex h-full w-full flex-col items-center justify-start pt-[0.95rem] pr-[0.6rem]">
             <p class="tb-host-font-code text-[1.2rem] font-bold italic leading-none text-black">
               ROOM CODE
             </p>
             <pre id="tb-room-code-ascii"
-                 class="tb-host-font-code m-0 mt-[0.42rem] text-center text-[0.55rem] font-bold leading-[1.06] text-[#231f5b] whitespace-pre"></pre>
+                 style="color: var(--tb-boss-color, #4E1A6D);"
+                 class="tb-host-font-code m-0 mt-[0.42rem] text-center text-[0.65rem] font-bold leading-[1.06] whitespace-pre"></pre>
           </div>
         </aside>
 
-        <!-- Attack Lanes SVG Overlay (lines + chipping characters from each active player to boss) -->
+        <!-- Attack Lanes SVG Overlay (lines + chipping characters dynamically synced to viewport) -->
         <svg id="tb-attack-lines-svg"
              class="pointer-events-none absolute inset-0 z-30 h-full w-full"
              viewBox="0 0 ${STAGE_WIDTH} ${STAGE_HEIGHT}"
@@ -1214,7 +1341,7 @@ export function mountHostScreen(container, options = {}) {
 
         <!-- Center: Boss Sprite (.gif-ready) or Placeholder -->
         <div id="tb-boss-container"
-             class="absolute left-[26.75rem] top-[8.3125rem] z-20 flex h-[30.75rem] w-[32.875rem] items-center justify-center">
+             class="absolute left-1/2 top-[15%] z-20 flex h-[45%] w-[34rem] max-w-[42vw] -translate-x-1/2 items-center justify-center">
           <img id="tb-boss-image"
                alt="Boss sprite"
                class="tb-boss-sprite hidden h-full w-full object-contain" />
@@ -1230,7 +1357,7 @@ export function mountHostScreen(container, options = {}) {
           </div>
         </div>
 
-        <!-- Bottom: Fixed 8 Player Slots -->
+        <!-- Bottom: Flexibly Spaced 8 Player Slots -->
         <div id="tb-players-layer" class="absolute inset-0 z-20"></div>
 
         <!-- Pre-Match 3-2-1 Cooldown Overlay -->
@@ -1249,45 +1376,51 @@ export function mountHostScreen(container, options = {}) {
           </p>
         </div>
 
-        <!-- Post-Game Ranked Results Overlay -->
+        <!-- Post-Game Boss-Themed Results Overlay (Figma Result UI over live layered boss BG) -->
         <div id="tb-results-overlay"
-             class="tb-results-overlay absolute inset-0 z-50 hidden flex items-center justify-center bg-black/80 px-[3rem] backdrop-blur-xs">
-          <div class="flex max-h-[54rem] w-full max-w-[66rem] flex-col rounded-[0.9rem] border border-white/25 bg-[#1e1e1f]/95 p-[2.25rem] shadow-2xl">
-            <div class="text-center">
-              <h2 id="tb-results-heading" class="tb-host-font-code text-[3.5rem] font-bold tracking-widest text-[#4ade80]">
-                VICTORY
-              </h2>
-              <p id="tb-results-sub" class="tb-host-font-code mt-[0.25rem] text-[1.2rem] tracking-wider text-white/75 uppercase"></p>
-            </div>
+             class="tb-results-overlay absolute inset-0 z-50 hidden flex flex-col items-center justify-center px-[3rem] pb-[5.5rem] pt-[6rem]">
+          <pre id="tb-results-ascii"
+               class="tb-host-font-code m-0 mb-[2rem] text-center text-[0.95rem] font-bold leading-[1.12] text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] whitespace-pre"></pre>
 
-            <div class="tb-host-font-code mt-[1.75rem] grid grid-cols-[4rem_1fr_7rem_8rem_8rem_9rem] gap-[0.75rem] border-b border-white/20 px-[1.25rem] pb-[0.6rem] text-[0.95rem] font-semibold tracking-wider text-white/60 uppercase">
+          <div class="flex max-h-[34rem] w-full max-w-[54rem] flex-col">
+            <div class="tb-host-font-code grid grid-cols-[5.5rem_1fr_6.5rem_8.5rem_7.5rem] gap-[0.75rem] px-[1.5rem] pb-[0.65rem] text-[1.05rem] font-bold tracking-wider text-white/95 uppercase drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               <span>RANK</span>
               <span>PLAYER</span>
               <span class="text-right">HITS</span>
               <span class="text-right">ACCURACY</span>
-              <span class="text-right">HP LEFT</span>
-              <span class="text-right">SCORE</span>
+              <span class="text-right">POINTS</span>
             </div>
 
-            <div id="tb-results-rows" class="mt-[0.75rem] flex flex-1 flex-col gap-[0.55rem] overflow-y-auto pr-[0.25rem]"></div>
+            <div id="tb-results-rows" class="flex flex-1 flex-col gap-[0.65rem] overflow-y-auto pr-[0.25rem]"></div>
+          </div>
 
-            <div class="mt-[2rem] flex items-center justify-center gap-[1.5rem]">
-              <button id="tb-results-play-again"
-                      type="button"
-                      class="tb-host-font-code cursor-pointer rounded-[0.45rem] bg-[#325ff1] px-[2.25rem] py-[0.85rem] text-[1.35rem] font-bold tracking-wider text-white transition hover:brightness-110">
-                PLAY AGAIN
-              </button>
-              <button id="tb-results-main-menu"
-                      type="button"
-                      class="tb-host-font-code cursor-pointer rounded-[0.45rem] border border-white/35 bg-white/10 px-[2.25rem] py-[0.85rem] text-[1.35rem] font-bold tracking-wider text-white transition hover:bg-white/20">
-                MAIN MENU
-              </button>
-            </div>
+          <!-- Bottom-Left Figma Action Buttons -->
+          <div class="absolute bottom-[1.5rem] left-[1.8rem] flex items-center gap-[1rem]">
+            <button id="tb-results-play-again"
+                    type="button"
+                    class="tb-results-action-btn tb-host-font-jersey25 cursor-pointer rounded-[0.3rem] px-[1.4rem] py-[0.45rem] text-[1.85rem] leading-none tracking-wide uppercase">
+              PLAY AGAIN
+            </button>
+            <button id="tb-results-main-menu"
+                    type="button"
+                    class="tb-results-action-btn tb-results-action-btn--secondary tb-host-font-jersey25 cursor-pointer rounded-[0.3rem] px-[1.4rem] py-[0.45rem] text-[1.85rem] leading-none tracking-wide uppercase">
+              MAIN MENU
+            </button>
           </div>
         </div>
 
       </div>
     </div>`;
+
+    const stage = container.querySelector("#tb-host-stage");
+    if (stage && typeof ResizeObserver !== "undefined") {
+        const state = getHostState(container);
+        const observer = new ResizeObserver(() => {
+            syncAttackLaneGeometry(container);
+        });
+        observer.observe(stage);
+        state.resizeObserver = observer;
+    }
 
     setRoomCode(container, roomCode);
     setBoss(container, boss);

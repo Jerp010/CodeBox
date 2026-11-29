@@ -31,7 +31,7 @@ const {
  */
 
 /**
- * @typedef {"COOLDOWN" | "PLAYING" | "FINISHED"} SessionPhase
+ * @typedef {"INTRO" | "COOLDOWN" | "PLAYING" | "FINISHED"} SessionPhase
  */
 
 /**
@@ -271,11 +271,12 @@ function buildMatchResults(session, outcome) {
 /**
  * Initializes a new isolated TypeByte gameplay session for a room.
  * Picks 1 randomized boss (unless `options.bossIndex` is provided for tests)
- * and starts in `phase: "COOLDOWN"` (unless `options.cooldownSeconds === 0`).
+ * and starts in `phase: "INTRO"` when `options.startInIntro` is true, or
+ * `phase: "COOLDOWN"` (unless `options.cooldownSeconds === 0`).
  *
  * @param {string} roomCode
  * @param {Array<{ playerId: string, playerName: string, role?: string, language?: string | null }>} roomPlayers
- * @param {{ bossIndex?: number, cooldownSeconds?: number, roundDurationSeconds?: number }} [options]
+ * @param {{ bossIndex?: number, cooldownSeconds?: number, roundDurationSeconds?: number, startInIntro?: boolean }} [options]
  * @returns {TypeByteSession}
  */
 function createSession(roomCode, roomPlayers, options = {}) {
@@ -333,12 +334,16 @@ function createSession(roomCode, roomPlayers, options = {}) {
         players.set(player.id, player);
     }
 
+    const initialPhase = options.startInIntro
+        ? "INTRO"
+        : (cooldownSeconds > 0 ? "COOLDOWN" : "PLAYING");
+
     /** @type {TypeByteSession} */
     const session = {
         roomCode,
         boss,
         players,
-        phase: cooldownSeconds > 0 ? "COOLDOWN" : "PLAYING",
+        phase: initialPhase,
         cooldownRemainingSeconds: cooldownSeconds,
         cooldownHandle: null,
         timer,
@@ -350,6 +355,23 @@ function createSession(roomCode, roomPlayers, options = {}) {
 
     sessions.set(roomCode, session);
     return session;
+}
+
+/**
+ * Transitions a session from `"INTRO"` into `"COOLDOWN"` (or `"PLAYING"` if cooldown is 0).
+ * Returns true if the transition occurred, false if the session was not in `"INTRO"`.
+ *
+ * @param {string} roomCode
+ * @returns {boolean}
+ */
+function beginSessionCooldown(roomCode) {
+    const session = sessions.get(roomCode);
+    if (!session || session.phase !== "INTRO") {
+        return false;
+    }
+
+    session.phase = session.cooldownRemainingSeconds > 0 ? "COOLDOWN" : "PLAYING";
+    return true;
 }
 
 /**
@@ -616,6 +638,10 @@ function handleSubmission(roomCode, playerId, typed) {
         return { kind: "ignored", reason: "PLAYER_NOT_FOUND" };
     }
 
+    if (session.phase === "INTRO") {
+        return { kind: "ignored", reason: "INTRO_ACTIVE" };
+    }
+
     if (session.phase === "COOLDOWN") {
         return { kind: "ignored", reason: "COOLDOWN_ACTIVE" };
     }
@@ -875,6 +901,7 @@ function clearSession(roomCode) {
 
 module.exports = {
     createSession,
+    beginSessionCooldown,
     startSessionCooldown,
     startSessionTimer,
     executeBossTurnAttack,

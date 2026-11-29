@@ -1,7 +1,10 @@
 // @ts-check
 const typebyteLobby = require("./lobby");
 const typebyteSession = require("./session");
-const { HOST_BOSS_HANDOFF_FALLBACK_MS } = require("./constants");
+const {
+    HOST_BOSS_HANDOFF_FALLBACK_MS,
+    INTRO_FALLBACK_TIMEOUT_MS,
+} = require("./constants");
 
 /**
  * Pending Host -> Player boss attack handoffs keyed by unique attackId.
@@ -13,6 +16,12 @@ const { HOST_BOSS_HANDOFF_FALLBACK_MS } = require("./constants");
  * }>}
  */
 const pendingBossAttacks = new Map();
+
+/**
+ * Safety fallback timers waiting for Host TYPEBYTE_INTRO_COMPLETE per room.
+ * @type {Map<string, ReturnType<typeof setTimeout>>}
+ */
+const pendingIntroTimers = new Map();
 
 /**
  * @param {any} conn
@@ -111,6 +120,19 @@ function clearPendingBossAttacks(roomCode) {
             clearTimeout(entry.fallbackTimer);
             pendingBossAttacks.delete(attackId);
         }
+    }
+}
+
+/**
+ * Cancels any pending Host intro fallback timer for a room.
+ *
+ * @param {string} roomCode
+ */
+function clearPendingIntroTimer(roomCode) {
+    const timerId = pendingIntroTimers.get(roomCode);
+    if (timerId) {
+        clearTimeout(timerId);
+        pendingIntroTimers.delete(roomCode);
     }
 }
 
@@ -256,7 +278,71 @@ function startRoomTimer(room, getRoom) {
 }
 
 /**
- * Starts a new TypeByte match (initial start or replay) with 3-second cooldown.
+ * Runs the 3-second pre-match cooldown and starts the boss turn timer on completion.
+ *
+ * @param {any} room
+ * @param {(roomCode: string) => any} getRoom
+ */
+function runMatchCooldown(room, getRoom) {
+    typebyteSession.startSessionCooldown(room.roomCode, {
+        onCooldownTick(remainingSeconds) {
+            broadcastAll(room, {
+                type:             "TYPEBYTE_COOLDOWN_TICK",
+                roomCode:         room.roomCode,
+                remainingSeconds: remainingSeconds,
+            });
+        },
+        onRoundStart(info) {
+            broadcastAll(room, {
+                type:                  "TYPEBYTE_ROUND_START",
+                roomCode:              room.roomCode,
+                boss:                  info.boss,
+                timerRemainingSeconds: info.timerRemainingSeconds,
+            });
+            startRoomTimer(room, getRoom);
+        },
+    });
+}
+
+/**
+ * Transitions a room out of `"INTRO"` into `"COOLDOWN"` and broadcasts
+ * `TYPEBYTE_COOLDOWN_START` to Host and all connected Players.
+ *
+ * @param {any} room
+ * @param {(roomCode: string) => any} getRoom
+ */
+function triggerCooldownAfterIntro(room, getRoom) {
+    if (!room) {
+        return;
+    }
+
+    clearPendingIntroTimer(room.roomCode);
+
+    const transitioned = typebyteSession.beginSessionCooldown(room.roomCode);
+    if (!transitioned) {
+        return;
+    }
+
+    const session = typebyteSession.getSession(room.roomCode);
+    if (!session) {
+        return;
+    }
+
+    broadcastAll(room, {
+        type:                  "TYPEBYTE_COOLDOWN_START",
+        roomCode:              room.roomCode,
+        cooldownSeconds:       session.cooldownRemainingSeconds,
+        boss:                  typebyteSession.getPublicBoss(session.boss),
+        timerRemainingSeconds: session.timer.remainingSeconds,
+    });
+
+    runMatchCooldown(room, getRoom);
+}
+
+/**
+ * Starts a new TypeByte match.
+ * Initial starts enter `"INTRO"` until Host sends `TYPEBYTE_INTRO_COMPLETE`
+ * (with a server fallback timer). Replays (`isReplay: true`) enter `"COOLDOWN"` immediately.
  *
  * @param {any} room
  * @param {boolean} isReplay
@@ -264,6 +350,7 @@ function startRoomTimer(room, getRoom) {
  */
 function startMatch(room, isReplay, getRoom) {
     clearPendingBossAttacks(room.roomCode);
+    clearPendingIntroTimer(room.roomCode);
 
     const safePlayers = [];
     for (let i = 0; i < room.players.length; i++) {
@@ -276,11 +363,13 @@ function startMatch(room, isReplay, getRoom) {
     }
 
     const playersWithLang = typebyteLobby.attachLanguages(room.roomCode, safePlayers);
-    const session = typebyteSession.createSession(room.roomCode, playersWithLang);
+    const session = typebyteSession.createSession(room.roomCode, playersWithLang, {
+        startInIntro: !isReplay,
+    });
     const publicPlayers = typebyteSession.getPublicPlayers(session);
     const publicBoss = typebyteSession.getPublicBoss(session.boss);
     const timerRemainingSeconds = session.timer.remainingSeconds;
-    const cooldownSeconds = session.cooldownRemainingSeconds;
+    const cooldownSeconds = session.phase === "COOLDOWN" ? session.cooldownRemainingSeconds : 0;
 
     sendJson(room.creatorConnection, {
         type:                  "GAME_STARTED",
@@ -314,24 +403,35 @@ function startMatch(room, isReplay, getRoom) {
         });
     }
 
-    typebyteSession.startSessionCooldown(room.roomCode, {
-        onCooldownTick(remainingSeconds) {
-            broadcastAll(room, {
-                type:             "TYPEBYTE_COOLDOWN_TICK",
-                roomCode:         room.roomCode,
-                remainingSeconds: remainingSeconds,
-            });
-        },
-        onRoundStart(info) {
-            broadcastAll(room, {
-                type:                  "TYPEBYTE_ROUND_START",
-                roomCode:              room.roomCode,
-                boss:                  info.boss,
-                timerRemainingSeconds: info.timerRemainingSeconds,
-            });
-            startRoomTimer(room, getRoom);
-        },
-    });
+    if (session.phase === "INTRO") {
+        const fallbackTimer = setTimeout(() => {
+            pendingIntroTimers.delete(room.roomCode);
+            const liveRoom = getRoom(room.roomCode);
+            if (liveRoom) {
+                triggerCooldownAfterIntro(liveRoom, getRoom);
+            }
+        }, INTRO_FALLBACK_TIMEOUT_MS);
+        pendingIntroTimers.set(room.roomCode, fallbackTimer);
+        return;
+    }
+
+    runMatchCooldown(room, getRoom);
+}
+
+/**
+ * Handles Host's `TYPEBYTE_INTRO_COMPLETE` signal once the Lobby starting animation,
+ * typewriter instructions, 2s black hold, and 1s Host fade-in have finished.
+ *
+ * @param {any} room
+ * @param {any} ws
+ * @param {(roomCode: string) => any} getRoom
+ */
+function handleIntroComplete(room, ws, getRoom) {
+    if (!room)                         throw new Error("ROOM_NOT_FOUND");
+    if (room.gameMode !== "TypeByte")  throw new Error("INVALID_GAME_MODE");
+    if (room.creatorConnection !== ws) throw new Error("UNAUTHORIZED");
+
+    triggerCooldownAfterIntro(room, getRoom);
 }
 
 /**
@@ -579,12 +679,14 @@ function handlePlayerDisconnect(room, playerId) {
  */
 function cleanupRoom(roomCode) {
     clearPendingBossAttacks(roomCode);
+    clearPendingIntroTimer(roomCode);
     typebyteSession.clearSession(roomCode);
     typebyteLobby.clearRoomLanguages(roomCode);
 }
 
 module.exports = {
     startMatch,
+    handleIntroComplete,
     handleSubmitCode,
     handleBossAttackHandoff,
     handlePlayAgain,

@@ -183,6 +183,7 @@ function handleServerResponse(response) {
         case "GAME_STARTED":            handleGameStarted(response);           break;
         case "START_GAME_ERROR":        handleStartGameError(response);        break;
         case "TYPEBYTE_READY_STATUS":     handleTypeByteReadyStatus(response);                          break;
+        case "TYPEBYTE_COOLDOWN_START":   dispatchTypeByteEvent("typebyte:cooldown-start", response);   break;
         case "TYPEBYTE_COOLDOWN_TICK":    dispatchTypeByteEvent("typebyte:cooldown-tick", response);    break;
         case "TYPEBYTE_ROUND_START":      dispatchTypeByteEvent("typebyte:round-start", response);      break;
         case "TYPEBYTE_CHALLENGE_UPDATE": dispatchTypeByteEvent("typebyte:challenge-update", response); break;

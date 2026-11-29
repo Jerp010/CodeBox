@@ -153,6 +153,14 @@ function initializeMainMenu() {
                 );
             }
 
+            if (response.type === "TYPEBYTE_COOLDOWN_START") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:cooldown-start", {
+                        detail: response
+                    })
+                );
+            }
+
             if (response.type === "TYPEBYTE_COOLDOWN_TICK") {
                 document.dispatchEvent(
                     new CustomEvent("typebyte:cooldown-tick", {
@@ -339,6 +347,18 @@ function initializeMainMenu() {
         ws.send(JSON.stringify({
             type: "START_GAME",
             roomCode: event.detail.roomCode
+        }));
+    });
+
+    // [TypeByte] Notify server once Host finishes Starting animation + instructions + fade-in
+    document.addEventListener("typebyte:intro-complete", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode } = event.detail || {};
+        if (!roomCode) return;
+
+        ws.send(JSON.stringify({
+            type: "TYPEBYTE_INTRO_COMPLETE",
+            roomCode
         }));
     });
 

@@ -1,6 +1,6 @@
-/* Scale the TypeByte Host Screen with desktop windows.
+/* Scale the TypeByte Host Screen smoothly across desktop viewports.
    Figma Host Screen frame is 1444 x 1024 px = 90.25 x 64 rem (at 16px per rem).
-   :has() ensures this scaling only applies while the Host Screen is mounted. */
+   The stage itself fills 100vw x 100vh (min 1024x640) while HUD elements stay proportional. */
 html:has(#typebyte-host-screen) {
   font-size: clamp(10px, min(calc(100vw / 90.25), calc(100vh / 64)), 28px);
 }
@@ -13,25 +13,44 @@ html:has(#typebyte-host-screen) {
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 }
 
-/* Subtle dark scrim over boss arena backgrounds so HUD, lanes & player names stay crisp */
-.tb-boss-scrim {
-  background: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.45) 0%,
-    rgba(0, 0, 0, 0.22) 45%,
-    rgba(0, 0, 0, 0.58) 100%
-  );
+.tb-host-font-jersey25 {
+  font-family: "Jersey 25", monospace;
 }
 
-/* Slanted boss name centered cleanly above the 10-bar HP gauge */
+/* Layered boss arena background: solid Figma base color + translucent background image */
+#tb-host-stage {
+  background-color: var(--tb-boss-bg-base, #303030);
+}
+
+#tb-boss-bg {
+  opacity: var(--tb-boss-bg-opacity, 1);
+  transition: opacity 250ms ease;
+}
+
+/* 1-second slow fade-in from pure black transition */
+#tb-host-stage.tb-host-stage--fade-init {
+  opacity: 0;
+}
+
+#tb-host-stage.tb-host-stage--fade-in {
+  opacity: 1;
+  transition: opacity 1000ms ease;
+}
+
+/* Unified rotated Boss HUD wrapper so Boss Name and 10-bar HP Gauge stay strictly parallel */
+.tb-boss-hud-slanted {
+  transform: rotate(-6deg);
+  transform-origin: left center;
+}
+
 .tb-boss-name-slanted {
-  transform: rotate(-5.25deg) skewX(-14.25deg);
+  transform: skewX(-14deg);
   transform-origin: center bottom;
 }
 
 .tb-hp-shell {
-  transform: rotate(-6deg) skewX(-19.26deg);
-  transform-origin: left center;
+  transform: skewX(-19.26deg);
+  transform-origin: center center;
 }
 
 .tb-hp-bar {
@@ -128,6 +147,38 @@ html:has(#typebyte-host-screen) {
 
 .tb-player-disconnected {
   opacity: 0.55;
+}
+
+/* Boss-themed Host Results UI (Figma 179:361 / 183:697 / 183:792) */
+.tb-results-row-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: var(--tb-boss-color, #4E1A6D);
+  border: 2px solid rgba(0, 0, 0, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.tb-results-row-card.is-first {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px #facc15, 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.tb-results-action-btn {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: var(--tb-boss-color, #4E1A6D);
+  border: 2px solid #000000;
+  box-shadow: -0.25rem 0.25rem 0 rgba(0, 0, 0, 0.85);
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.tb-results-action-btn:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.tb-results-action-btn--secondary {
+  background-color: rgba(20, 20, 24, 0.88);
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.75);
 }
 
 /* Host Escape confirmation modal (independent of rem scaling so it works in Lobby & Host Screen) */

@@ -1,5 +1,6 @@
 import { mountWaitingScreen } from "../../../games/typebyte/player/waiting.js";
 import { mountPlayerScreen } from "../../../games/typebyte/player/player-screen.js";
+import { createTypeByteAudio } from "../../../games/typebyte/shared/audio.js";
 
 function initializeTypebyteWaiting() {
     const joinWrapper = document.querySelector(".page-wrapper");
@@ -9,6 +10,8 @@ function initializeTypebyteWaiting() {
     if (!joinWrapper || !waitingContainer) {
         return;
     }
+
+    const playerAudio = createTypeByteAudio();
 
     let activeSession = null;
     let waitingController = null;
@@ -46,6 +49,9 @@ function initializeTypebyteWaiting() {
         }
 
         clearPendingPlayerTimers();
+        playerAudio.stop("playerLoop");
+        playerAudio.stop("countdown");
+        playerAudio.stop("defeat");
 
         if (playerScreenController) {
             playerScreenController.destroy();
@@ -99,6 +105,7 @@ function initializeTypebyteWaiting() {
                 : null,
             challenge: initialChallenge,
             onSubmit(typed) {
+                playerAudio.playSfx("attack", { volume: 0.8 });
                 document.dispatchEvent(
                     new CustomEvent("typebyte:submit-code", {
                         detail: {
@@ -107,6 +114,13 @@ function initializeTypebyteWaiting() {
                         },
                     })
                 );
+            },
+            onHpLoss() {
+                playerAudio.playSfx("hpLoss", { volume: 0.9 });
+            },
+            onDefeated() {
+                playerAudio.stop("playerLoop");
+                playerAudio.playSfx("defeat", { volume: 0.9 });
             },
         });
 
@@ -121,13 +135,19 @@ function initializeTypebyteWaiting() {
             : payload.cooldownRemainingSeconds;
 
         if (payload.phase === "FINISHED" && payload.outcome) {
-            playerScreenController.showResults(payload.outcome, payload.results || [], activeSession.playerId);
+            playerScreenController.showResults(payload.outcome);
+        } else if (payload.phase === "INTRO") {
+            playerScreenController.setIntroWaiting(true);
         } else if (typeof cooldownSeconds === "number" && cooldownSeconds > 0) {
             playerScreenController.setCooldown(cooldownSeconds);
+            playerAudio.playSfx("countdown", { volume: 0.85 });
         } else if (payload.waitingForNextTurn) {
             playerScreenController.setWaitingForNextTurn(true);
         } else {
             playerScreenController.focusInput();
+            if (!isDefeated) {
+                playerAudio.playLoop("playerLoop", 0.5);
+            }
         }
     }
 
@@ -140,6 +160,8 @@ function initializeTypebyteWaiting() {
 
         activeSession = session;
         clearPendingPlayerTimers();
+        playerAudio.stopAll();
+        playerAudio.unlock();
 
         if (playerScreenController) {
             playerScreenController.destroy();
@@ -154,6 +176,7 @@ function initializeTypebyteWaiting() {
             playerName: session.playerName,
             role:       session.role,
             onLanguageSelect(language) {
+                playerAudio.unlock();
                 document.dispatchEvent(
                     new CustomEvent("typebyte:select-language", {
                         detail: {
@@ -164,6 +187,7 @@ function initializeTypebyteWaiting() {
                 );
             },
             onStartGame(language) {
+                playerAudio.unlock();
                 document.dispatchEvent(
                     new CustomEvent("codebox:start-game-request", {
                         detail: {
@@ -200,6 +224,7 @@ function initializeTypebyteWaiting() {
             return;
         }
 
+        playerAudio.unlock();
         activeSession = {
             roomCode:   payload.roomCode,
             gameMode:   payload.gameMode,
@@ -209,6 +234,21 @@ function initializeTypebyteWaiting() {
         };
 
         mountActivePlayerScreen(payload);
+    });
+
+    document.addEventListener("typebyte:cooldown-start", (event) => {
+        if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
+            return;
+        }
+        const detail = event.detail || {};
+        playerScreenController.setIntroWaiting(false);
+        if (typeof detail.cooldownSeconds === "number" && detail.cooldownSeconds > 0) {
+            playerScreenController.setCooldown(detail.cooldownSeconds);
+        }
+        if (typeof detail.timerRemainingSeconds === "number") {
+            playerScreenController.setTimer(detail.timerRemainingSeconds);
+        }
+        playerAudio.playSfx("countdown", { volume: 0.85 });
     });
 
     document.addEventListener("typebyte:cooldown-tick", (event) => {
@@ -226,9 +266,13 @@ function initializeTypebyteWaiting() {
             return;
         }
         const detail = event.detail || {};
+        playerScreenController.setIntroWaiting(false);
         playerScreenController.setCooldown(0);
         if (typeof detail.timerRemainingSeconds === "number") {
             playerScreenController.setTimer(detail.timerRemainingSeconds);
+        }
+        if (!playerScreenController.isDefeated()) {
+            playerAudio.playLoop("playerLoop", 0.5);
         }
     });
 
@@ -265,6 +309,9 @@ function initializeTypebyteWaiting() {
             playerScreenController.setChallenge(detail.challenge.syntax);
         }
         playerScreenController.focusInput();
+        if (!playerScreenController.isDefeated()) {
+            playerAudio.playLoop("playerLoop", 0.5);
+        }
     });
 
     document.addEventListener("typebyte:player-attack", (event) => {
@@ -301,20 +348,22 @@ function initializeTypebyteWaiting() {
         }
         const detail = event.detail || {};
         const outcome = detail.outcome || {};
-        const results = Array.isArray(detail.results) ? detail.results : [];
-        const ownPlayerId = activeSession ? activeSession.playerId : null;
+
+        // Stop player background loop immediately on match end
+        playerAudio.stop("playerLoop");
 
         // Let the final dramatic attack finish animating before revealing the Results overlay
         const settleDelayMs = outcome.reason === "ALL_PLAYERS_DEFEATED" ? 2800 : 1200;
         schedulePlayerAction(() => {
             if (playerScreenController) {
-                playerScreenController.showResults(outcome, results, ownPlayerId);
+                playerScreenController.showResults(outcome);
             }
         }, settleDelayMs);
     });
 
     document.addEventListener("codebox:room-closed", () => {
         clearPendingPlayerTimers();
+        playerAudio.stopAll();
         if (playerScreenController) {
             playerScreenController.destroy();
             playerScreenController = null;
