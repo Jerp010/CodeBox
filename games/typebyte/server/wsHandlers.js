@@ -440,16 +440,22 @@ function handleIntroComplete(room, ws, getRoom) {
  * @param {any} room
  * @param {any} ws
  * @param {string} typed
+ * @param {string | null | undefined} challengeId
  * @param {(roomCode: string) => any} getRoom
  */
-function handleSubmitCode(room, ws, typed, getRoom) {
+function handleSubmitCode(room, ws, typed, challengeId, getRoom) {
     if (!room)                        throw new Error("ROOM_NOT_FOUND");
     if (room.gameMode !== "TypeByte") throw new Error("INVALID_GAME_MODE");
 
     const player = findRoomPlayerByConnection(room, ws);
     if (!player) throw new Error("PLAYER_NOT_FOUND");
 
-    const result = typebyteSession.handleSubmission(room.roomCode, player.playerId, typed);
+    const result = typebyteSession.handleSubmission(
+        room.roomCode,
+        player.playerId,
+        typed,
+        challengeId
+    );
 
     if (result.kind === "player_attack") {
         sendJson(room.creatorConnection, {

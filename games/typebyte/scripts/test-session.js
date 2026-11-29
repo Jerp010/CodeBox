@@ -59,7 +59,7 @@ test("createSession picks a boss, assigns boss-specialty challenges, and starts 
     assert.equal(p2.currentChallenge.bossId, "bug-beast");
 
     // Input is locked during cooldown
-    const blocked = handleSubmission("TEST01", "p1", p1.currentChallenge.syntax);
+    const blocked = handleSubmission("TEST01", "p1", p1.currentChallenge.syntax, p1.currentChallenge.id);
     assert.equal(blocked.kind, "ignored");
     assert.equal(blocked.reason, "COOLDOWN_ACTIVE");
 
@@ -110,9 +110,9 @@ test("correct submission (including extra spaces) damages boss, escalates phases
 
     // 1 player -> 8 HP -> thresholds at 6 (75%, P2), 4 (50%, P3 MEDIUM), 2 (25%, P4 HARD), 0 (WIN)
     for (let i = 0; i < BOSS_HEALTH_PER_PLAYER; i++) {
-        const prompt = session.players.get("p1").currentChallenge.syntax;
-        const typed = i === 0 ? `  ${prompt}  ` : prompt;
-        lastResult = handleSubmission("TEST03", "p1", typed);
+        const challenge = session.players.get("p1").currentChallenge;
+        const typed = i === 0 ? `  ${challenge.syntax}  ` : challenge.syntax;
+        lastResult = handleSubmission("TEST03", "p1", typed, challenge.id);
         assert.equal(lastResult.kind, "player_attack");
         assert.equal(lastResult.verdict, SUBMISSION_VERDICT.MATCH);
         if (lastResult.phaseChanged) {
@@ -163,7 +163,12 @@ test("3-tier submission: INCORRECT_INPUT deals reduced damage and SYNTAX_ERROR /
     };
 
     // 1. INCORRECT_INPUT (valid structure, wrong number literal 9 instead of 5)
-    const wrongVal = handleSubmission("TEST04", "p1", "for (int i = 0; i < 9; i++) System.out.println(i);");
+    const wrongVal = handleSubmission(
+        "TEST04",
+        "p1",
+        "for (int i = 0; i < 9; i++) System.out.println(i);",
+        player.currentChallenge.id
+    );
     assert.equal(wrongVal.kind, "boss_attack");
     assert.equal(wrongVal.verdict, SUBMISSION_VERDICT.INCORRECT_INPUT);
     assert.equal(wrongVal.attackText, "INCORRECT_INPUT!");
@@ -182,7 +187,12 @@ test("3-tier submission: INCORRECT_INPUT deals reduced damage and SYNTAX_ERROR /
         bossId: "syntax-slime",
     };
     const hpBeforeSemi = player.health;
-    const noSemi = handleSubmission("TEST04", "p1", "for (int i = 0; i < 5; i++) System.out.println(i)");
+    const noSemi = handleSubmission(
+        "TEST04",
+        "p1",
+        "for (int i = 0; i < 5; i++) System.out.println(i)",
+        player.currentChallenge.id
+    );
     assert.equal(noSemi.kind, "boss_attack");
     assert.equal(noSemi.verdict, SUBMISSION_VERDICT.SYNTAX_ERROR);
     assert.equal(noSemi.attackText, "MISSING_SEMICOLON!");
@@ -205,8 +215,8 @@ test("repeating turn-end boss attack hits active players for reduced damage, idl
     );
 
     // p1 submits once this turn; p2 stays idle
-    const p1Prompt = session.players.get("p1").currentChallenge.syntax;
-    handleSubmission("TEST05", "p1", p1Prompt);
+    const p1Challenge = session.players.get("p1").currentChallenge;
+    handleSubmission("TEST05", "p1", p1Challenge.syntax, p1Challenge.id);
 
     const turnResult = await new Promise((resolve) => {
         startSessionTimer(
@@ -250,8 +260,8 @@ test("disconnected player waits until next turn starts on rejoin and preserves H
     );
 
     // p2 scores once, then disconnects
-    const p2Prompt = session.players.get("p2").currentChallenge.syntax;
-    handleSubmission("TEST06", "p2", p2Prompt);
+    const p2Challenge = session.players.get("p2").currentChallenge;
+    handleSubmission("TEST06", "p2", p2Challenge.syntax, p2Challenge.id);
     const savedScore = session.players.get("p2").score;
 
     const dc = markPlayerDisconnected("TEST06", "p2");
@@ -284,7 +294,7 @@ test("disconnected player waits until next turn starts on rejoin and preserves H
 });
 
 test("losing all connected player HP ends the match in LOSS", () => {
-    createSession(
+    const session = createSession(
         "TEST07",
         [{ playerId: "p1", playerName: "Lars", role: "lobby_host", language: "cpp" }],
         { bossIndex: 0, cooldownSeconds: 0 }
@@ -292,7 +302,8 @@ test("losing all connected player HP ends the match in LOSS", () => {
 
     let result = null;
     for (let i = 0; i < 20; i++) {
-        result = handleSubmission("TEST07", "p1", "bad syntax");
+        const challenge = session.players.get("p1").currentChallenge;
+        result = handleSubmission("TEST07", "p1", "bad syntax", challenge.id);
         if (result.gameOver) {
             break;
         }
@@ -382,8 +393,8 @@ test("startInIntro locks input in INTRO phase until beginSessionCooldown transit
 
     assert.equal(session.phase, "INTRO");
 
-    const prompt = session.players.get("p1").currentChallenge.syntax;
-    const blocked = handleSubmission("TEST09", "p1", prompt);
+    const challenge = session.players.get("p1").currentChallenge;
+    const blocked = handleSubmission("TEST09", "p1", challenge.syntax, challenge.id);
     assert.equal(blocked.kind, "ignored");
     assert.equal(blocked.reason, "INTRO_ACTIVE");
 
@@ -411,4 +422,37 @@ test("startInIntro locks input in INTRO phase until beginSessionCooldown transit
     assert.equal(session.phase, "PLAYING");
 
     clearSession("TEST09");
+});
+
+test("handleSubmission ignores stale or missing challengeId without damaging the player", () => {
+    const session = createSession(
+        "TEST10",
+        [{ playerId: "p1", playerName: "Lars", role: "lobby_host", language: "python" }],
+        { bossIndex: 0, cooldownSeconds: 0 }
+    );
+
+    const player = session.players.get("p1");
+    const activeChallenge = player.currentChallenge;
+
+    // Mismatched challengeId is safely ignored
+    const staleResult = handleSubmission("TEST10", "p1", activeChallenge.syntax, "stale-challenge-id");
+    assert.equal(staleResult.kind, "ignored");
+    assert.equal(staleResult.reason, "STALE_CHALLENGE");
+    assert.equal(player.health, PLAYER_MAX_HEALTH);
+    assert.equal(player.submittedThisTurn, false);
+    assert.equal(player.currentChallenge.id, activeChallenge.id);
+
+    // Missing challengeId is also safely ignored
+    const missingIdResult = handleSubmission("TEST10", "p1", activeChallenge.syntax, undefined);
+    assert.equal(missingIdResult.kind, "ignored");
+    assert.equal(missingIdResult.reason, "STALE_CHALLENGE");
+    assert.equal(player.health, PLAYER_MAX_HEALTH);
+    assert.equal(player.submittedThisTurn, false);
+
+    // Matching challengeId succeeds
+    const validResult = handleSubmission("TEST10", "p1", activeChallenge.syntax, activeChallenge.id);
+    assert.equal(validResult.kind, "player_attack");
+    assert.equal(player.submittedThisTurn, true);
+
+    clearSession("TEST10");
 });

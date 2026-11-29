@@ -619,6 +619,7 @@ function startSessionTimer(roomCode, callbacks = {}, intervalMs = 1000) {
 /**
  * Evaluates a player's submitted code string against their active challenge
  * using 3-tier evaluation:
+ * - Stale/mismatched challengeId: ignored without damaging the player or counting as a turn submission.
  * - `MATCH`: damages boss (-1 HP), escalates phase at 75%/50%/25%, awards score.
  * - `INCORRECT_INPUT`: reduced boss counterattack ("INCORRECT_INPUT!"), -15 pts, retires prompt.
  * - `SYNTAX_ERROR`: full boss counterattack ("SYNTAX_ERROR!" / "MISSING_SEMICOLON!"), -30 pts, retires prompt.
@@ -626,8 +627,9 @@ function startSessionTimer(roomCode, callbacks = {}, intervalMs = 1000) {
  * @param {string} roomCode
  * @param {string} playerId
  * @param {string} typed
+ * @param {string | null | undefined} challengeId
  */
-function handleSubmission(roomCode, playerId, typed) {
+function handleSubmission(roomCode, playerId, typed, challengeId) {
     const session = sessions.get(roomCode);
     if (!session) {
         return { kind: "ignored", reason: "SESSION_NOT_FOUND" };
@@ -667,8 +669,12 @@ function handleSubmission(roomCode, playerId, typed) {
         return { kind: "ignored", reason: "PLAYER_DEFEATED" };
     }
 
-    player.submittedThisTurn = true;
     const submittedChallenge = player.currentChallenge;
+    if (typeof challengeId !== "string" || challengeId !== submittedChallenge.id) {
+        return { kind: "ignored", reason: "STALE_CHALLENGE" };
+    }
+
+    player.submittedThisTurn = true;
     const evaluation = evaluateSubmission(submittedChallenge, typed);
 
     if (evaluation.verdict === SUBMISSION_VERDICT.MATCH) {

@@ -16,6 +16,8 @@ function initializeTypebyteWaiting() {
     let activeSession = null;
     let waitingController = null;
     let playerScreenController = null;
+    /** @type {string | null} */
+    let currentChallengeId = null;
     /** @type {{ status?: string, reason?: string } | null} */
     let queuedGameOverOutcome = null;
     let gameOverRevealed = false;
@@ -106,6 +108,9 @@ function initializeTypebyteWaiting() {
         waitingContainer.innerHTML = "";
         waitingController = null;
 
+        currentChallengeId = payload.challenge && typeof payload.challenge.id === "string"
+            ? payload.challenge.id
+            : null;
         const initialChallenge = payload.challenge && typeof payload.challenge.syntax === "string"
             ? payload.challenge.syntax
             : (payload.waitingForNextTurn ? "" : "waiting for challenge...");
@@ -126,6 +131,7 @@ function initializeTypebyteWaiting() {
                         detail: {
                             roomCode: activeSession.roomCode,
                             typed: typed,
+                            challengeId: currentChallengeId,
                         },
                     })
                 );
@@ -180,6 +186,7 @@ function initializeTypebyteWaiting() {
         }
 
         activeSession = session;
+        currentChallengeId = null;
         clearPendingPlayerTimers();
         playerAudio.stopAll();
         playerAudio.unlock();
@@ -313,7 +320,12 @@ function initializeTypebyteWaiting() {
         }
         const detail = event.detail || {};
         if (detail.challenge && typeof detail.challenge.syntax === "string") {
+            currentChallengeId = typeof detail.challenge.id === "string"
+                ? detail.challenge.id
+                : null;
             playerScreenController.setChallenge(detail.challenge.syntax);
+        } else {
+            currentChallengeId = null;
         }
     });
 
@@ -327,7 +339,12 @@ function initializeTypebyteWaiting() {
             playerScreenController.setTimer(detail.timerRemainingSeconds);
         }
         if (detail.challenge && typeof detail.challenge.syntax === "string") {
+            currentChallengeId = typeof detail.challenge.id === "string"
+                ? detail.challenge.id
+                : null;
             playerScreenController.setChallenge(detail.challenge.syntax);
+        } else {
+            currentChallengeId = null;
         }
         playerScreenController.focusInput();
         if (!playerScreenController.isDefeated()) {
@@ -342,7 +359,12 @@ function initializeTypebyteWaiting() {
         const detail = event.detail || {};
         playerScreenController.triggerPlayerAttack(detail.syntax);
         if (detail.nextChallenge && typeof detail.nextChallenge.syntax === "string") {
+            currentChallengeId = typeof detail.nextChallenge.id === "string"
+                ? detail.nextChallenge.id
+                : null;
             playerScreenController.setChallenge(detail.nextChallenge.syntax);
+        } else {
+            currentChallengeId = null;
         }
     });
 
@@ -354,6 +376,9 @@ function initializeTypebyteWaiting() {
         const detail = event.detail || {};
 
         if (detail.nextChallenge && typeof detail.nextChallenge.syntax === "string") {
+            currentChallengeId = typeof detail.nextChallenge.id === "string"
+                ? detail.nextChallenge.id
+                : null;
             playerScreenController.setChallenge(detail.nextChallenge.syntax);
         }
 
@@ -367,6 +392,7 @@ function initializeTypebyteWaiting() {
         if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
             return;
         }
+        currentChallengeId = null;
         const detail = event.detail || {};
         const outcome = detail.outcome || {};
         queuedGameOverOutcome = outcome;
@@ -406,6 +432,7 @@ function initializeTypebyteWaiting() {
         }
         waitingController = null;
         activeSession = null;
+        currentChallengeId = null;
 
         waitingContainer.hidden = true;
         waitingContainer.innerHTML = "";

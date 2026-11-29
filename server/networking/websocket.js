@@ -428,7 +428,13 @@ wss.on("connection", (ws) => {
               const code = typeof roomRequest.roomCode === "string"
                   ? roomRequest.roomCode.trim().toUpperCase()
                   : "";
-              typebyteWs.handleSubmitCode(getRoom(code), ws, roomRequest.typed, getRoom);
+              typebyteWs.handleSubmitCode(
+                  getRoom(code),
+                  ws,
+                  roomRequest.typed,
+                  roomRequest.challengeId,
+                  getRoom
+              );
           }
 
           else if (roomRequest.type === "TYPEBYTE_BOSS_ATTACK_HANDOFF") {
