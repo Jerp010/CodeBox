@@ -165,6 +165,76 @@ function endRoom(roomCode, requesterConnection) {
     };
 }
 
+// [CodeBlock] Remove disconnected player in Lobby (with leader promotion) or mark disconnected mid-game
+function removePlayerByConnection(connection) {
+    for (const room of rooms.values()) {
+        const index = room.players.findIndex((p) => p.connection === connection);
+        if (index === -1) continue;
+
+        const player = room.players[index];
+        const inActiveGame = Boolean(
+            room.codeblockPhase && room.codeblockPhase !== "lobby"
+        );
+
+        if (inActiveGame) {
+            player.disconnected = true;
+            return {
+                room,
+                player,
+                removed: false,
+                inActiveGame: true,
+                promotedLeader: null,
+            };
+        }
+
+        room.players.splice(index, 1);
+
+        let promotedLeader = null;
+        if (player.role === "lobby_host") {
+            if (room.players.length > 0) {
+                promotedLeader = room.players[0];
+                promotedLeader.role = "lobby_host";
+                promotedLeader.ready = false;
+                room.lobbyHost = promotedLeader.playerId;
+            } else {
+                room.lobbyHost = null;
+            }
+        }
+
+        return {
+            room,
+            player,
+            removed: true,
+            inActiveGame: false,
+            promotedLeader,
+        };
+    }
+
+    return null;
+}
+
+// [CodeBlock] Close room and notify players if the Desktop Host disconnects unexpectedly
+function removeRoomByCreator(creatorConnection) {
+    for (const [roomCode, room] of rooms.entries()) {
+        if (room.creatorConnection !== creatorConnection) continue;
+
+        for (const player of room.players) {
+            if (player.connection && player.connection.readyState === 1) {
+                player.connection.send(JSON.stringify({
+                    type: "ROOM_CLOSED",
+                    message: "The host has ended this session."
+                }));
+                player.connection.close(1000, "Host disconnected");
+            }
+        }
+
+        rooms.delete(roomCode);
+        return room;
+    }
+
+    return null;
+}
+
 /**
  * Registry of per-mode disconnect handlers.
  *
@@ -230,6 +300,8 @@ module.exports = {
     getAllRooms,
     addPlayer,
     endRoom,
+    removePlayerByConnection,
+    removeRoomByCreator,
     registerDisconnectHandler,
     handleDisconnect, 
     startRoom,

@@ -67,8 +67,9 @@ function initializePlaceholderLobby() {
     document.addEventListener("codebox:room-created", (event) => {
         const room = event.detail;
 
-        if(room.gameMode === "TypeByte") {
-            return
+        // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
+        if (room?.gameMode === "CodeBlock" || room?.gameMode === "TypeByte") {
+            return;
         }
 
         console.log("Placeholder lobby received room:", room);
@@ -102,6 +103,11 @@ function initializePlaceholderLobby() {
     });
 
     document.addEventListener("codebox:player-joined", (event) => {
+        // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
+        if (window.codeboxRoom?.gameMode === "CodeBlock") {
+            return;
+        }
+
         if(lobby.hidden) {
             return;
         }
@@ -119,6 +125,26 @@ function initializePlaceholderLobby() {
         footer.textContent = update.players.length >= update.maxPlayers
             ? "Room is full!"
             : "Waiting for more players to join...";
+    });
+
+    // [CodeBlock] Keep non-CodeBlock placeholder lobby in sync when a player disconnects
+    document.addEventListener("codebox:player-left", (event) => {
+        if (!window.codeboxRoom || window.codeboxRoom.gameMode === "CodeBlock") {
+            return;
+        }
+
+        const update = event.detail;
+        const players = Array.isArray(update.players) ? update.players : [];
+
+        renderPlayers(players, update.maxPlayers || window.codeboxRoom.maxPlayers || 8);
+        window.codeboxRoom.players = players;
+
+        const footer = document.querySelector("#placeholder-footer");
+        if (footer) {
+            footer.textContent = players.length >= (update.maxPlayers || window.codeboxRoom.maxPlayers || 8)
+                ? "Room is full!"
+                : "Waiting for more players to join...";
+        }
     });
 
     // Copy room code to clipboard
