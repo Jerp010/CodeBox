@@ -153,6 +153,38 @@ function initializeMainMenu() {
                 );
             }
 
+            if (response.type === "TYPEBYTE_COOLDOWN_TICK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:cooldown-tick", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_ROUND_START") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:round-start", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_PLAYER_DISCONNECTED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-disconnected", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_PLAYER_REJOINED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-rejoined", {
+                        detail: response
+                    })
+                );
+            }
+
             if (response.type === "TYPEBYTE_GAME_OVER") {
                 document.dispatchEvent(
                     new CustomEvent("typebyte:game-over", {
@@ -307,6 +339,31 @@ function initializeMainMenu() {
         ws.send(JSON.stringify({
             type: "START_GAME",
             roomCode: event.detail.roomCode
+        }));
+    });
+
+    // [TypeByte] Notify server when Host lane boss attack hits the player icon
+    document.addEventListener("typebyte:boss-attack-handoff", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode, attackId } = event.detail || {};
+        if (!roomCode || !attackId) return;
+
+        ws.send(JSON.stringify({
+            type: "TYPEBYTE_BOSS_ATTACK_HANDOFF",
+            roomCode,
+            attackId
+        }));
+    });
+
+    // [TypeByte] Host requests a fresh boss rematch from the Results screen
+    document.addEventListener("typebyte:play-again-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode } = event.detail || {};
+        if (!roomCode) return;
+
+        ws.send(JSON.stringify({
+            type: "TYPEBYTE_PLAY_AGAIN",
+            roomCode
         }));
     });
 }

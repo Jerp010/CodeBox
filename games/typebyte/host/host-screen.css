@@ -13,10 +13,20 @@ html:has(#typebyte-host-screen) {
   font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 }
 
-/* Slanted boss name & 10-bar HP gauge (matching Figma "Bug beast boss") */
+/* Subtle dark scrim over boss arena backgrounds so HUD, lanes & player names stay crisp */
+.tb-boss-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.45) 0%,
+    rgba(0, 0, 0, 0.22) 45%,
+    rgba(0, 0, 0, 0.58) 100%
+  );
+}
+
+/* Slanted boss name centered cleanly above the 10-bar HP gauge */
 .tb-boss-name-slanted {
   transform: rotate(-5.25deg) skewX(-14.25deg);
-  transform-origin: left bottom;
+  transform-origin: center bottom;
 }
 
 .tb-hp-shell {
@@ -31,6 +41,27 @@ html:has(#typebyte-host-screen) {
 
 .tb-boss-sprite {
   image-rendering: pixelated;
+}
+
+/* Top-center turn timer HUD pill */
+.tb-host-timer-pill.is-low {
+  border-color: rgba(239, 68, 68, 0.85);
+}
+
+.tb-host-timer-pill.is-low .tb-host-timer-value {
+  color: #ef4444;
+}
+
+/* Phase escalation callout banner */
+@keyframes tb-phase-pop {
+  0%   { opacity: 0; transform: translate(-50%, -0.5rem) scale(0.95); }
+  12%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  85%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -0.25rem) scale(0.98); }
+}
+
+.tb-phase-banner.is-visible {
+  animation: tb-phase-pop 2400ms ease forwards;
 }
 
 /* Attack lanes (SVG lines) */
@@ -48,31 +79,6 @@ html:has(#typebyte-host-screen) {
 .tb-attack-lane--boss {
   stroke: #ff4d6d;
   stroke-width: 3.5;
-}
-
-/* Flying syntax / boss attack text along a lane */
-.tb-attack-projectile {
-  position: absolute;
-  left: 0;
-  top: 0;
-  white-space: nowrap;
-  pointer-events: none;
-  font-family: "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1;
-  will-change: transform, opacity;
-}
-
-.tb-attack-projectile--player {
-  color: #ffffff;
-  text-shadow: 0 0 0.5rem rgba(74, 222, 128, 0.85), 0 0.125rem 0.25rem rgba(0, 0, 0, 0.85);
-}
-
-.tb-attack-projectile--boss {
-  color: #ff4d6d;
-  font-weight: 700;
-  text-shadow: 0 0 0.6rem rgba(255, 77, 109, 0.9), 0 0.125rem 0.25rem rgba(0, 0, 0, 0.9);
 }
 
 /* Per-character SVG text chipping along diagonal attack lanes */
@@ -95,7 +101,7 @@ html:has(#typebyte-host-screen) {
   filter: drop-shadow(0 0 7px rgba(239, 68, 68, 0.85)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95));
 }
 
-/* Impact animations & defeated player state */
+/* Impact animations & defeated / disconnected player states */
 @keyframes tb-hit-shake {
   0%   { transform: translate(0, 0); }
   20%  { transform: translate(-0.4rem, -0.15rem); }
@@ -107,7 +113,7 @@ html:has(#typebyte-host-screen) {
 
 .tb-boss-hit {
   animation: tb-hit-shake 320ms ease-out;
-  filter: brightness(1.35) drop-shadow(0 0 1.25rem rgba(74, 222, 128, 0.75));
+  filter: brightness(1.25) drop-shadow(0 0 1.25rem rgba(74, 222, 128, 0.75));
 }
 
 .tb-player-hit {
@@ -118,4 +124,79 @@ html:has(#typebyte-host-screen) {
 .tb-player-defeated {
   opacity: 0.35;
   filter: grayscale(1);
+}
+
+.tb-player-disconnected {
+  opacity: 0.55;
+}
+
+/* Host Escape confirmation modal (independent of rem scaling so it works in Lobby & Host Screen) */
+.tb-exit-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(3px);
+  font-family: "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.tb-exit-modal-card {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px 26px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: #232325;
+  color: #ffffff;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+}
+
+.tb-exit-modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.tb-exit-modal-body {
+  margin: 10px 0 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.tb-exit-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.tb-exit-btn {
+  padding: 9px 16px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.tb-exit-btn--secondary {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.tb-exit-btn--secondary:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.tb-exit-btn--danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.tb-exit-btn--danger:hover {
+  background-color: #ef4444;
 }
