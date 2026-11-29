@@ -26,9 +26,9 @@ test("formatAsciiRoomCode renders CS2ASX art case-insensitively", async () => {
     const { formatAsciiRoomCode } = await import(asciiFontUrl);
     const rendered = formatAsciiRoomCode("cs2asx");
     const expected = [
-        "▄████  ▄▄▄▄ █▀▀█▄ ▄███▄  ▄▄▄▄ ██  ██",
-        "██    ███▄▄  ▄██▀ ██▄██ ███▄▄  ████ ",
-        "▀████ ▄▄██▀ ███▄▄ ██ ██ ▄▄██▀ ██  ██",
+        "▄█████ ▄█████ ████▄  ▄████▄ ▄█████ ██  ██",
+        "██     ▀▀▀▄▄▄  ▄██▀  ██▄▄██ ▀▀▀▄▄▄  ████ ",
+        "▀█████ █████▀ ███▄▄  ██  ██ █████▀ ██  ██",
     ].join("\n");
 
     assert.equal(rendered, expected);
