@@ -16,7 +16,8 @@ const isLocalhost =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
 
-const wsUrl = "wss://gecko-uphold-timothy.ngrok-free.dev";
+const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+const wsUrl = `${wsProtocol}//${window.location.host}`;
 
 let ws;
 
@@ -111,23 +112,19 @@ joinForm.addEventListener("submit", (event) => {
 
 function handleServerResponse(response) {
 
-    if (response.type === "JOIN_SUCCESS") {
-        handleJoinSuccess(response);
+    switch(response.type) {
+        case "JOIN_SUCCESS":          handleJoinSuccess(response);         break;
+        case "JOIN_ERROR":            handleJoinError(response);           break;
+        case "ROOM_CLOSED":           handleRoomClosed(response);          break;
+        case "LANGUAGE_SELECTED":     handleLanguageSelected(response);    break;
+        case "LANGUAGE_ERROR":        handleLanguageError(response);       break;
+        case "GAME_STARTED":          handleGameStarted(response);         break;
+        case "START_GAME_ERROR":      handleStartGameError(response);      break;
+        case "TYPEBYTE_READY_STATUS": handleTypeByteReadyStatus(response); break;
     }
-
-    else if (response.type === "JOIN_ERROR") {
-        handleJoinError(response);
-    }
-
-    else if (response.type === "ROOM_CLOSED") {
-        handleRoomClosed(response);
-    }
-
 }
 
-
 /* JOIN SUCCESS */
-
 function handleJoinSuccess(response) {
 
     console.log("Successfully joined room:", response);
@@ -171,6 +168,36 @@ function handleJoinError(response) {
 
 }
 
+function handleLanguageSelected(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:language-selected", { detail: response })
+    );
+}
+
+function handleLanguageError(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:language-error", { detail: response })
+    );
+}
+
+function handleGameStarted(response) {
+    document.dispatchEvent(
+        new CustomEvent("codebox:game-started", { detail: response })
+    );
+}
+
+function handleStartGameError(response) {
+    document.dispatchEvent(
+        new CustomEvent("codebox:start-game-error", { detail: response })
+    );
+}
+
+function handleTypeByteReadyStatus(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:ready-status", { detail: response })
+    );
+}
+
 function handleRoomClosed(response) {
     console.log("Room closed:", response);
 
@@ -190,5 +217,29 @@ function handleRoomClosed(response) {
 function updateStatus(message) {
     joinStatus.textContent = message;
 }
+
+// ==== for Typebyte only ====
+document.addEventListener("typebyte:select-language", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:     "SELECT_LANGUAGE",
+        roomCode: event.detail.roomCode,
+        language: event.detail.language,
+    }));
+});
+
+document.addEventListener("codebox:start-game-request", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:    "START_GAME",
+        roomCode: event.detail.roomCode,
+    }));
+});
 
 connectToServer();

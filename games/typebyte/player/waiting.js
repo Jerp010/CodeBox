@@ -20,6 +20,7 @@ export function mountWaitingScreen(container, options = {}) {
     /** @type {string | null} */
     let selectedLanguage = null;
     let startRequested  = false;
+    let allPlayersReady = false;
 
     container.innerHTML = "";
 
@@ -82,7 +83,7 @@ export function mountWaitingScreen(container, options = {}) {
         startForm.addEventListener("submit", (event) => {
             event.preventDefault();
 
-            if(!selectedLanguage || startRequested || !startInput) {
+            if(!selectedLanguage || !allPlayersReady || startRequested || !startInput) {
                 return;
             }
 
@@ -167,6 +168,28 @@ export function mountWaitingScreen(container, options = {}) {
     }
 
     /**
+     * Updates the start input only if all players have selected a language.
+     */
+    function updateStartInput() {
+        if(!isLobbyHost || !startInput) {
+            return;
+        }
+
+        const canStart = Boolean(selectedLanguage) && allPlayersReady && !startRequested;
+        startInput.disabled = !canStart;
+
+        if(startRequested) {
+            return;
+        }
+
+        if(selectedLanguage && !allPlayersReady) {
+            setStatus("waiting for other players...");
+        } else if(canStart) {
+            setStatus("");
+        }
+    }
+
+    /**
      * Selects a programming language and updates the header, border, and controls 
      *
      * @param {string} language 
@@ -199,8 +222,7 @@ export function mountWaitingScreen(container, options = {}) {
         name.textContent  = formatPlayerName(playerName, lang);
 
         if(isLobbyHost && startInput) {
-            startInput.disabled = false;
-            setStatus("");
+            updateStartInput();
         } else {
             prompt.textContent = "waiting for host to start...";
             setStatus("");
@@ -220,5 +242,18 @@ export function mountWaitingScreen(container, options = {}) {
     return {
         getLanguage: () => selectedLanguage,
         selectLanguage,
-    }
+        /** @param {boolean} ready */ 
+        setAllReady(ready) {
+            allPlayersReady = Boolean(ready);
+            updateStartInput();
+        },
+        /** @param {string} [errorMessage] */
+        resetStart(errorMessage) {
+            startRequested = false;
+            updateStartInput();
+            if(errorMessage) {
+                setStatus(errorMessage, "is-error");
+            }
+        },
+    };
 }
