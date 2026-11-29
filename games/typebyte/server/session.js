@@ -223,6 +223,7 @@ function startSessionTimer(roomCode, callbacks = {}, intervalMs = 1000) {
 /**
  * Evaluates a player's submitted code string against their active challenge.
  *
+ * - Stale/mismatched challengeId: ignored without damaging the player.
  * - Correct: damages boss, advances boss / checks win, assigns next challenge.
  * - Wrong:   boss counterattacks player, checks team loss, and moves the player
  *            onto a fresh challenge (so missed prompts become greyed-out past history).
@@ -230,8 +231,9 @@ function startSessionTimer(roomCode, callbacks = {}, intervalMs = 1000) {
  * @param {string} roomCode
  * @param {string} playerId
  * @param {string} typed
+ * @param {string | null | undefined} challengeId
  */
-function handleSubmission(roomCode, playerId, typed) {
+function handleSubmission(roomCode, playerId, typed, challengeId) {
     const session = sessions.get(roomCode);
     if (!session) {
         return { kind: "ignored", reason: "SESSION_NOT_FOUND" };
@@ -252,6 +254,10 @@ function handleSubmission(roomCode, playerId, typed) {
     }
 
     const submittedChallenge = player.currentChallenge;
+    if (typeof challengeId !== "string" || challengeId !== submittedChallenge.id) {
+        return { kind: "ignored", reason: "STALE_CHALLENGE" };
+    }
+
     const isCorrect = isCorrectSubmission(submittedChallenge, typed);
 
     if (isCorrect) {

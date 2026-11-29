@@ -798,8 +798,9 @@ document.addEventListener("typebyte:submit-code", (event) => {
     }
 
     ws.send(JSON.stringify({
-        type:     "TYPEBYTE_SUBMIT_CODE",
-        roomCode: event.detail.roomCode,
-        typed:    event.detail.typed,
+        type:        "TYPEBYTE_SUBMIT_CODE",
+        roomCode:    event.detail.roomCode,
+        typed:       event.detail.typed,
+        challengeId: event.detail.challengeId,
     }));
 });

@@ -13,6 +13,8 @@ function initializeTypebyteWaiting() {
     let activeSession = null;
     let waitingController = null;
     let playerScreenController = null;
+    /** @type {string | null} */
+    let currentChallengeId = null;
     /** @type {number[]} */
     let pendingPlayerTimers = [];
 
@@ -42,6 +44,7 @@ function initializeTypebyteWaiting() {
         }
 
         activeSession = session;
+        currentChallengeId = null;
         clearPendingPlayerTimers();
 
         if (playerScreenController) {
@@ -118,6 +121,9 @@ function initializeTypebyteWaiting() {
         waitingContainer.innerHTML = "";
         waitingController = null;
 
+        currentChallengeId = payload.challenge && typeof payload.challenge.id === "string"
+            ? payload.challenge.id
+            : null;
         const initialChallenge = payload.challenge && typeof payload.challenge.syntax === "string"
             ? payload.challenge.syntax
             : "waiting for challenge...";
@@ -137,6 +143,7 @@ function initializeTypebyteWaiting() {
                         detail: {
                             roomCode: activeSession.roomCode,
                             typed: typed,
+                            challengeId: currentChallengeId,
                         }
                     })
                 );
@@ -164,7 +171,12 @@ function initializeTypebyteWaiting() {
         const detail = event.detail || {};
         playerScreenController.triggerPlayerAttack(detail.syntax);
         if (detail.nextChallenge && typeof detail.nextChallenge.syntax === "string") {
+            currentChallengeId = typeof detail.nextChallenge.id === "string"
+                ? detail.nextChallenge.id
+                : null;
             playerScreenController.setChallenge(detail.nextChallenge.syntax);
+        } else {
+            currentChallengeId = null;
         }
     });
 
@@ -177,7 +189,12 @@ function initializeTypebyteWaiting() {
 
         // Immediately retire the missed prompt (past words grey out, next word is active white)
         if (detail.nextChallenge && typeof detail.nextChallenge.syntax === "string") {
+            currentChallengeId = typeof detail.nextChallenge.id === "string"
+                ? detail.nextChallenge.id
+                : null;
             playerScreenController.setChallenge(detail.nextChallenge.syntax);
+        } else {
+            currentChallengeId = null;
         }
 
         // Start sliding red boss text into the phone right when it collides with the player on Host Screen
@@ -201,7 +218,12 @@ function initializeTypebyteWaiting() {
             playerScreenController.setTimer(detail.timerRemainingSeconds);
         }
         if (detail.challenge && typeof detail.challenge.syntax === "string") {
+            currentChallengeId = typeof detail.challenge.id === "string"
+                ? detail.challenge.id
+                : null;
             playerScreenController.setChallenge(detail.challenge.syntax);
+        } else {
+            currentChallengeId = null;
         }
     });
 
@@ -209,6 +231,7 @@ function initializeTypebyteWaiting() {
         if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
             return;
         }
+        currentChallengeId = null;
         const outcome = event.detail?.outcome || {};
         const isWin = outcome.status === "WIN";
         const message = isWin

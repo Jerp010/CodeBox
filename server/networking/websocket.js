@@ -500,7 +500,8 @@ wss.on("connection", (ws) => {
               const result = typebyteSession.handleSubmission(
                   room.roomCode,
                   player.playerId,
-                  roomRequest.typed
+                  roomRequest.typed,
+                  roomRequest.challengeId
               );
 
               if (result.kind === "player_attack") {
