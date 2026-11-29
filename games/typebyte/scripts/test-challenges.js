@@ -32,7 +32,7 @@ test("does not repeat a challenge until pool is empty", () => {
 });
 
 test("throw on unsupported language", () => {
-    for(const language of ["cobol", "lua", "cpp"]) {
+    for(const language of ["cobol", "lua", "ruby"]) {
         assert.throws( 
             () => getChallenge(language, "HARD"),
             new RegExp(`Unsupported language: "${language}"`),

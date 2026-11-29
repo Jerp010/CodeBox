@@ -145,6 +145,46 @@ function initializeMainMenu() {
                 );
             }
 
+            if (response.type === "TYPEBYTE_PLAYER_ATTACK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-attack", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_BOSS_ATTACK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:boss-attack", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_NEXT_BOSS") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:next-boss", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_TIMER_TICK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:timer-tick", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_GAME_OVER") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:game-over", {
+                        detail: response
+                    })
+                );
+            }
+
         } catch (error) {
             // Handle non-JSON messages, such as the welcome message
             console.log("Server message:", event.data);

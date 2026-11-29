@@ -251,6 +251,11 @@ function handleServerResponse(response) {
         case "GAME_STARTED":            handleGameStarted(response);           break;
         case "START_GAME_ERROR":        handleStartGameError(response);        break;
         case "TYPEBYTE_READY_STATUS":   handleTypeByteReadyStatus(response);   break;
+        case "TYPEBYTE_PLAYER_ATTACK":  dispatchTypeByteEvent("typebyte:player-attack", response); break;
+        case "TYPEBYTE_BOSS_ATTACK":    dispatchTypeByteEvent("typebyte:boss-attack", response);   break;
+        case "TYPEBYTE_NEXT_BOSS":      dispatchTypeByteEvent("typebyte:next-boss", response);     break;
+        case "TYPEBYTE_TIMER_TICK":     dispatchTypeByteEvent("typebyte:timer-tick", response);    break;
+        case "TYPEBYTE_GAME_OVER":      dispatchTypeByteEvent("typebyte:game-over", response);     break;
         case "REJOIN_ERROR":            handleRejoinError();                   break;
         case "PLAYER_JOINED":
         case "PLAYER_LEFT":
@@ -477,6 +482,12 @@ function handleTypeByteReadyStatus(response) {
     );
 }
 
+function dispatchTypeByteEvent(eventName, response) {
+    document.dispatchEvent(
+        new CustomEvent(eventName, { detail: response })
+    );
+}
+
 function handleRoomClosed(response) {
     console.log("Room closed:", response);
 
@@ -484,10 +495,13 @@ function handleRoomClosed(response) {
     activePlayerSession = null;
     browserLobby.hidden = true;
 
-    // [CodeBlock] Clear active match storage, unmount Player Lobby, and return to join screen status
+    // [CodeBlock & TypeByte] Clear active match storage, unmount Player UIs, and return to join screen status
     clearActiveMatchSession();
     pendingCodeBlockPhase = null;
     closeCodeBlockPlayerLobby();
+    document.dispatchEvent(
+        new CustomEvent("codebox:room-closed", { detail: response })
+    );
 
     updateStatus(
         response.message || "The host has ended this session."
@@ -778,5 +792,18 @@ document.addEventListener("codebox:start-game-request", (event) => {
     ws.send(JSON.stringify({
         type:    "START_GAME",
         roomCode: event.detail.roomCode,
+    }));
+});
+
+document.addEventListener("typebyte:submit-code", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:        "TYPEBYTE_SUBMIT_CODE",
+        roomCode:    event.detail.roomCode,
+        typed:       event.detail.typed,
+        challengeId: event.detail.challengeId,
     }));
 });

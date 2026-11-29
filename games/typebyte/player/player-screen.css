@@ -1,0 +1,355 @@
+@import url("https://fonts.googleapis.com/css2?family=Cascadia+Mono:wght@400&family=Inter:wght@400&family=JetBrains+Mono:wght@400;600&display=swap");
+
+#player-screen-typbyt[hidden] {
+    display: none;
+}
+
+/* Desktop players see a pure black backdrop outside the mobile max-width frame */
+body:has(#typebyte-player-screen) {
+    margin: 0;
+    background-color: #000000;
+}
+
+#typebyte-player-screen {
+    --tb-bg: #303030;
+    --tb-terminal-bg: #1c1c1d;
+    --tb-track-color: #000000;
+    --tb-player-attack-color: #ffffff;
+    --tb-boss-attack-color: #ef4444;
+    --tb-timer-color: #d4dc48;
+    --tb-timer-low-color: #ef4444;
+
+    width: 100%;
+    max-width: 420px;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding-top: 7px;
+    background-color: var(--tb-bg);
+    color: #ffffff;
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    box-sizing: border-box;
+    overflow-x: hidden;
+}
+
+#typebyte-player-screen *,
+#typebyte-player-screen *::before,
+#typebyte-player-screen *::after {
+    box-sizing: border-box;
+}
+
+/*
+ * ==========================================
+ *   Top player name bar (from waiting UI)
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-header {
+    width: 100%;
+    height: 42px;
+    padding: 0 16px;
+    background-color: var(--tb-bg);
+    border-top: 1px solid #ffffff;
+    border-bottom: 1px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+#typebyte-player-screen .tb-play-header-icon {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+#typebyte-player-screen .tb-play-header-icon[hidden] {
+    display: none;
+}
+
+#typebyte-player-screen .tb-play-player-name {
+    margin: 0;
+    font-family: "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: -0.25px;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/*
+ * ==========================================
+ *   Centered 360px playfield stage
+ *   Stays in the top ~460px above phone keyboard
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-stage-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+#typebyte-player-screen .tb-play-stage {
+    position: relative;
+    width: 360px;
+    height: 406px;
+    flex-shrink: 0;
+}
+
+@media (max-width: 359px) {
+    #typebyte-player-screen .tb-play-stage {
+        transform: scale(calc(100vw / 360px));
+        transform-origin: top center;
+    }
+}
+
+/*
+ * ==========================================
+ *   SVG circuit attack tracks & sliding text
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-tracks {
+    position: absolute;
+    inset: 0;
+    width: 360px;
+    height: 406px;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 3;
+}
+
+#typebyte-player-screen .tb-track-base {
+    fill: none;
+    stroke: var(--tb-track-color);
+    stroke-width: 2;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+}
+
+#typebyte-player-screen .tb-rail-char {
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    text-anchor: middle;
+    dominant-baseline: central;
+    user-select: none;
+}
+
+#typebyte-player-screen .tb-rail-char--player {
+    fill: var(--tb-player-attack-color);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+}
+
+#typebyte-player-screen .tb-rail-char--boss {
+    fill: var(--tb-boss-attack-color);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+}
+
+/*
+ * ==========================================
+ *   Top-left countdown timer
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-timer {
+    position: absolute;
+    left: 20px;
+    top: 14px;
+    margin: 0;
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.5px;
+    color: var(--tb-timer-color);
+    user-select: none;
+    z-index: 2;
+}
+
+#typebyte-player-screen .tb-play-timer.is-low {
+    color: var(--tb-timer-low-color);
+}
+
+#typebyte-player-screen .tb-play-timer[hidden] {
+    display: none;
+}
+
+/*
+ * ==========================================
+ *   Left column: HP label + 10-bar vertical gauge
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-hp {
+    position: absolute;
+    left: 13px;
+    top: 87px;
+    width: 25px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    z-index: 2;
+}
+
+#typebyte-player-screen .tb-play-hp-label {
+    margin: 0 0 7px;
+    height: 17px;
+    font-family: "JetBrains Mono", "Cascadia Mono", monospace;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 17px;
+    color: #ffffff;
+    text-align: center;
+}
+
+#typebyte-player-screen .tb-play-hp-shell {
+    width: 25px;
+    height: 216px;
+    padding: 3px;
+    border: 1px solid #ffffff;
+    background-color: var(--tb-bg);
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 3px;
+    transition: border-color 180ms ease;
+}
+
+#typebyte-player-screen .tb-play-hp-bar {
+    flex: 1 1 0;
+    width: 100%;
+    background-color: #ffffff;
+    transition: opacity 240ms ease;
+}
+
+@keyframes tb-play-hit-shake {
+    0%   { transform: translate(0, 0); }
+    20%  { transform: translate(-3px, -1px); }
+    40%  { transform: translate(3px, 1px); }
+    60%  { transform: translate(-2px, 1px); }
+    80%  { transform: translate(2px, -1px); }
+    100% { transform: translate(0, 0); }
+}
+
+#typebyte-player-screen .tb-play-hp.is-hit {
+    animation: tb-play-hit-shake 340ms ease-out;
+}
+
+#typebyte-player-screen .tb-play-hp.is-hit .tb-play-hp-shell {
+    border-color: var(--tb-boss-attack-color);
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.75);
+}
+
+#typebyte-player-screen .tb-play-hp.is-defeated {
+    opacity: 0.45;
+}
+
+#typebyte-player-screen .tb-play-hp.is-defeated .tb-play-hp-label {
+    color: #f87171;
+}
+
+/*
+ * ==========================================
+ *   Black terminal hint screen (#1c1c1d)
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-terminal {
+    position: absolute;
+    left: 50px;
+    top: 111px;
+    width: 279px;
+    height: 216px;
+    padding: 10px 8px;
+    background-color: var(--tb-terminal-bg);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    z-index: 1;
+}
+
+#typebyte-player-screen .tb-term-lines {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#typebyte-player-screen .tb-term-line {
+    margin: 0;
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: #ffffff;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#typebyte-player-screen .tb-term-line--history {
+    color: rgba(255, 255, 255, 0.48);
+}
+
+#typebyte-player-screen .tb-term-line--system {
+    color: #f87171;
+}
+
+#typebyte-player-screen .tb-term-prefix {
+    color: rgba(255, 255, 255, 0.7);
+    user-select: none;
+}
+
+/*
+ * ==========================================
+ *   Outlined Input box with notched "Input" label
+ * ==========================================
+ */
+#typebyte-player-screen .tb-play-input-form {
+    position: absolute;
+    left: 13px;
+    top: 348.5px;
+    width: 333px;
+    height: 50.5px;
+    border: 1px solid #ffffff;
+    background-color: var(--tb-bg);
+    z-index: 2;
+}
+
+#typebyte-player-screen .tb-play-input-form.is-defeated {
+    opacity: 0.5;
+}
+
+#typebyte-player-screen .tb-play-input-label {
+    position: absolute;
+    top: -8px;
+    left: 17px;
+    padding: 0 6px;
+    background-color: var(--tb-bg);
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 14px;
+    color: #ffffff;
+    pointer-events: none;
+}
+
+#typebyte-player-screen .tb-play-input {
+    width: 100%;
+    height: 100%;
+    padding: 0 14px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #ffffff;
+    caret-color: #ffffff;
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    font-size: 20px;
+    font-weight: 400;
+    line-height: normal;
+}
+
+#typebyte-player-screen .tb-play-input::placeholder {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+#typebyte-player-screen .tb-play-input:disabled {
+    cursor: not-allowed;
+}

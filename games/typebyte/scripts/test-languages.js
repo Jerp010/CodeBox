@@ -22,8 +22,8 @@ test("setPlayerLanguage accepts a supported language and lowercase it", () => {
 test("setPlayerLanguage rejects unsupported language", () => {
     const player = createPlayer("p1", "Jeff");
     assert.throws(
-        () => setPlayerLanguage(player, "cpp", false),
-        /Unsupported language: "cpp"/,
+        () => setPlayerLanguage(player, "ruby", false),
+        /Unsupported language: "ruby"/,
     );
     assert.equal(player.language, LANGUAGES[0]); // unchanged after failed change
 });
