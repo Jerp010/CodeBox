@@ -8,6 +8,7 @@
  *   spriteUrl: string,
  *   damagedUrl: string,
  *   bgUrl: string,
+ *   spriteScale: number,
  *   theme: {
  *     color: string,
  *     bgBaseColor: string,
@@ -17,9 +18,10 @@
  */
 export const BOSS_ASSETS = {
     "syntax-slime": {
-        spriteUrl:  new URL("../assets/syntax-slime.gif", import.meta.url).href,
-        damagedUrl: new URL("../assets/syntax-slime-damaged.gif", import.meta.url).href,
-        bgUrl:      new URL("../assets/syntax-slime-bg.png", import.meta.url).href,
+        spriteUrl:   new URL("../assets/syntax-slime.gif", import.meta.url).href,
+        damagedUrl:  new URL("../assets/syntax-slime-damaged.gif", import.meta.url).href,
+        bgUrl:       new URL("../assets/syntax-slime-bg.png", import.meta.url).href,
+        spriteScale: 1.45,
         theme: {
             color:          "#14480D",
             bgBaseColor:    "#052C05",
@@ -27,9 +29,10 @@ export const BOSS_ASSETS = {
         },
     },
     "bug-beast": {
-        spriteUrl:  new URL("../assets/bug-beast.gif", import.meta.url).href,
-        damagedUrl: new URL("../assets/bug-beast-damaged.gif", import.meta.url).href,
-        bgUrl:      new URL("../assets/bug-beast-bg.png", import.meta.url).href,
+        spriteUrl:   new URL("../assets/bug-beast.gif", import.meta.url).href,
+        damagedUrl:  new URL("../assets/bug-beast-damaged.gif", import.meta.url).href,
+        bgUrl:       new URL("../assets/bug-beast-bg.png", import.meta.url).href,
+        spriteScale: 1.25,
         theme: {
             color:          "#4E1A6D",
             bgBaseColor:    "#3A2E46",
@@ -37,9 +40,10 @@ export const BOSS_ASSETS = {
         },
     },
     "runtime-reaper": {
-        spriteUrl:  new URL("../assets/runtime-reaper.gif", import.meta.url).href,
-        damagedUrl: new URL("../assets/runtime-reaper-damaged.gif", import.meta.url).href,
-        bgUrl:      new URL("../assets/runtime-reaper-bg.png", import.meta.url).href,
+        spriteUrl:   new URL("../assets/runtime-reaper.gif", import.meta.url).href,
+        damagedUrl:  new URL("../assets/runtime-reaper-damaged.gif", import.meta.url).href,
+        bgUrl:       new URL("../assets/runtime-reaper-bg.png", import.meta.url).href,
+        spriteScale: 1,
         theme: {
             color:          "#772529",
             bgBaseColor:    "#0A0101",
@@ -56,6 +60,7 @@ export const BOSS_ASSETS = {
  *   spriteUrl: string,
  *   damagedUrl: string,
  *   bgUrl: string,
+ *   spriteScale: number,
  *   theme: {
  *     color: string,
  *     bgBaseColor: string,

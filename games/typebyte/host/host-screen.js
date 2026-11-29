@@ -567,6 +567,7 @@ export function setBossHealth(container, health, maxHealth) {
  *   imageUrl?: string | null,
  *   damagedUrl?: string | null,
  *   bgUrl?: string | null,
+ *   spriteScale?: number,
  *   health?: number,
  *   maxHealth?: number
  * }} boss
@@ -591,18 +592,22 @@ export function setBoss(container, boss) {
 
     const theme = assets && assets.theme ? assets.theme : DEFAULT_BOSS_THEME;
     state.bossTheme = { ...theme };
+    const spriteScale = typeof safeBoss.spriteScale === "number" && safeBoss.spriteScale > 0
+        ? safeBoss.spriteScale
+        : (assets && typeof assets.spriteScale === "number" ? assets.spriteScale : 1);
 
     const nameEl = container.querySelector("#tb-boss-name");
     if (nameEl) {
         nameEl.textContent = state.bossName;
     }
 
-    // Apply boss theme color to room-code ASCII text and layered stage background
+    // Apply boss theme color to room-code ASCII text, sprite scale, and layered stage background
     const stageEl = /** @type {HTMLElement | null} */ (container.querySelector("#tb-host-stage"));
     if (stageEl) {
         stageEl.style.setProperty("--tb-boss-color", theme.color);
         stageEl.style.setProperty("--tb-boss-bg-base", theme.bgBaseColor);
         stageEl.style.setProperty("--tb-boss-bg-opacity", String(theme.bgImageOpacity));
+        stageEl.style.setProperty("--tb-boss-sprite-scale", String(spriteScale));
     }
 
     // Resolve sprite URL: explicit imageUrl (including null to force placeholder) wins over lookup.

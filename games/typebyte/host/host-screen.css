@@ -60,6 +60,8 @@ html:has(#typebyte-host-screen) {
 
 .tb-boss-sprite {
   image-rendering: pixelated;
+  transform: scale(var(--tb-boss-sprite-scale, 1));
+  transform-origin: center center;
 }
 
 /* Top-center turn timer HUD pill */
