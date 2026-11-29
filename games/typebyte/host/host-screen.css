@@ -75,6 +75,26 @@ html:has(#typebyte-host-screen) {
   text-shadow: 0 0 0.6rem rgba(255, 77, 109, 0.9), 0 0.125rem 0.25rem rgba(0, 0, 0, 0.9);
 }
 
+/* Per-character SVG text chipping along diagonal attack lanes */
+.tb-host-lane-char {
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  user-select: none;
+}
+
+.tb-host-lane-char--player {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.75)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
+}
+
+.tb-host-lane-char--boss {
+  fill: #ef4444;
+  filter: drop-shadow(0 0 7px rgba(239, 68, 68, 0.85)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95));
+}
+
 /* Impact animations & defeated player state */
 @keyframes tb-hit-shake {
   0%   { transform: translate(0, 0); }

@@ -14,6 +14,11 @@ const DEFAULT_ROOM_CODE = "CS2ASX";
 const DEFAULT_BOSS_NAME = "BUG BEAST";
 const DEFAULT_BOSS_ATTACK_TEXT = "SYNTAX_ERROR!";
 
+// === Host attack animation speed controls (ms to travel from one end of a lane to the other) ===
+const HOST_PLAYER_ATTACK_TRAVEL_MS = 900; // player code chipping up into the boss
+const HOST_BOSS_ATTACK_TRAVEL_MS   = 950; // boss counterattack flying down to player icon
+const HOST_CHAR_STEP_PX            = 12;  // character spacing along diagonal SVG lane
+
 // Uniform Y positions so every player box and its attack line end line up cleanly.
 const PLAYER_BOX_WIDTH = 116;
 const PLAYER_BOX_Y = 890;
@@ -176,7 +181,8 @@ function pulseClass(element, className, durationMs) {
 }
 
 /**
- * Spawns and animates a rotated text projectile along a player's attack lane.
+ * Spawns and animates characters one-by-one along a player's diagonal SVG lane
+ * so words emerge cleanly out of the sender and chip into the target.
  *
  * @param {Element} container
  * @param {number} slotIndex
@@ -185,62 +191,103 @@ function pulseClass(element, className, durationMs) {
  * @param {() => void} [onArrive]
  */
 function animateLaneProjectile(container, slotIndex, text, direction, onArrive) {
-    const layer = container.querySelector("#tb-attack-layer");
+    const charsLayer = container.querySelector("#tb-host-attack-chars-layer");
     const slot = SLOT_POSITIONS[slotIndex];
-    if (!layer || !slot) {
+    if (!charsLayer || !slot) {
         return;
     }
 
-    const fromX = direction === "player" ? slot.x1 : slot.x2;
-    const fromY = (direction === "player" ? slot.y1 : slot.y2) - LINE_BOSS_Y;
-    const toX   = direction === "player" ? slot.x2 : slot.x1;
-    const toY   = (direction === "player" ? slot.y2 : slot.y1) - LINE_BOSS_Y;
+    const isPlayer = direction === "player";
+    const startX = isPlayer ? slot.x1 : slot.x2;
+    const startY = isPlayer ? slot.y1 : slot.y2;
+    const endX   = isPlayer ? slot.x2 : slot.x1;
+    const endY   = isPlayer ? slot.y2 : slot.y1;
 
-    const angleDeg = getLaneTextAngleDeg(slot);
-    const durationMs = 850;
-
-    const projectile = document.createElement("span");
-    projectile.className = `tb-attack-projectile ${
-        direction === "player" ? "tb-attack-projectile--player" : "tb-attack-projectile--boss"
-    }`;
-    projectile.textContent = text;
-    layer.appendChild(projectile);
-
-    flashLane(container, slotIndex, direction, durationMs);
-
-    const startTransform = `translate(${pxToRem(fromX)}, ${pxToRem(fromY)}) rotate(${angleDeg}deg) translate(-50%, -115%)`;
-    const endTransform   = `translate(${pxToRem(toX)}, ${pxToRem(toY)}) rotate(${angleDeg}deg) translate(-50%, -115%)`;
-
-    if (typeof projectile.animate === "function") {
-        const animation = projectile.animate(
-            [
-                { transform: startTransform, opacity: 0 },
-                { transform: startTransform, opacity: 1, offset: 0.12 },
-                { transform: endTransform,   opacity: 1, offset: 0.88 },
-                { transform: endTransform,   opacity: 0 },
-            ],
-            {
-                duration: durationMs,
-                easing: "cubic-bezier(0.22, 0.61, 0.36, 1)",
-                fill: "forwards",
-            }
-        );
-
-        animation.addEventListener("finish", () => {
-            projectile.remove();
-            if (typeof onArrive === "function") {
-                onArrive();
-            }
-        });
-    } else {
-        projectile.style.transform = endTransform;
-        window.setTimeout(() => {
-            projectile.remove();
-            if (typeof onArrive === "function") {
-                onArrive();
-            }
-        }, durationMs);
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const laneLength = Math.hypot(dx, dy);
+    if (laneLength <= 0) {
+        return;
     }
+
+    const ux = dx / laneLength;
+    const uy = dy / laneLength;
+    const angleDeg = getLaneTextAngleDeg(slot);
+
+    // Keep character order reading left-to-right on both left and right halves of the fan.
+    const leadingIsLastChar = isPlayer ? (slot.x1 <= slot.x2) : (slot.x1 > slot.x2);
+
+    const chars = Array.from(text);
+    const charCount = chars.length;
+    const textSpanPx = Math.max(HOST_CHAR_STEP_PX, (charCount - 1) * HOST_CHAR_STEP_PX);
+    const totalTravelPx = laneLength + textSpanPx + HOST_CHAR_STEP_PX;
+
+    const headTravelMs = isPlayer ? HOST_PLAYER_ATTACK_TRAVEL_MS : HOST_BOSS_ATTACK_TRAVEL_MS;
+    const speedPxPerMs = laneLength / headTravelMs;
+    const totalDurationMs = totalTravelPx / speedPxPerMs;
+
+    const svgNs = "http://www.w3.org/2000/svg";
+    const group = document.createElementNS(svgNs, "g");
+    const charClass = isPlayer
+        ? "tb-host-lane-char tb-host-lane-char--player"
+        : "tb-host-lane-char tb-host-lane-char--boss";
+
+    /** @type {SVGTextElement[]} */
+    const charNodes = [];
+    for (let i = 0; i < charCount; i++) {
+        const node = document.createElementNS(svgNs, "text");
+        node.setAttribute("class", charClass);
+        node.setAttribute("opacity", "0");
+        node.textContent = chars[i];
+        group.appendChild(node);
+        charNodes.push(node);
+    }
+
+    charsLayer.appendChild(group);
+    flashLane(container, slotIndex, direction, Math.round(totalDurationMs));
+
+    const startTime = performance.now();
+    let arrivedFired = false;
+
+    /** @param {number} now */
+    function step(now) {
+        if (!group.isConnected) {
+            return;
+        }
+
+        const elapsed = now - startTime;
+        const headDist = Math.min(totalTravelPx, elapsed * speedPxPerMs);
+
+        for (let i = 0; i < charCount; i++) {
+            const offsetIndex = leadingIsLastChar ? (charCount - 1 - i) : i;
+            const d = headDist - offsetIndex * HOST_CHAR_STEP_PX;
+            const node = charNodes[i];
+
+            if (d < 0 || d > laneLength) {
+                node.setAttribute("opacity", "0");
+            } else {
+                const x = startX + ux * d;
+                const y = startY + uy * d;
+                node.setAttribute("transform", `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${angleDeg.toFixed(1)})`);
+                node.setAttribute("opacity", "1");
+            }
+        }
+
+        if (!arrivedFired && headDist >= laneLength) {
+            arrivedFired = true;
+            if (typeof onArrive === "function") {
+                onArrive();
+            }
+        }
+
+        if (headDist < totalTravelPx) {
+            window.requestAnimationFrame(step);
+        } else {
+            group.remove();
+        }
+    }
+
+    window.requestAnimationFrame(step);
 }
 
 // ---------- public API ----------
@@ -425,13 +472,34 @@ export function renderPlayers(container, players) {
 }
 
 /**
- * Animates a player's submitted code syntax traveling up their line toward the boss.
+ * Marks a single player slot defeated (dimmed/grayscale) without rebuilding all lanes.
+ *
+ * @param {Element} container
+ * @param {string} playerId
+ * @param {boolean} defeated
+ */
+export function setPlayerDefeated(container, playerId, defeated) {
+    const state = getHostState(container);
+    const slotIndex = state.slotByPlayerId.get(String(playerId));
+    if (slotIndex === undefined) {
+        return;
+    }
+
+    const playerSlot = container.querySelector(`[data-player-slot="${slotIndex}"]`);
+    if (playerSlot) {
+        playerSlot.classList.toggle("tb-player-defeated", Boolean(defeated));
+    }
+}
+
+/**
+ * Animates a player's submitted code syntax chipping up their line toward the boss.
  *
  * @param {Element} container
  * @param {string} playerId
  * @param {string} codeSyntax
+ * @param {() => void} [onArrive]
  */
-export function triggerPlayerAttack(container, playerId, codeSyntax) {
+export function triggerPlayerAttack(container, playerId, codeSyntax, onArrive) {
     const state = getHostState(container);
     const slotIndex = state.slotByPlayerId.get(String(playerId));
     if (slotIndex === undefined) {
@@ -445,6 +513,9 @@ export function triggerPlayerAttack(container, playerId, codeSyntax) {
     animateLaneProjectile(container, slotIndex, text, "player", () => {
         const bossContainer = container.querySelector("#tb-boss-container");
         pulseClass(bossContainer, "tb-boss-hit", 340);
+        if (typeof onArrive === "function") {
+            onArrive();
+        }
     });
 }
 
@@ -454,8 +525,9 @@ export function triggerPlayerAttack(container, playerId, codeSyntax) {
  * @param {Element} container
  * @param {string} playerId
  * @param {string} [attackText]
+ * @param {() => void} [onArrive]
  */
-export function triggerBossAttack(container, playerId, attackText = DEFAULT_BOSS_ATTACK_TEXT) {
+export function triggerBossAttack(container, playerId, attackText = DEFAULT_BOSS_ATTACK_TEXT, onArrive) {
     const state = getHostState(container);
     const slotIndex = state.slotByPlayerId.get(String(playerId));
     if (slotIndex === undefined) {
@@ -469,6 +541,9 @@ export function triggerBossAttack(container, playerId, attackText = DEFAULT_BOSS
     animateLaneProjectile(container, slotIndex, text, "boss", () => {
         const playerSlot = container.querySelector(`[data-player-slot="${slotIndex}"]`);
         pulseClass(playerSlot, "tb-player-hit", 360);
+        if (typeof onArrive === "function") {
+            onArrive();
+        }
     });
 }
 
@@ -530,13 +605,14 @@ export function mountHostScreen(container, options = {}) {
           </div>
         </aside>
 
-        <!-- Attack Lanes SVG Overlay (lines from each active player to boss) -->
+        <!-- Attack Lanes SVG Overlay (lines + chipping characters from each active player to boss) -->
         <svg id="tb-attack-lines-svg"
-             class="pointer-events-none absolute inset-0 z-10 h-full w-full"
+             class="pointer-events-none absolute inset-0 z-30 h-full w-full"
              viewBox="0 0 ${STAGE_WIDTH} ${STAGE_HEIGHT}"
              preserveAspectRatio="none"
              aria-hidden="true">
           <g id="tb-attack-lines-group"></g>
+          <g id="tb-host-attack-chars-layer"></g>
         </svg>
 
         <!-- Animated Code Syntax & Boss Attack Projectile Overlay (clipped to lane band) -->

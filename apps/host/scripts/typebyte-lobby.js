@@ -1,5 +1,12 @@
 import { mountLobby, renderPlayers } from "../../../games/typebyte/host/lobby.js";
-import { mountHostScreen } from "../../../games/typebyte/host/host-screen.js";
+import {
+    mountHostScreen,
+    setBoss,
+    setBossHealth,
+    setPlayerDefeated,
+    triggerPlayerAttack,
+    triggerBossAttack,
+} from "../../../games/typebyte/host/host-screen.js";
 
 function initializeTypeByteLobby() {
     const mainMenu = document.querySelector("#main-menu");
@@ -8,6 +15,27 @@ function initializeTypeByteLobby() {
 
     if(!mainMenu || !lobby || !hostScreen) {
         return;
+    }
+
+    /** @type {number[]} */
+    let pendingHostTimers = [];
+
+    function clearPendingHostTimers() {
+        for (let i = 0; i < pendingHostTimers.length; i++) {
+            window.clearTimeout(pendingHostTimers[i]);
+        }
+        pendingHostTimers = [];
+    }
+
+    /**
+     * @param {() => void} fn
+     * @param {number} delayMs
+     */
+    function scheduleHostAction(fn, delayMs) {
+        const id = window.setTimeout(() => {
+            fn();
+        }, Math.max(0, delayMs));
+        pendingHostTimers.push(id);
     }
 
     document.addEventListener("codebox:room-created", (event) => {
@@ -56,6 +84,7 @@ function initializeTypeByteLobby() {
             return;
         }
 
+        clearPendingHostTimers();
         lobby.hidden = true;
         lobby.innerHTML = "";
         hostScreen.hidden = true;
@@ -102,6 +131,65 @@ function initializeTypeByteLobby() {
             players,
         });
         hostScreen.hidden = false;
+    });
+
+    // Player attack: wait for the word to exit the top of the player's phone, then chip it up to the boss
+    document.addEventListener("typebyte:player-attack", (event) => {
+        if (hostScreen.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        }
+
+        const detail = event.detail || {};
+        const handoffDelayMs = typeof detail.handoffDelayMs === "number" ? detail.handoffDelayMs : 0;
+
+        scheduleHostAction(() => {
+            if (hostScreen.hidden) {
+                return;
+            }
+            triggerPlayerAttack(hostScreen, detail.playerId, detail.syntax, () => {
+                if (detail.boss && typeof detail.boss.health === "number") {
+                    setBossHealth(hostScreen, detail.boss.health, detail.boss.maxHealth);
+                }
+            });
+        }, handoffDelayMs);
+    });
+
+    // Boss counterattack: fire immediately down the player's lane on Host Screen
+    document.addEventListener("typebyte:boss-attack", (event) => {
+        if (hostScreen.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        }
+
+        const detail = event.detail || {};
+        triggerBossAttack(hostScreen, detail.playerId, detail.attackText, () => {
+            if (detail.defeated) {
+                setPlayerDefeated(hostScreen, detail.playerId, true);
+            }
+        });
+    });
+
+    // Advance to the next boss right after the lethal player attack finishes hitting
+    document.addEventListener("typebyte:next-boss", (event) => {
+        if (hostScreen.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        }
+
+        const detail = event.detail || {};
+        const delayMs = (typeof detail.handoffDelayMs === "number" ? detail.handoffDelayMs : 0) + 1000;
+
+        scheduleHostAction(() => {
+            if (hostScreen.hidden || !detail.boss) {
+                return;
+            }
+            setBoss(hostScreen, detail.boss);
+        }, delayMs);
+    });
+
+    document.addEventListener("typebyte:game-over", (event) => {
+        if (hostScreen.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+            return;
+        }
+        console.log("TypeByte game over:", event.detail);
     });
 }
 
