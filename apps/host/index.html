@@ -361,6 +361,15 @@
             <span>ROOM CODE</span>
             <strong id="altc4-room-code">------</strong>
           </div>
+          <div id="altc4-role-selection-status"
+            class="altc4-role-selection-status" hidden>
+            <strong>HOST IS SELECTING A ROLE</strong>
+            <div class="altc4-role-selection-countdown">
+              <output id="altc4-role-selection-countdown"
+                aria-label="Seconds remaining">10</output>
+              <span>SECONDS</span>
+            </div>
+          </div>
         </div>
 
         <div class="altc4-player-slot altc4-player-slot-left">
@@ -380,7 +389,10 @@
           >
           <span class="altc4-player-name"></span>
         </div>
+
       </section>
+      <section id="altc4-game-placeholder" class="altc4-game-placeholder"
+        aria-label="Alt+C4 game placeholder" hidden></section>
 
     <!-- CODEBLOCK LOBBY -->
     <section
@@ -497,6 +509,61 @@
         </div>
       </div>
     </section>
+
+    <dialog id="altc4-settings-dialog" class="altc4-settings-dialog"
+      aria-labelledby="altc4-settings-title">
+      <form id="altc4-settings-form">
+        <header class="altc4-settings-header">
+          <h2 id="altc4-settings-title">ALT+C4 CONFIGURATION</h2>
+          <button class="altc4-settings-close" type="button"
+            aria-label="Close settings">&times;</button>
+        </header>
+
+        <div class="altc4-settings-content">
+          <label class="altc4-setting-label" for="altc4-duration">
+            <span>Duration</span>
+            <output id="altc4-duration-value" for="altc4-duration">
+              5 minutes
+            </output>
+          </label>
+          <input id="altc4-duration" name="duration" type="range"
+            min="2" max="15" step="1" value="5">
+
+          <label class="altc4-setting-label" for="altc4-panels">
+            <span>Panels</span>
+            <output id="altc4-panels-value" for="altc4-panels">
+              3 panels
+            </output>
+          </label>
+          <input id="altc4-panels" name="panels" type="range"
+            min="3" max="5" step="1" value="3">
+
+          <fieldset class="altc4-language-options">
+            <legend>Language</legend>
+            <div class="altc4-language-choices">
+              <label>
+                <input type="radio" name="language" value="cpp" checked>
+                <span>C++</span>
+              </label>
+              <label>
+                <input type="radio" name="language" value="java">
+                <span>Java</span>
+              </label>
+              <label>
+                <input type="radio" name="language" value="python">
+                <span>Python</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <p id="altc4-settings-status" class="altc4-settings-status"
+            role="status" aria-live="polite"></p>
+          <button class="altc4-settings-apply" type="submit">
+            APPLY SETTINGS
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="/main.js"></script>
 

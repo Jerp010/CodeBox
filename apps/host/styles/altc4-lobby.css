@@ -24,6 +24,54 @@
   text-align: center;
 }
 
+.altc4-room-display.is-selecting-role {
+  width: min(80%, 75rem);
+}
+
+.altc4-role-selection-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  color: #d9d9d9;
+}
+
+.altc4-role-selection-status[hidden] {
+  display: none;
+}
+
+.altc4-role-selection-status > strong {
+  font-size: clamp(2rem, 4vw, 4.75rem);
+  line-height: 1.1;
+}
+
+.altc4-role-selection-countdown {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.altc4-role-selection-countdown output {
+  font-size: clamp(4rem, 8vw, 8rem);
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.altc4-role-selection-countdown span {
+  font-size: clamp(1.25rem, 2vw, 2rem);
+}
+
+.altc4-game-placeholder {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  background: #000;
+}
+
+.altc4-game-placeholder[hidden] {
+  display: none;
+}
+
 .altc4-room-title {
   font-size: 12rem;
   letter-spacing: 0.01em;
@@ -108,4 +156,169 @@
 
 .altc4-player-slot-right .altc4-player-name {
   rotate: 10deg;
+}
+
+.altc4-settings-close:focus-visible,
+.altc4-settings-apply:focus-visible {
+  outline: 4px solid #d5a91f;
+  outline-offset: 4px;
+}
+
+.altc4-settings-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(46rem, calc(100vw - 3rem));
+  max-height: calc(100vh - 3rem);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  overflow-y: auto;
+  border: 5px solid #263819;
+  border-radius: 1rem;
+  background: #f3eddb;
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 45%);
+  color: #263819;
+  font-family: Arial, sans-serif;
+}
+
+.altc4-settings-dialog::backdrop {
+  background: rgb(0 0 0 / 72%);
+  backdrop-filter: blur(3px);
+}
+
+.altc4-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: #263819;
+  color: #f3eddb;
+}
+
+.altc4-settings-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.altc4-settings-close {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border: 2px solid #f3eddb;
+  border-radius: 50%;
+  background: transparent;
+  color: #f3eddb;
+  cursor: pointer;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.altc4-settings-content {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+.altc4-setting-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.altc4-setting-label output {
+  color: #526a30;
+  font-variant-numeric: tabular-nums;
+}
+
+.altc4-settings-content input[type="range"] {
+  width: 100%;
+  margin: 0 0 0.75rem;
+  accent-color: #526a30;
+  cursor: pointer;
+}
+
+.altc4-language-options {
+  min-width: 0;
+  margin: 0.5rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.altc4-language-options legend {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.altc4-language-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.altc4-language-choices label {
+  position: relative;
+  cursor: pointer;
+}
+
+.altc4-language-choices input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.altc4-language-choices span {
+  display: grid;
+  min-height: 3.25rem;
+  place-items: center;
+  border: 2px solid #263819;
+  border-radius: 0.5rem;
+  background: #fffaf0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.altc4-language-choices input:checked + span {
+  background: #526a30;
+  color: #fff;
+}
+
+.altc4-language-choices input:focus-visible + span {
+  outline: 4px solid #d5a91f;
+  outline-offset: 3px;
+}
+
+.altc4-settings-status {
+  min-height: 1.2em;
+  margin: 0;
+  color: #8a2326;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.altc4-settings-apply {
+  min-height: 3.5rem;
+  margin-top: 0.5rem;
+  border: 3px solid #263819;
+  border-radius: 0.6rem;
+  background: #263819;
+  color: #f3eddb;
+  cursor: pointer;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 600px) {
+  .altc4-settings-content {
+    padding: 1rem;
+  }
 }

@@ -7,6 +7,14 @@ const http = require("http");
 const express = require("express");
 const path = require("path");
 
+function hasFullAltC4Room(room) {
+    const connectedPlayerCount = room.players.filter(player =>
+        player.connection && player.connection.readyState === 1
+    ).length;
+
+    return connectedPlayerCount === room.maxPlayers;
+}
+
 /* Creates the HTTP server */
 
 /* Initialize Express */
@@ -105,7 +113,143 @@ wss.on("connection", (ws) => {
                   }));
               }
 
+              if (room.gameMode === "AltC4" && player.role !== "lobby_host") {
+                  const browserHost = room.players.find(candidate =>
+                      candidate.role === "lobby_host"
+                  );
+
+                  if (
+                      browserHost &&
+                      browserHost.connection &&
+                      browserHost.connection.readyState === 1
+                  ) {
+                      browserHost.connection.send(JSON.stringify({
+                          type: "PLAYER_JOINED",
+                          roomCode: room.roomCode,
+                          players: players,
+                          playerCount: players.length,
+                          maxPlayers: room.maxPlayers
+                      }));
+                  }
+              }
+
               console.log("Player Joined:", response);
+          }
+
+          else if (roomRequest.type === "OPEN_ALT_C4_CONFIG") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+
+              if (!room) {
+                  throw new Error("ROOM_NOT_FOUND");
+              }
+              if (room.gameMode !== "AltC4") {
+                  throw new Error("INVALID_GAME_MODE");
+              }
+              if (room.status !== "waiting") {
+                  throw new Error("ROOM_NOT_WAITING");
+              }
+
+              const player = room.players.find(candidate =>
+                  candidate.connection === ws &&
+                  candidate.playerId === roomRequest.playerId
+              );
+
+              if (!player) {
+                  throw new Error("PLAYER_NOT_IN_ROOM");
+              }
+              if (player.role !== "lobby_host") {
+                  throw new Error("UNAUTHORIZED");
+              }
+              if (!hasFullAltC4Room(room)) {
+                  throw new Error("ROOM_NOT_FULL");
+              }
+              if (
+                  !room.creatorConnection ||
+                  room.creatorConnection.readyState !== 1
+              ) {
+                  throw new Error("HOST_UNAVAILABLE");
+              }
+
+              room.creatorConnection.send(JSON.stringify({
+                  type: "OPEN_ALT_C4_CONFIG",
+                  roomCode: room.roomCode,
+                  playerId: player.playerId
+              }));
+
+              ws.send(JSON.stringify({
+                  type: "ALT_C4_CONFIG_OPENED",
+                  roomCode: room.roomCode
+              }));
+          }
+
+          else if (roomRequest.type === "APPLY_ALT_C4_SETTINGS") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+
+              if (!room) {
+                  throw new Error("ROOM_NOT_FOUND");
+              }
+              if (room.creatorConnection !== ws) {
+                  throw new Error("UNAUTHORIZED");
+              }
+              if (room.gameMode !== "AltC4") {
+                  throw new Error("INVALID_GAME_MODE");
+              }
+              if (room.status !== "waiting") {
+                  throw new Error("ROOM_NOT_WAITING");
+              }
+              if (!hasFullAltC4Room(room)) {
+                  throw new Error("ROOM_NOT_FULL");
+              }
+
+              const settings = roomRequest.settings;
+              if (
+                  !settings ||
+                  typeof settings !== "object" ||
+                  Array.isArray(settings) ||
+                  !Number.isInteger(settings.durationMinutes) ||
+                  settings.durationMinutes < 2 ||
+                  settings.durationMinutes > 15 ||
+                  !Number.isInteger(settings.panels) ||
+                  settings.panels < 3 ||
+                  settings.panels > 5 ||
+                  !["cpp", "java", "python"].includes(settings.language)
+              ) {
+                  throw new Error("INVALID_SETTINGS");
+              }
+
+              const browserHost = room.players.find(player =>
+                  player.role === "lobby_host"
+              );
+              if (
+                  !browserHost ||
+                  !browserHost.connection ||
+                  browserHost.connection.readyState !== 1
+              ) {
+                  throw new Error("BROWSER_HOST_UNAVAILABLE");
+              }
+
+              const validatedSettings = {
+                  durationMinutes: settings.durationMinutes,
+                  panels: settings.panels,
+                  language: settings.language
+              };
+
+              browserHost.connection.send(JSON.stringify({
+                  type: "ALT_C4_SETTINGS_APPLIED",
+                  roomCode: room.roomCode,
+                  settings: validatedSettings
+              }));
+
+              ws.send(JSON.stringify({
+                  type: "ALT_C4_SETTINGS_SHARED",
+                  roomCode: room.roomCode
+              }));
           }
 
           else if (roomRequest.type === "END_ROOM") {
@@ -127,6 +271,12 @@ wss.on("connection", (ws) => {
           }
           else if (roomRequest?.type === "END_ROOM") {
               responseType = "ROOM_END_ERROR";
+          }
+          else if (roomRequest?.type === "OPEN_ALT_C4_CONFIG") {
+              responseType = "ALT_C4_CONFIG_ERROR";
+          }
+          else if (roomRequest?.type === "APPLY_ALT_C4_SETTINGS") {
+              responseType = "ALT_C4_SETTINGS_ERROR";
           }
 
           ws.send(JSON.stringify({

@@ -173,9 +173,29 @@
         <section id="browser-lobby-host-altc4"
             class="browser-lobby-screen browser-lobby-screen--host-altc4" hidden>
             <h1 class="browser-lobby-heading">YOU ARE THE HOST!</h1>
-            <button class="browser-lobby-start-game" type="button">
+            <button id="browser-altc4-start-game"
+                class="browser-lobby-start-game" type="button" disabled>
                 START GAME
             </button>
+            <p id="browser-altc4-status" class="browser-lobby-status"
+                role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="browser-lobby-altc4-role"
+            class="browser-lobby-screen browser-lobby-screen--host-altc4-role" hidden>
+            <h1 class="browser-lobby-heading">SELECT A ROLE</h1>
+            <p class="browser-lobby-role-instruction">
+                (THE OTHER WILL BE YOUR PARTNER'S)
+            </p>
+            <div class="browser-lobby-role-options" role="group"
+                aria-label="Choose your Alt+C4 role">
+                <button type="button" data-altc4-role="spec-holder"
+                    aria-pressed="false">SPEC HOLDER</button>
+                <button type="button" data-altc4-role="programmer"
+                    aria-pressed="false">PROGRAMMER</button>
+            </div>
+            <p id="browser-altc4-role-status" class="browser-lobby-status"
+                role="status" aria-live="polite"></p>
         </section>
     </div>
 

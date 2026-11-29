@@ -439,6 +439,52 @@ input {
     color: #fff;
 }
 
+.browser-lobby-screen--host-altc4-role {
+    padding-top: clamp(72px, 11vh, 100px);
+    background: #303a2b;
+    color: #fff;
+}
+
+.browser-lobby-screen--host-altc4-role .browser-lobby-heading {
+    font-size: clamp(24px, 6vw, 32px);
+}
+
+.browser-lobby-role-instruction {
+    margin-top: 14px;
+    font-size: clamp(14px, 3.8vw, 21px);
+    font-weight: 800;
+    text-align: center;
+}
+
+.browser-lobby-role-options {
+    display: grid;
+    width: min(100%, 414px);
+    gap: 18px;
+    margin-top: 56px;
+}
+
+.browser-lobby-role-options button {
+    min-height: 72px;
+    border: 4px solid #080808;
+    border-radius: 15px;
+    background: #fff;
+    color: #080808;
+    font-size: clamp(20px, 5.5vw, 32px);
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.browser-lobby-role-options button:focus-visible {
+    outline: 3px solid var(--cream);
+    outline-offset: 4px;
+}
+
+.browser-lobby-role-options button.is-selected {
+    border-color: #e5c34a;
+    background: var(--cream);
+    box-shadow: 0 0 0 3px #e5c34a;
+}
+
 .browser-lobby-screen--host-typebyte {
     padding-top: 70px;
     background: #303030;
@@ -466,8 +512,21 @@ input {
     font-weight: 800;
 }
 
+.browser-lobby-start-game:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
 .browser-lobby-screen--host-typebyte .browser-lobby-start-game {
     margin-top: 68px;
+}
+
+.browser-lobby-status {
+    min-height: 1.2em;
+    margin-top: 16px;
+    color: inherit;
+    font-size: 13px;
+    text-align: center;
 }
 
 @media (min-width: 600px) {
