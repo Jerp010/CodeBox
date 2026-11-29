@@ -12,11 +12,61 @@
   font-family: monospace;
 }
 
+.typebyte-player-list {
+  top: 20%;
+  left: 8%;
+  width: 19%;
+  font-family: "Jersey 10", monospace;
+  font-size: 2rem;
+}
+
 .typebyte-player-list ul {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 2.75rem;
   margin: 0;
   padding: 0;
+  line-height: 1;
   list-style: none;
+}
+
+.typebyte-player-list li.is-empty {
+  color: rgb(255 255 255 / 45%);
+}
+
+.typebyte-player-list li {
+  display: flex;
+  min-height: 1.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.typebyte-player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typebyte-player-status {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  border: 1px solid #151515;
+  border-radius: 50%;
+  background-color: #ffe500;
+  box-shadow: 0 0 2px rgb(0 0 0 / 65%);
+}
+
+.typebyte-player-status.is-online {
+  background-color: #18e000;
+}
+
+.typebyte-room-code {
+  top: 80%;
+  left: 30.5%;
+  font-family: "Jersey 10", monospace;
+  font-size: 8rem;
+  line-height: 1;
+  white-space: nowrap;
 }

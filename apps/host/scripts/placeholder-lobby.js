@@ -67,6 +67,14 @@ function initializePlaceholderLobby() {
     document.addEventListener("codebox:room-created", (event) => {
         const room = event.detail;
 
+        if (
+            room.gameMode === "CodeBlock" ||
+            room.gameMode === "TypeByte" ||
+            room.gameMode === "AltC4"
+        ) {
+            return;
+        }
+
         console.log("Placeholder lobby received room:", room);
 
         const gameMode = room.gameMode;
@@ -99,6 +107,14 @@ function initializePlaceholderLobby() {
 
         document.addEventListener("codebox:player-joined", (event) => {
         const update = event.detail;
+
+        if (
+            window.codeboxRoom?.gameMode === "CodeBlock" ||
+            window.codeboxRoom?.gameMode === "TypeByte" ||
+            window.codeboxRoom?.gameMode === "AltC4"
+        ) {
+            return;
+        }
 
         console.log("Player joined:", update);
 

@@ -19,7 +19,7 @@
   <body class="m-0 overflow-hidden">
 
     <div id="app" class="relative isolate w-full min-h-screen">
-      <div id="main-menu" hidden class="relative isolate w-full min-h-screen">
+      <div id="main-menu" class="relative isolate w-full min-h-screen">
       <!-- AMBIENT GAME BACKGROUND -->
       <div id="scene-background">
 
@@ -347,16 +347,40 @@
 
       <div id="lobby-typbyt" hidden class="typebyte-lobby relative isolate w-full min-h-screen">
         <aside class="typebyte-player-list" aria-label="Players">
-          <ul>
-            <li>Player 1</li>
-            <li>Player 2</li>
-            <li>Player 3</li>
-            <li>Player 4</li>
+          <ul id="typebyte-player-slots" aria-live="polite">
           </ul>
         </aside>
 
-        <span class="typebyte-room-code">ABC123</span>
+        <span id="typebyte-room-code" class="typebyte-room-code" aria-live="polite">------</span>
       </div>
+
+      <section id="lobby-altc4" hidden class="altc4-lobby relative isolate w-full min-h-screen">
+        <div class="altc4-room-display" aria-live="polite">
+          <strong id="altc4-room-title" class="altc4-room-title">ALT+C4</strong>
+          <div id="altc4-room-code-panel" class="altc4-room-code-panel" hidden>
+            <span>ROOM CODE</span>
+            <strong id="altc4-room-code">------</strong>
+          </div>
+        </div>
+
+        <div class="altc4-player-slot altc4-player-slot-left">
+          <img
+            class="altc4-player-image altc4-player-image-1"
+            src="./assets/images/player-offline.png"
+            alt="Player 1 is waiting to join"
+          >
+          <span class="altc4-player-name"></span>
+        </div>
+
+        <div class="altc4-player-slot altc4-player-slot-right">
+          <img
+            class="altc4-player-image altc4-player-image-2"
+            src="./assets/images/player-offline.png"
+            alt="Player 2 is waiting to join"
+          >
+          <span class="altc4-player-name"></span>
+        </div>
+      </section>
 
     <!-- CODEBLOCK LOBBY -->
     <section
@@ -364,18 +388,20 @@
       hidden class="codeblock-lobby relative isolate w-full min-h-screen overflow-hidden select-none bg-center bg-no-repeat bg-cover"
     >
       <div class="codeblock-lobby-art absolute top-1/2 left-1/2 w-[1920px] aspect-video -translate-x-1/2 -translate-y-1/2">
+        <strong id="codeblock-room-code" class="codeblock-room-code" aria-live="polite">------</strong>
+
         <div class="codeblock-player-grid absolute top-[32%] right-[5%] w-[60%] h-[60%] pointer-events-auto">
 
-          <!-- Top/Back Row (Jeff, Anson, Lars, Jhervis) -->
+          <!-- Top/Back Row -->
           <div class="iso-row row-top absolute top-0 left-[28%] z-[1] flex m-0 p-0">
             <div class="codeblock-player-slot relative w-[85px] h-[120px] shrink-0" style="--block-color: #C338F1;">
               <div class="iso-block relative w-[300px] h-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Jeff</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">J</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>
@@ -384,10 +410,10 @@
               <div class="iso-block relative w-[300px] h-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Anson</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">A</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>
@@ -396,10 +422,10 @@
               <div class="iso-block relative w-[300px] h-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Lars</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">L</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>
@@ -408,25 +434,25 @@
               <div class="iso-block relative w-[300px] h-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Jhervis</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">J</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Bottom/Front Row (Nathan, Josh, Amira, Lorraine) -->
+          <!-- Bottom/Front Row -->
           <div class="iso-row row-bottom absolute top-[32%] left-0 z-[2] flex m-0 p-0">
             <div class="codeblock-player-slot relative w-[85px] h-[120px] shrink-0" style="--block-color: #4ED519;">
               <div class="iso-block relative w-[300px] h-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Nathan</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">N</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>
@@ -435,10 +461,10 @@
               <div class="iso-block relative w-[300px] sh-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Josh</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">J</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>
@@ -447,10 +473,10 @@
               <div class="iso-block relative w-[300px] h-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Amira</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">A</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>
@@ -459,10 +485,10 @@
               <div class="iso-block relative w-[300px] h-[110px]">
                 <div class="face-top absolute top-[30px] left-0 z-[1] origin-top-left brightness-120"></div>
                 <div class="face-side absolute left-[66px] z-[2] flex items-center pl-[1.2rem] origin-top-left brightness-[1]">
-                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]">Lorraine</span>
+                  <span class="player-name text-[2rem] text-white tracking-[0.03em] whitespace-nowrap drop-shadow-[1px_1px_2px_rgba(0,0,0,0.25)]"></span>
                 </div>
                 <div class="face-front absolute top-[30px] left-0 z-[3] flex items-center justify-center bg-white origin-top-left shadow-[-3px_3px_6px_rgba(0,0,0,0.15)]">
-                  <span class="player-initial text-[6rem] leading-none">L</span>
+                  <span class="player-initial text-[6rem] leading-none"></span>
                 </div>
               </div>
             </div>

@@ -1,0 +1,111 @@
+.altc4-lobby {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-image: url("../assets/images/altc4-lobby-bg.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  color: #263819;
+  font-family: "Jersey 10", monospace;
+}
+
+.altc4-room-display {
+  position: absolute;
+  top: 33%;
+  left: 50%;
+  display: flex;
+  width: 34%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.altc4-room-title {
+  font-size: 12rem;
+  letter-spacing: 0.01em;
+  line-height: 0.5;
+  color: #D9D9D9;
+}
+
+.altc4-room-code-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.altc4-room-code-panel[hidden] {
+  display: none;
+}
+
+.altc4-room-code-panel span {
+  font-size: 3rem;
+  line-height: 0;
+}
+
+.altc4-room-code-panel strong {
+  font-size: 9rem;
+  letter-spacing: 0.08em;
+  line-height: 0.95;
+}
+
+.altc4-player-slot {
+  position: absolute;
+  top: 50%;
+  width: 19%;
+}
+
+.altc4-player-slot-left {
+  left: 2.3%;
+}
+
+.altc4-player-slot-right {
+  right: 4.3%;
+}
+
+.altc4-player-image-1{
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  rotate: -10deg;
+}
+
+.altc4-player-image-2{
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  rotate: 10deg;
+}
+
+.altc4-player-name {
+  position: absolute;
+  top: 40%;
+  left: 15%;
+  display: none;
+  width: 72%;
+  overflow: hidden;
+  color: #263819;
+  font-size: 3rem;
+  line-height: 1;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.altc4-player-slot.is-online .altc4-player-name {
+  display: block;
+}
+
+.altc4-player-slot-left .altc4-player-name {
+  rotate: -10deg;
+}
+
+.altc4-player-slot-right .altc4-player-name {
+  rotate: 10deg;
+}
