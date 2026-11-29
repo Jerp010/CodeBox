@@ -256,7 +256,7 @@ function handleDisconnect(ws) {
 }
 
 function startRoom(roomCode, requesterConnection) {
-    const code = typeof roomCode === "string" 
+    const code = typeof roomCode === "string"
                ? roomCode.trim().toUpperCase()
                : "";
 
@@ -293,7 +293,7 @@ function startRoom(roomCode, requesterConnection) {
     return room;
 }
 
-module.exports = { 
+module.exports = {
     generateRoomId,
     generateRoomCode,
     createRoom,
@@ -304,6 +304,6 @@ module.exports = {
     removePlayerByConnection,
     removeRoomByCreator,
     registerDisconnectHandler,
-    handleDisconnect, 
+    handleDisconnect,
     startRoom,
 };

@@ -282,7 +282,7 @@ export function renderPlayers(container, players, maxPlayers) {
     const list = Array.isArray(players) ? players : [];
 
     if(playerCount) {
-        playerCount.textContent = Number.isInteger(maxPlayers) 
+        playerCount.textContent = Number.isInteger(maxPlayers)
             ? `(${list.length}/${maxPlayers})`
             : "";
     }
@@ -319,7 +319,7 @@ export function renderPlayers(container, players, maxPlayers) {
 
         const name = document.createElement("span");
         name.className = "tb-font-jersey10 truncate text-[2rem] leading-none text-white";
-        name.textContent = formatPlayerName(player.playerName, player.language); 
+        name.textContent = formatPlayerName(player.playerName, player.language);
         left.appendChild(name);
 
         if (player.role === "lobby_host") {

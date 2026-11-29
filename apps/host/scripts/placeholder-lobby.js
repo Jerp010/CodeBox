@@ -68,7 +68,7 @@ function initializePlaceholderLobby() {
         const room = event.detail;
 
         // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
-        if (room?.gameMode === "CodeBlock" || room?.gameMode === "TypeByte") {
+        if (room?.gameMode === "CodeBlock" || room?.gameMode === "TypeByte" || room?.gameMode === "AltC4") {
             return;
         }
 
@@ -104,7 +104,7 @@ function initializePlaceholderLobby() {
 
     document.addEventListener("codebox:player-joined", (event) => {
         // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
-        if (window.codeboxRoom?.gameMode === "CodeBlock") {
+        if (["CodeBlock", "TypeByte", "AltC4"].includes(window.codeboxRoom?.gameMode)) {
             return;
         }
 
@@ -129,7 +129,7 @@ function initializePlaceholderLobby() {
 
     // [CodeBlock] Keep non-CodeBlock placeholder lobby in sync when a player disconnects
     document.addEventListener("codebox:player-left", (event) => {
-        if (!window.codeboxRoom || window.codeboxRoom.gameMode === "CodeBlock") {
+        if (!window.codeboxRoom || ["CodeBlock", "TypeByte", "AltC4"].includes(window.codeboxRoom.gameMode)) {
             return;
         }
 

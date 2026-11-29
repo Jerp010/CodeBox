@@ -78,6 +78,30 @@ function initializeMainMenu() {
                 );
             }
 
+            if (response.type === "OPEN_ALT_C4_CONFIG") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:open-altc4-config", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ALT_C4_SETTINGS_SHARED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:altc4-settings-shared", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ALT_C4_SETTINGS_ERROR") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:altc4-settings-error", {
+                        detail: response
+                    })
+                );
+            }
+
             if (response.type === "ROOM_ENDED") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:room-ended", {
@@ -95,7 +119,7 @@ function initializeMainMenu() {
                     })
                 );
             }
-        
+
             if (response.type === "PLAYER_LANGUAGE_UPDATED") {
                 document.dispatchEvent(
                     new CustomEvent("typebyte:player-language-updated", {
@@ -204,6 +228,43 @@ function initializeMainMenu() {
         } catch (error) {
             // Handle non-JSON messages, such as the welcome message
             console.log("Server message:", event.data);
+        }
+    });
+
+    document.addEventListener("codebox:apply-altc4-settings", (event) => {
+        const request = event.detail;
+
+        if (window.codeboxRoom?.gameMode !== "AltC4" ||
+            request.roomCode !== window.codeboxRoom.roomCode) return;
+
+        if (ws.readyState !== WebSocket.OPEN) {
+            document.dispatchEvent(
+                new CustomEvent("codebox:altc4-settings-error", {
+                    detail: {
+                        roomCode: request.roomCode,
+                        code: "HOST_CONNECTION_LOST"
+                    }
+                })
+            );
+            return;
+        }
+
+        try {
+            ws.send(JSON.stringify({
+                type: "APPLY_ALT_C4_SETTINGS",
+                roomCode: request.roomCode,
+                settings: request.settings
+            }));
+        } catch (error) {
+            console.error("Failed to send Alt+C4 settings:", error);
+            document.dispatchEvent(
+                new CustomEvent("codebox:altc4-settings-error", {
+                    detail: {
+                        roomCode: request.roomCode,
+                        code: "HOST_CONNECTION_LOST"
+                    }
+                })
+            );
         }
     });
 

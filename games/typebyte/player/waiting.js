@@ -4,7 +4,7 @@ import { LANGUAGE_EXTENSIONS, LANGUAGE_OPTIONS, formatPlayerName } from "../shar
 /**
  * Mounts the player waiting screen into the given container.
  *
- * @param {Element} container 
+ * @param {Element} container
  * @param {{
  *   playerName?:       string,
  *   role?:             string,
@@ -53,7 +53,7 @@ export function mountWaitingScreen(container, options = {}) {
     const prompt        = document.createElement("p");
     prompt.id           = "tb-wait-prompt";
     prompt.className    = "tb-wait-prompt";
-    prompt.textContent  = isLobbyHost 
+    prompt.textContent  = isLobbyHost
                         ? "type \u201cstart\u201d after choosing your language"
                         : "choose your language";
     body.appendChild(prompt);
@@ -102,7 +102,7 @@ export function mountWaitingScreen(container, options = {}) {
             }
         });
     }
-    
+
     // ----------- language selector --------------
     const langGroup     = document.createElement("div");
     langGroup.id        = "tb-wait-languages";
@@ -188,9 +188,9 @@ export function mountWaitingScreen(container, options = {}) {
     }
 
     /**
-     * Selects a programming language and updates the header, border, and controls 
+     * Selects a programming language and updates the header, border, and controls
      *
-     * @param {string} language 
+     * @param {string} language
      */
     function selectLanguage(language) {
         if(startRequested) {
@@ -205,7 +205,7 @@ export function mountWaitingScreen(container, options = {}) {
 
         selectedLanguage = lang;
 
-        // Highlight only the chosen language box 
+        // Highlight only the chosen language box
         for(let i = 0; i < langButtons.length; i++) {
             const btn = langButtons[i];
             const isSelected = btn.dataset.language === lang;
@@ -238,7 +238,7 @@ export function mountWaitingScreen(container, options = {}) {
     return {
         getLanguage: () => selectedLanguage,
         selectLanguage,
-        /** @param {boolean} ready */ 
+        /** @param {boolean} ready */
         setAllReady(ready) {
             allPlayersReady = Boolean(ready);
             updateStartInput();
