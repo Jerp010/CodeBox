@@ -62,6 +62,26 @@ const CHALLENGES = {
             "int total = Arrays.stream(nums).sum();",
         ],
     },
+    cpp: {
+        EASY: [
+            'std::cout << "Hello, World!";',
+            "int x = 10;",
+            "bool done = false;",
+            'std::string name = "Ana";',
+        ],
+        MEDIUM: [
+            "for (int i = 0; i < 5; i++) std::cout << i;",
+            "int add(int a, int b) { return a + b; }",
+            'if (x > 0 && y > 0) std::cout << "ok";',
+            "std::vector<int> nums = {1, 2, 3};",
+        ],
+        HARD: [
+            "std::sort(nums.begin(), nums.end());",
+            "for (const auto& item : items) std::cout << item;",
+            'std::map<std::string, int> ages = {{"Ana", 20}};',
+            "auto sum = std::accumulate(v.begin(), v.end(), 0);",
+        ],
+    },
 };
 
 const LANGUAGES  = Object.keys(CHALLENGES);
