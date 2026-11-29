@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
+import { HostRoundView } from './HostRoundView';
 import { LobbyClient, readLobbySession } from './lobbyClient';
-import type { AssignedRole, LobbyError, LobbyState, LobbyView, PuzzleLanguage } from './lobbyProtocol';
+import type { AssignedRole, LobbyError, LobbyState, LobbyView, ProgrammerPanelView, PuzzleLanguage } from './lobbyProtocol';
+import { ProgrammerRoundView } from './ProgrammerRoundView';
+import { RoundResultsView } from './RoundResultsView';
+import { SpecHolderRoundView } from './SpecHolderRoundView';
 
 const languages: Array<{ value: PuzzleLanguage; label: string }> = [
   { value: 'java', label: 'Java' },
@@ -46,9 +50,11 @@ export function HostLobby({ onExit }: { onExit?: () => void }) {
     <LobbyHeader title="Host station" status={view.status} onExit={onExit} />
     <div className="altc4-mockup-banner altc4-live-banner"><span className="altc4-banner-dot" /> LIVE LOBBY · SERVER CONTROLLED</div>
     <ErrorNotice error={actionError || view.error} />
-    {state ? (state.phase === 'inRound' || state.phase === 'results'
-      ? <RoleShell roleView={roleView} state={state} status={view.status} resumed={view.resumed} />
-      : <HostRoom state={state} roleView={roleView} status={view.status} resumed={view.resumed} client={client} draftConfig={draftConfig} setDraftConfig={setDraftConfig} busy={busy} run={run} />)
+    {state ? (state.phase === 'results'
+      ? <RoundResultsView role="host" state={state} results={roleView?.results} busy={busy} onReturnToLobby={() => run(() => client.returnToLobby())} />
+      : state.phase === 'inRound'
+        ? <HostRoundView state={state} />
+        : <HostRoom state={state} roleView={roleView} status={view.status} resumed={view.resumed} client={client} draftConfig={draftConfig} setDraftConfig={setDraftConfig} busy={busy} run={run} />)
       : <section className="altc4-card altc4-setup-card">
         <span className="altc4-kicker">CREATE A ROOM</span>
         <h1>Set up your host station</h1>
@@ -94,13 +100,29 @@ export function PlayerLobby() {
   };
 
   const state = view.state;
+  const roleView = view.roleView;
   return <main className="altc4-shell altc4-lobby-shell">
     <LobbyHeader title="Player station" status={view.status} />
     <div className="altc4-mockup-banner altc4-live-banner"><span className="altc4-banner-dot" /> LIVE LOBBY · ROLE ASSIGNED BY SERVER</div>
     <ErrorNotice error={actionError || view.error} />
-    {state ? (state.phase === 'inRound' || state.phase === 'results'
-      ? <RoleShell roleView={view.roleView} state={state} status={view.status} resumed={view.resumed} />
-      : <PlayerRoom state={state} roleView={view.roleView} participantId={view.participantId} client={client} busy={busy} run={run} />)
+    {state ? (state.phase === 'results'
+      ? <RoundResultsView role={roleView?.role || 'specHolder'} state={state} results={roleView?.results} busy={busy} />
+      : state.phase === 'inRound'
+        ? (roleView?.role === 'programmer'
+          ? <ProgrammerRoundView
+              state={state}
+              panels={roleView.panels as ProgrammerPanelView[]}
+              connectionStatus={view.status}
+              resumed={view.resumed}
+              lastCheckResult={view.lastCheckResult}
+              actionError={actionError || view.error}
+              onSelectPanel={(panelId) => client.selectPanel(panelId)}
+              onSubmitCheck={(panelId, edits, checkId) => client.submitCheck(panelId, edits, checkId)}
+              onReconcileCheck={(checkRoundNo, panelId, checkId) => client.getCheckStatus(checkRoundNo, panelId, checkId)}
+              createCheckId={() => client.createCheckId()}
+            />
+          : <SpecHolderRoundView state={state} manualEntries={roleView?.manualEntries} />)
+        : <PlayerRoom state={state} roleView={roleView} participantId={view.participantId} client={client} busy={busy} run={run} />)
       : <section className="altc4-card altc4-setup-card">
         <span className="altc4-kicker">JOIN A ROOM</span>
         <h1>Pair with your host</h1>
@@ -137,7 +159,7 @@ function HostRoom({
         <div className="altc4-card-heading"><div><span className="altc4-kicker">HOST SETTINGS</span><h2>Round setup</h2></div><span className="altc4-language-tag">PROVISIONAL DEFAULTS</span></div>
         <div className="altc4-config-grid">
           <label className="altc4-field"><span>Duration <b>{formatDuration(draftConfig.durationSec)}</b></span><input type="range" min={120} max={900} step={30} value={draftConfig.durationSec} onChange={(event) => setDraftConfig({ ...draftConfig, durationSec: Number(event.target.value) })} /><small>2–15 minutes · 30 second steps</small></label>
-          <label className="altc4-field"><span>Panels <b>{draftConfig.panelCount}</b></span><input type="range" min={2} max={5} step={1} value={draftConfig.panelCount} onChange={(event) => setDraftConfig({ ...draftConfig, panelCount: Number(event.target.value) })} /><small>Choose 2–5 repair panels</small></label>
+          <label className="altc4-field"><span>Panels <b>{draftConfig.panelCount}</b></span><input type="range" min={3} max={5} step={1} value={draftConfig.panelCount} onChange={(event) => setDraftConfig({ ...draftConfig, panelCount: Number(event.target.value) })} /><small>Choose 3–5 repair panels</small></label>
           <label className="altc4-field"><span>Language</span><select value={draftConfig.language} onChange={(event) => setDraftConfig({ ...draftConfig, language: event.target.value as PuzzleLanguage })}>{languages.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}</select><small>One language applies to every panel.</small></label>
         </div>
         <button className="altc4-button altc4-button-quiet" disabled={busy || state.phase !== 'lobby'} onClick={() => void run(() => client.setConfig(draftConfig))}>Apply settings</button>
@@ -163,15 +185,6 @@ function PlayerRoom({ state, roleView, participantId, client, busy, run }: { sta
     <div className="altc4-page-heading"><div><span className="altc4-kicker">ROOM {state.joinCode} / PLAYER LOBBY</span><h1>You're in the workshop</h1><p>Check your name and role, then tell the host when you're ready.</p></div><span className="altc4-role-stamp">{roleView?.title || 'ASSIGNING ROLE'}</span></div>
     <div className="altc4-role-grid altc4-player-lobby-grid" data-testid="lobby-room"><section className="altc4-card altc4-lobby-main-card"><span className="altc4-kicker">ROOM SETTINGS</span><h2>{state.config.panelCount} panels · {formatDuration(state.config.durationSec)} · {languageName(state.config.language)}</h2><p>The host controls these settings. Player roles are assigned by the server.</p><ParticipantList state={state} /><label className="altc4-ready-control"><input type="checkbox" checked={readyDraft} disabled={busy || state.phase !== 'lobby'} onChange={(event) => { const nextReady = event.target.checked; setReadyDraft(nextReady); void run(() => client.setReady(nextReady)).then((success) => { if (!success) setReadyDraft(isReady); }); }} /><span><b>I'm ready</b><small>Your readiness is shared with the host and other player.</small></span></label></section>
       <aside className="altc4-role-aside"><section className="altc4-card altc4-lobby-status-card"><span className="altc4-kicker">YOUR STATION</span><strong>{roleView?.title || 'Role assigned'}</strong><p>{roleView?.instructions[0] || 'Waiting for the host to start.'}</p>{roleView?.instructions.slice(1).map((instruction) => <p key={instruction}>{instruction}</p>)}</section><div className="altc4-tip-card"><b>Role assigned automatically</b><p>This browser shows only the station assigned to you.</p></div></aside></div>
-  </>;
-}
-
-// Show the real assigned role after start, explicitly marking gameplay as unavailable.
-function RoleShell({ roleView, state, status, resumed }: { roleView: LobbyView['roleView']; state: LobbyState; status: LobbyView['status']; resumed: boolean }) {
-  return <>
-    <div className="altc4-page-heading"><div><span className="altc4-kicker">ROOM {state.joinCode} / GAMEPLAY PREVIEW</span><h1>{roleView?.title || 'Team connected'}</h1><p>The host started the room. Your team is connected.</p></div><span className="altc4-role-stamp">{roleView?.role?.toUpperCase() || 'ASSIGNED ROLE'}</span></div>
-    <ConnectionNotice status={status} resumed={resumed} />
-    <section className="altc4-card altc4-role-shell-card" data-testid="role-shell"><span className="altc4-kicker">GAMEPLAY PREVIEW</span><h2>{roleView?.title || 'Team connected'}</h2><p>Your {roleView?.title || 'team'} station is connected.</p><p>Gameplay is not available in this build.</p><div className="altc4-round-boundary"><span>ROUND</span><strong>{state.round?.roundNo || 1}</strong><span>READY</span></div></section>
   </>;
 }
 
@@ -205,7 +218,7 @@ function ConnectionNotice({ status, resumed }: { status: LobbyView['status']; re
 // Present a failed action or connection error with its retry guidance.
 function ErrorNotice({ error }: { error: LobbyError | null }) {
   if (!error) return null;
-  return <div className="altc4-error-notice" role="alert"><b>{errorTitle(error.code)}</b><span>{friendlyErrorMessage(error.message)}</span>{error.retryable && <small>You can try again when the connection is ready.</small>}</div>;
+  return <div className="altc4-error-notice" role="alert"><b>{errorTitle(error.code, error.message)}</b><span>{friendlyErrorMessage(error.message)}</span>{error.retryable && <small>You can try again when the connection is ready.</small>}</div>;
 }
 
 // Choose an explicit or saved backend address, mapping local Vite ports to port 3000.
@@ -266,11 +279,16 @@ function statusLabel(status: LobbyView['status']): string {
 }
 
 // Give protocol and local connection errors a readable heading.
-function errorTitle(code: string): string {
+function errorTitle(code: string, message?: string): string {
+  if (code === 'unauthorized' && (message === 'session_taken_over' || message === 'session_expired' || message === 'room_closed')) {
+    return 'Session could not be restored';
+  }
   const titles: Record<string, string> = {
     bad_request: 'Check the room details', unauthorized: 'This action is not available', wrong_role: 'Host permission required',
     room_full: 'Room is full', stale_round: 'Room state changed', not_joinable: 'Room is not open',
     rate_limited: 'Too many requests', invalid_resume_token: 'Session could not be restored',
+    check_busy: 'Check already running', round_terminal: 'Round already ended', round_paused: 'Round is paused',
+    unsupported_edit: 'Edit not supported', payload_too_large: 'Edit is too large',
     connection_failed: 'Connection problem', request_timeout: 'Server did not reply',
   };
   return titles[code] || 'Could not complete that action';

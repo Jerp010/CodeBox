@@ -1,11 +1,15 @@
-import type { CheckResult, Envelope, LobbyError, LobbySession, LobbyState, LobbyView, RoleView } from './lobbyProtocol';
+import type { CheckResult, CheckStatusReply, Envelope, LobbyError, LobbySession, LobbyState, LobbyView, RoleView } from './lobbyProtocol';
 
 export const LOBBY_SESSION_KEY = 'altc4.session.v1';
 const REQUEST_TIMEOUT_MS = 8_000;
 const RECONNECT_DELAY_MS = 700;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
-type PendingRequest = { resolve: () => void; reject: (error: LobbyError) => void; timeout: number };
+type PendingRequest = {
+  resolve: (payload: Record<string, unknown>) => void;
+  reject: (error: LobbyError) => void;
+  timeout: number;
+};
 
 // Validate the backend HTTP(S) address and remove query, fragment, and trailing slash.
 export function normalizeBackendBase(value: string): string {
@@ -107,15 +111,35 @@ export class LobbyClient {
     await this.request('set_ready', { ready });
   }
 
-  // Ask the server to apply its start gate and enter the assigned role shell.
+  // Ask the server to apply its start gate and enter the live round.
   async startRound(): Promise<void> {
     await this.request('start_round', {});
   }
 
-  // Submit the Programmer's slot edits. The checkId defaults to a fresh request
-  // ID but stays a separate identifier for later round deduplication.
+  // Programmer selects or deselects a physical panel on the shared round state.
+  async selectPanel(panelId: string | null): Promise<void> {
+    await this.request('select_panel', { panelId });
+  }
+
+  // Submit the Programmer's slot edits with a stable logical check ID.
   async submitCheck(panelId: string, edits: Record<string, string>, checkId = this.nextRequestId()): Promise<void> {
     await this.request('submit_check', { panelId, checkId, edits });
+  }
+
+  // Reconcile an uncertain or interrupted check without re-submitting edits.
+  async getCheckStatus(checkRoundNo: number, panelId: string, checkId: string): Promise<CheckStatusReply> {
+    const payload = await this.request('get_check_status', { checkRoundNo, panelId, checkId });
+    return payload as unknown as CheckStatusReply;
+  }
+
+  // Host returns all participants from results back to the same room lobby.
+  async returnToLobby(): Promise<void> {
+    await this.request('return_to_lobby', {});
+  }
+
+  // Generate a bounded logical check ID for correlation and deduplication.
+  createCheckId(): string {
+    return this.nextRequestId();
   }
 
   // Stop reconnect/heartbeat work and reject requests when the owning screen unmounts.
@@ -136,7 +160,15 @@ export class LobbyClient {
 
   // Expose the current rendering state without including the private resume credential.
   private snapshot(): LobbyView {
-    return { state: this.state, roleView: this.roleView, participantId: this.participantId, status: this.status, error: this.error, resumed: this.resumed, lastCheckResult: this.lastCheckResult };
+    return {
+      state: this.state,
+      roleView: this.roleView,
+      participantId: this.participantId,
+      status: this.status,
+      error: this.error,
+      resumed: this.resumed,
+      lastCheckResult: this.lastCheckResult,
+    };
   }
 
   // Notify every screen subscribed to this client’s current view.
@@ -236,7 +268,7 @@ export class LobbyClient {
   }
 
   // Send one correlated request and wait for its reply or timeout; never auto-retry it.
-  private async request(type: string, payload: Record<string, unknown>, handshake = false): Promise<void> {
+  private async request(type: string, payload: Record<string, unknown>, handshake = false): Promise<Record<string, unknown>> {
     const socket = this.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       throw { code: 'connection_failed', message: 'Not connected to the lobby.', retryable: true } satisfies LobbyError;
@@ -250,7 +282,7 @@ export class LobbyClient {
       roundNo: handshake ? 0 : this.roundNo,
       payload,
     };
-    const promise = new Promise<void>((resolve, reject) => {
+    const promise = new Promise<Record<string, unknown>>((resolve, reject) => {
       const timeout = window.setTimeout(() => {
         this.pending.delete(id);
         reject({ code: 'request_timeout', message: 'The server did not reply in time. Try again.', retryable: true });
@@ -262,7 +294,7 @@ export class LobbyClient {
       });
     });
     socket.send(JSON.stringify(envelope));
-    await promise;
+    return await promise;
   }
 
   // Settle correlated requests and update room, role, and privately stored identity state.
@@ -292,13 +324,18 @@ export class LobbyClient {
         this.pending.delete(correlationId);
         pending.reject(error);
       }
-      if (error.code === 'invalid_resume_token') {
+      if (
+        error.code === 'invalid_resume_token' ||
+        (error.code === 'unauthorized' &&
+          (error.message === 'session_taken_over' || error.message === 'session_expired' || error.message === 'room_closed'))
+      ) {
         this.clearSession();
         this.roomId = '';
         this.roundNo = 0;
         this.participantId = null;
         this.state = null;
         this.roleView = null;
+        this.lastCheckResult = null;
         this.resumed = false;
         this.status = 'disconnected';
         if (this.reconnectTimer !== null) window.clearTimeout(this.reconnectTimer);
@@ -312,18 +349,28 @@ export class LobbyClient {
     if (pending) {
       window.clearTimeout(pending.timeout);
       this.pending.delete(correlationId);
-      pending.resolve();
+      pending.resolve(payload);
     }
 
-    // Handshakes/start nest the snapshot; lobby broadcasts put it directly in the payload.
+    const previousRoundNo = this.roundNo;
+    // Handshakes, start, and gameplay broadcasts nest the snapshot in `lobbyState`;
+    // lobby broadcasts place it directly in the payload.
     const nestedState = payload.lobbyState;
     const stateCandidate = nestedState && typeof nestedState === 'object' ? nestedState as LobbyState : payload as unknown as LobbyState;
     if (stateCandidate && typeof stateCandidate.roomId === 'string' && Array.isArray(stateCandidate.participants)) {
       this.state = stateCandidate;
       this.roomId = stateCandidate.roomId;
+      if (stateCandidate.phase === 'lobby') {
+        this.lastCheckResult = null;
+      }
     }
     if (typeof envelope.roomId === 'string' && envelope.roomId) this.roomId = envelope.roomId;
-    if (typeof envelope.roundNo === 'number') this.roundNo = envelope.roundNo;
+    if (typeof envelope.roundNo === 'number') {
+      this.roundNo = envelope.roundNo;
+      if (envelope.roundNo !== previousRoundNo) {
+        this.lastCheckResult = null;
+      }
+    }
     if (payload.roleView && typeof payload.roleView === 'object') this.roleView = payload.roleView as RoleView;
     if (typeof payload.participantId === 'string') this.participantId = payload.participantId;
     // Check results are private replies; keep the latest for the Programmer view.

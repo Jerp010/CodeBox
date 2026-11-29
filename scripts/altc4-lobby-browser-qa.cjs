@@ -232,18 +232,21 @@ async function main() {
   }
 
   await hostPage.getByRole('button', { name: 'Start round' }).click();
-  await expect(hostPage.getByTestId('role-shell')).toBeVisible();
+  await expect(hostPage.getByTestId('host-round-view')).toBeVisible();
+  await expect(hostPage.getByTestId('host-timer')).toBeVisible();
+  await expect(hostPage.getByTestId('shared-hearts')).toBeVisible();
+  expect(await hostPage.getByTestId('host-round-view').innerText()).not.toMatch(/P\d{2}-[AB]/);
+
+  const firstIsProgrammer = readyRoles.length > 0 && (await firstPlayer.page.getByTestId('programmer-round-view').count()) > 0;
+  const firstRoundTestId = firstIsProgrammer ? 'programmer-round-view' : 'spec-holder-round-view';
   for (const page of playerPages) {
-    await expect(page.getByTestId('role-shell')).toBeVisible();
-    await expect(page.getByTestId('role-shell')).toContainText('GAMEPLAY PREVIEW');
-    expect(await page.getByTestId('role-shell').innerText()).not.toMatch(/00:\d\d/);
+    const isProg = (await page.getByTestId('programmer-round-view').count()) > 0;
+    const isSpec = (await page.getByTestId('spec-holder-round-view').count()) > 0;
+    expect(isProg || isSpec).toBe(true);
   }
 
-  const firstRole = (await firstPlayer.page.locator('.altc4-role-stamp').innerText()).trim();
   await firstPlayer.page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(firstPlayer.page.getByTestId('role-shell')).toBeVisible();
-  await expect(firstPlayer.page.getByText('This browser tab resumed its previous room identity.')).toBeVisible();
-  expect((await firstPlayer.page.locator('.altc4-role-stamp').innerText()).trim()).toBe(firstRole);
+  await expect(firstPlayer.page.getByTestId(firstRoundTestId)).toBeVisible();
   const sessionToken = await firstPlayer.page.evaluate(() => JSON.parse(sessionStorage.getItem('altc4.session.v1')).resumeToken);
   expect(sessionToken.length).toBeGreaterThanOrEqual(32);
   expect(await firstPlayer.page.evaluate(() => localStorage.getItem('altc4.session.v1'))).toBeNull();
