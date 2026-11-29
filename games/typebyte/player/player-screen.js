@@ -72,6 +72,9 @@ export function mountPlayerScreen(container, options = {}) {
     let maxHealth = typeof options.maxHealth === "number" && options.maxHealth > 0 ? options.maxHealth : 3;
     let currentHealth = typeof options.health === "number" ? options.health : maxHealth;
     let isDefeated = currentHealth <= 0;
+    let healthUpdateVersion = 0;
+    let nextBossAttackSeq = 0;
+    let lastAppliedAttackSeq = 0;
 
     /** @type {Array<{ text: string, kind: "history" | "active" | "system" }>} */
     let terminalEntries = [];
@@ -286,12 +289,12 @@ export function mountPlayerScreen(container, options = {}) {
     }
 
     /**
-     * Updates the 10-bar vertical HP gauge smoothly (bottom-to-top).
+     * Applies a health value to the 10-bar vertical HP gauge (bottom-to-top).
      *
      * @param {number} health
      * @param {number} [nextMaxHealth]
      */
-    function setHealth(health, nextMaxHealth) {
+    function applyHealth(health, nextMaxHealth) {
         if (typeof nextMaxHealth === "number" && Number.isFinite(nextMaxHealth) && nextMaxHealth > 0) {
             maxHealth = nextMaxHealth;
         }
@@ -312,6 +315,18 @@ export function mountPlayerScreen(container, options = {}) {
         } else if (currentHealth > 0 && isDefeated) {
             setDefeated(false);
         }
+    }
+
+    /**
+     * Updates the 10-bar vertical HP gauge smoothly (bottom-to-top) and
+     * invalidates any older in-flight boss-attack impact health updates.
+     *
+     * @param {number} health
+     * @param {number} [nextMaxHealth]
+     */
+    function setHealth(health, nextMaxHealth) {
+        healthUpdateVersion += 1;
+        applyHealth(health, nextMaxHealth);
     }
 
     /**
@@ -612,10 +627,18 @@ export function mountPlayerScreen(container, options = {}) {
             ? attackText.trim()
             : DEFAULT_BOSS_ATTACK_TEXT;
 
+        const scheduledHealthVersion = healthUpdateVersion;
+        const attackSeq = ++nextBossAttackSeq;
+
         animateRailText(text, "boss", () => {
             pulseClass(hpSection, "is-hit", 360);
-            if (typeof attackOptions.health === "number") {
-                setHealth(attackOptions.health, attackOptions.maxHealth);
+            if (
+                typeof attackOptions.health === "number"
+                && healthUpdateVersion === scheduledHealthVersion
+                && attackSeq >= lastAppliedAttackSeq
+            ) {
+                lastAppliedAttackSeq = attackSeq;
+                applyHealth(attackOptions.health, attackOptions.maxHealth);
             }
             if (typeof attackOptions.onArrive === "function") {
                 attackOptions.onArrive();
@@ -660,6 +683,10 @@ export function mountPlayerScreen(container, options = {}) {
         setHints(options.hints);
     } else if (typeof options.challenge === "string" && options.challenge.length > 0) {
         setChallenge(options.challenge);
+    }
+
+    if (currentHealth <= 0) {
+        setDefeated(true);
     }
 
     return {
