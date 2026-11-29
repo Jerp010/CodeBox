@@ -4,6 +4,7 @@ const roomCodeInput = document.querySelector("#room-code");
 
 const joinButton = document.querySelector("#join-button");
 const joinStatus = document.querySelector("#join-status");
+const browserLobby = document.querySelector("#browser-lobby");
 
 let sessionEnded = false;
 
@@ -135,16 +136,43 @@ function handleJoinSuccess(response) {
     // Store the player's session information for the next screen.
     window.codeboxPlayerSession = response;
 
-    updateStatus(`Successfully joined ${response.roomCode}!`);
-
-    joinButton.querySelector("span:first-child").textContent = "JOINED";
-
     // Let other player-side scripts know that joining succeeded.
     document.dispatchEvent(
         new CustomEvent("codebox:join-success", {
             detail: response
         })
     );
+
+    const lobbyScreenByMode = {
+        CodeBlock: {
+            player: "browser-lobby-codeblock",
+            host: "browser-lobby-host-codeblock"
+        },
+        TypeByte: {
+            player: "browser-lobby-typebyte",
+            host: "browser-lobby-host-typebyte"
+        },
+        AltC4: {
+            player: "browser-lobby-altc4",
+            host: "browser-lobby-host-altc4"
+        }
+    };
+    const modeScreens = lobbyScreenByMode[response.gameMode];
+    const lobbyRole = response.role === "lobby_host" ? "host" : "player";
+    const lobbyScreenId = modeScreens?.[lobbyRole];
+
+    if (lobbyScreenId) {
+        document.querySelectorAll(".browser-lobby-screen").forEach((screen) => {
+            screen.hidden = screen.id !== lobbyScreenId;
+        });
+        browserLobby.hidden = false;
+        document.querySelector(".page-wrapper").hidden = true;
+        return;
+    }
+
+    updateStatus(`Successfully joined ${response.roomCode}!`);
+
+    joinButton.querySelector("span:first-child").textContent = "JOINED";
 
 }
 
