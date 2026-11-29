@@ -68,7 +68,7 @@ function initializeTypebyteWaiting() {
         }
 
         const msg = event.detail.code === "PLAYERS_NOT_READY"
-           ? "wait for all players to choose a language" 
+           ? "wait for all players to choose a language"
            : "could not start game";
 
         waitingController.resetStart(msg);

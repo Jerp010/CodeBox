@@ -1,8 +1,8 @@
-const { 
-    createRoom, 
-    addPlayer, 
-    getRoom, 
-    endRoom, 
+const {
+    createRoom,
+    addPlayer,
+    getRoom,
+    endRoom,
     startRoom,
     removePlayerByConnection,
     removeRoomByCreator,
@@ -17,6 +17,14 @@ const http = require("http");
 
 const express = require("express");
 const path = require("path");
+
+function hasFullAltC4Room(room) {
+    const connectedPlayerCount = room.players.filter(player =>
+        player.connection && player.connection.readyState === 1
+    ).length;
+
+    return connectedPlayerCount === room.maxPlayers;
+}
 
 /* Creates the HTTP server */
 
@@ -41,7 +49,7 @@ const wss = new WebSocketServer({ server });
 // [CodeBlock] Server-authoritative 3-round game engine (Instructions -> Rounds -> Questions -> Reveal)
 const codeblockEngine = require("../../games/codeblock/server/engine.js");
 
-// helper function for typebyte 
+// helper function for typebyte
 function broadcastTypeByteReady(room) {
     if (room.gameMode !== "TypeByte") {
         return;
@@ -110,9 +118,9 @@ wss.on("connection", (ws) => {
                   // [CodeBlock] Include ready state in lobby snapshots
                   ready: Boolean(player.ready)
               }));
-                
+
               // typebyte setting needs language :'(
-              const players = room.gameMode === "TypeByte" 
+              const players = room.gameMode === "TypeByte"
                   ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
                   : safePlayers;
 
@@ -134,6 +142,7 @@ wss.on("connection", (ws) => {
               // Notify the desktop host that a player joined
               const joinedBroadcast = JSON.stringify({
                   type: "PLAYER_JOINED",
+                  roomCode: room.roomCode,
                   player: {
                       playerId: player.playerId,
                       playerName: player.playerName,
@@ -315,12 +324,12 @@ wss.on("connection", (ws) => {
                   if(room.players[i].connection === ws) {
                       player = room.players[i];
                       break;
-                  } 
+                  }
               }
               if(!player) throw new Error("PLAYER_NOT_FOUND");
 
               const lang = typebyteLobby.setRoomPlayerLanguage(
-                  room.roomCode, 
+                  room.roomCode,
                   player.playerId,
                   roomRequest.language
               );
@@ -358,9 +367,9 @@ wss.on("connection", (ws) => {
                   ? roomRequest.roomCode.trim().toUpperCase()
                   : "";
               const existingRoom = getRoom(code);
-                
-              if(existingRoom && 
-                 existingRoom.gameMode === "TypeByte" && 
+
+              if(existingRoom &&
+                 existingRoom.gameMode === "TypeByte" &&
                  !typebyteLobby.isAllPlayersHaveLanguage(existingRoom.roomCode, existingRoom.players)
               ) {
                   throw new Error("PLAYERS_NOT_READY");
@@ -374,7 +383,7 @@ wss.on("connection", (ws) => {
                   role:       p.role,
               }));
 
-              const players = room.gameMode === "TypeByte" 
+              const players = room.gameMode === "TypeByte"
                   ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
                   : safePlayers;
 
@@ -405,6 +414,122 @@ wss.on("connection", (ws) => {
               }
           }
 
+          else if (roomRequest.type === "OPEN_ALT_C4_CONFIG") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+
+              if (!room) {
+                  throw new Error("ROOM_NOT_FOUND");
+              }
+              if (room.gameMode !== "AltC4") {
+                  throw new Error("INVALID_GAME_MODE");
+              }
+              if (room.status !== "waiting") {
+                  throw new Error("ROOM_NOT_WAITING");
+              }
+
+              const player = room.players.find(candidate =>
+                  candidate.connection === ws &&
+                  candidate.playerId === roomRequest.playerId
+              );
+
+              if (!player) {
+                  throw new Error("PLAYER_NOT_IN_ROOM");
+              }
+              if (player.role !== "lobby_host") {
+                  throw new Error("UNAUTHORIZED");
+              }
+              if (!hasFullAltC4Room(room)) {
+                  throw new Error("ROOM_NOT_FULL");
+              }
+              if (
+                  !room.creatorConnection ||
+                  room.creatorConnection.readyState !== 1
+              ) {
+                  throw new Error("HOST_UNAVAILABLE");
+              }
+
+              room.creatorConnection.send(JSON.stringify({
+                  type: "OPEN_ALT_C4_CONFIG",
+                  roomCode: room.roomCode,
+                  playerId: player.playerId
+              }));
+
+              ws.send(JSON.stringify({
+                  type: "ALT_C4_CONFIG_OPENED",
+                  roomCode: room.roomCode
+              }));
+          }
+
+          else if (roomRequest.type === "APPLY_ALT_C4_SETTINGS") {
+              const roomCode = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              const room = getRoom(roomCode);
+
+              if (!room) {
+                  throw new Error("ROOM_NOT_FOUND");
+              }
+              if (room.creatorConnection !== ws) {
+                  throw new Error("UNAUTHORIZED");
+              }
+              if (room.gameMode !== "AltC4") {
+                  throw new Error("INVALID_GAME_MODE");
+              }
+              if (room.status !== "waiting") {
+                  throw new Error("ROOM_NOT_WAITING");
+              }
+              if (!hasFullAltC4Room(room)) {
+                  throw new Error("ROOM_NOT_FULL");
+              }
+
+              const settings = roomRequest.settings;
+              if (
+                  !settings ||
+                  typeof settings !== "object" ||
+                  Array.isArray(settings) ||
+                  !Number.isInteger(settings.durationMinutes) ||
+                  settings.durationMinutes < 2 ||
+                  settings.durationMinutes > 15 ||
+                  !Number.isInteger(settings.panels) ||
+                  settings.panels < 3 ||
+                  settings.panels > 5 ||
+                  !["cpp", "java", "python"].includes(settings.language)
+              ) {
+                  throw new Error("INVALID_SETTINGS");
+              }
+
+              const browserHost = room.players.find(player =>
+                  player.role === "lobby_host"
+              );
+              if (
+                  !browserHost ||
+                  !browserHost.connection ||
+                  browserHost.connection.readyState !== 1
+              ) {
+                  throw new Error("BROWSER_HOST_UNAVAILABLE");
+              }
+
+              const validatedSettings = {
+                  durationMinutes: settings.durationMinutes,
+                  panels: settings.panels,
+                  language: settings.language
+              };
+
+              browserHost.connection.send(JSON.stringify({
+                  type: "ALT_C4_SETTINGS_APPLIED",
+                  roomCode: room.roomCode,
+                  settings: validatedSettings
+              }));
+
+              ws.send(JSON.stringify({
+                  type: "ALT_C4_SETTINGS_SHARED",
+                  roomCode: room.roomCode
+              }));
+          }
+
           else if (roomRequest.type === "END_ROOM") {
               const endedRoom = endRoom(roomRequest.roomCode, ws);
               // [CodeBlock] Clean up any active CodeBlock game timers when room ends
@@ -430,6 +555,12 @@ wss.on("connection", (ws) => {
           }
           else if (roomRequest?.type === "END_ROOM") {
               responseType = "ROOM_END_ERROR";
+          }
+          else if (roomRequest?.type === "OPEN_ALT_C4_CONFIG") {
+              responseType = "ALT_C4_CONFIG_ERROR";
+          }
+          else if (roomRequest?.type === "APPLY_ALT_C4_SETTINGS") {
+              responseType = "ALT_C4_SETTINGS_ERROR";
           }
           // [CodeBlock] Dedicated error type for expired/invalid mid-game rejoin attempts
           else if (roomRequest?.type === "CODEBLOCK_REJOIN") {
