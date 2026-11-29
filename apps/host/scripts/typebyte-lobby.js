@@ -1,10 +1,12 @@
 import { mountLobby, renderPlayers } from "../../../games/typebyte/host/lobby.js";
+import { mountHostScreen } from "../../../games/typebyte/host/host-screen.js";
 
 function initializeTypeByteLobby() {
     const mainMenu = document.querySelector("#main-menu");
     const lobby = document.querySelector("#lobby-typbyt");
+    const hostScreen = document.querySelector("#host-screen-typbyt");
 
-    if(!mainMenu || !lobby) {
+    if(!mainMenu || !lobby || !hostScreen) {
         return;
     }
 
@@ -48,14 +50,16 @@ function initializeTypeByteLobby() {
         window.codeboxRoom.players = update.players;
     });
 
-    // hide and clear #lobby-typbyt so lobby.css scaling turns off
+    // hide and clear TypeByte screens so root rem scaling turns off
     document.addEventListener("codebox:room-ended", () => {
-        if(lobby.hidden) {
+        if(lobby.hidden && hostScreen.hidden) {
             return;
         }
 
         lobby.hidden = true;
         lobby.innerHTML = "";
+        hostScreen.hidden = true;
+        hostScreen.innerHTML = "";
         mainMenu.hidden = false;
         window.codeboxRoom = null;
     });
@@ -75,8 +79,29 @@ function initializeTypeByteLobby() {
             return;
         }
 
-        console.log("TypeByte game started:", event.detail);
-        // TODO: switch to the host boss-fight screen here
+        const detail = event.detail || {};
+        const players = Array.isArray(detail.players)
+            ? detail.players
+            : (window.codeboxRoom?.players || []);
+        const roomCode = detail.roomCode || window.codeboxRoom?.roomCode || "";
+
+        console.log("TypeByte game started:", detail);
+
+        // Clear lobby first so lobby.css scaling turns off before host-screen mounts.
+        lobby.hidden = true;
+        lobby.innerHTML = "";
+
+        mountHostScreen(hostScreen, {
+            roomCode,
+            boss: detail.boss || {
+                name: "Syntax Slime",
+                imageUrl: null,
+                health: 100,
+                maxHealth: 100,
+            },
+            players,
+        });
+        hostScreen.hidden = false;
     });
 }
 
