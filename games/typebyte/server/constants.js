@@ -1,7 +1,7 @@
 // @ts-check
 const BOSSES = [
-    { id: "syntax-slime",   name: "Syntax Slime" },
-    { id: "bug-beast",      name: "Bug Beast" },
+    { id: "syntax-slime",   name: "Syntax Slime"   },
+    { id: "bug-beast",      name: "Bug Beast"      },
     { id: "runtime-reaper", name: "Runtime Reaper" },
 ];
 
@@ -16,6 +16,7 @@ const MAX_PLAYER_COUNT = 8;
 const PLAYER_MAX_HEALTH = 3; // each player's starting health
 
 const BOSS_ATTACK_DAMAGE = 1;
+const ROUND_DURATION_SECONDS = 60;
 
 module.exports = { 
     BOSSES, 
@@ -25,4 +26,5 @@ module.exports = {
     MAX_PLAYER_COUNT,
     PLAYER_MAX_HEALTH,
     BOSS_ATTACK_DAMAGE,
+    ROUND_DURATION_SECONDS,
 };
