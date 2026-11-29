@@ -375,6 +375,9 @@ export function renderLobbyScreen(
     let copyTimer = null;
 
     copyBtn?.addEventListener("click", async () => {
+        if (typeof handlers.onUiClick === "function") {
+            handlers.onUiClick();
+        }
         try {
             await navigator.clipboard.writeText(roomCode);
             if (codeText) {

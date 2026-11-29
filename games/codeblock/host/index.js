@@ -7,6 +7,14 @@ import { renderQuestionScreen } from "./screens/question.js";
 import { renderRoundTallyScreen } from "./screens/round-tally.js";
 import { renderLeaderboardScreen } from "./screens/leaderboard.js";
 import {
+    unlockAudio,
+    startBgm,
+    setMusicPhase,
+    applyAudioSettings,
+    playSfx,
+    stopAll,
+} from "./audio.js";
+import {
     DEFAULT_SETTINGS,
     normalizeSettings,
 } from "./components/settings-modal.js";
@@ -25,6 +33,8 @@ export function mountCodeBlockHost(rootEl, handlers = {}) {
     let settings = { ...DEFAULT_SETTINGS };
     let settingsOpen = false;
     const seenPlayerIds = new Set();
+    let lastLobbyPlayers = null;
+    let lastAnsweredCount = 0;
 
     function disposeCurrent() {
         if (typeof cleanupCurrent === "function") {
@@ -47,18 +57,23 @@ export function mountCodeBlockHost(rootEl, handlers = {}) {
             },
             {
                 onEndSession: handlers.onEndSession,
+                onUiClick: () => playSfx("uiClick"),
                 onOpenSettings: () => {
                     if (settingsOpen) return;
+                    playSfx("uiClick");
                     settingsOpen = true;
                     drawLobby(true);
                 },
                 onCloseSettings: () => {
                     if (!settingsOpen) return;
+                    playSfx("uiClick");
                     settingsOpen = false;
                     drawLobby(false);
                 },
                 onSettingsChange: (nextSettings) => {
                     settings = normalizeSettings(nextSettings);
+                    applyAudioSettings(settings);
+                    playSfx("uiClick");
                     drawLobby(false);
                     if (typeof handlers.onSettingsChange === "function") {
                         handlers.onSettingsChange({ ...settings });
@@ -72,18 +87,53 @@ export function mountCodeBlockHost(rootEl, handlers = {}) {
     function renderLoading(options = {}) {
         settingsOpen = false;
         currentPhase = "loading";
+        lastLobbyPlayers = null;
         disposeCurrent();
         const handle = renderLoadingScreen(rootEl, options, {
             onCancel: handlers.onCancelLoading,
         });
         cleanupCurrent = handle.cleanup;
+        unlockAudio();
+        applyAudioSettings(settings);
+        startBgm("loading");
+        playSfx("loadingStart");
         return handle;
+    }
+
+    function diffLobbyAudio(players) {
+        const nextMap = new Map(
+            players.map((p) => [p.playerId || p.id, Boolean(p.ready)])
+        );
+        if (lastLobbyPlayers !== null) {
+            let joined = false;
+            let left = false;
+            let newlyReady = false;
+            for (const [id, isReady] of nextMap.entries()) {
+                if (!lastLobbyPlayers.has(id)) {
+                    joined = true;
+                } else if (isReady && !lastLobbyPlayers.get(id)) {
+                    newlyReady = true;
+                }
+            }
+            for (const id of lastLobbyPlayers.keys()) {
+                if (!nextMap.has(id)) {
+                    left = true;
+                }
+            }
+            if (joined) playSfx("playerJoin");
+            else if (left) playSfx("playerLeave");
+            else if (newlyReady) playSfx("playerReady");
+        }
+        lastLobbyPlayers = nextMap;
     }
 
     function renderLobby(state) {
         if (state?.settings) {
             settings = normalizeSettings(state.settings);
         }
+        applyAudioSettings(settings);
+        startBgm("lobby");
+        diffLobbyAudio(Array.isArray(state?.players) ? state.players : []);
         lastLobbyState = state;
         drawLobby(false);
     }
@@ -96,6 +146,7 @@ export function mountCodeBlockHost(rootEl, handlers = {}) {
 
         if (phase === "lobby") {
             settingsOpen = false;
+            lastLobbyPlayers = null;
             renderLobby({
                 roomCode: view?.roomCode || lastLobbyState?.roomCode,
                 maxPlayers: view?.maxPlayers || lastLobbyState?.maxPlayers || 8,
@@ -108,38 +159,58 @@ export function mountCodeBlockHost(rootEl, handlers = {}) {
         settingsOpen = false;
         currentPhase = phase;
         lastPhaseState = view;
+        lastLobbyPlayers = null;
         disposeCurrent();
+        applyAudioSettings(settings);
 
         const sharedHandlers = {
             onEndSession: handlers.onEndSession,
             onReturnToLobby: handlers.onReturnToLobby,
+            onCountdownTick: (seconds) => playSfx("countdownTick", { seconds }),
         };
 
         if (phase === "instructions") {
+            setMusicPhase("instructions");
+            playSfx("uiClick");
             cleanupCurrent = renderInstructionsScreen(
                 rootEl,
                 { ...view, settings },
                 sharedHandlers
             );
         } else if (phase === "round_intro") {
+            setMusicPhase("round_intro");
+            playSfx("roundIntro");
             cleanupCurrent = renderRoundIntroScreen(
                 rootEl,
                 { ...view, settings },
                 sharedHandlers
             );
         } else if (phase === "question_active" || phase === "question_reveal") {
+            setMusicPhase("question");
+            if (phase === "question_active") {
+                lastAnsweredCount = Number(view?.answeredCount) || 0;
+            } else {
+                const hasSteals =
+                    Array.isArray(view?.reveal?.transfers) &&
+                    view.reveal.transfers.length > 0;
+                playSfx(hasSteals ? "stealZing" : "revealCorrect");
+            }
             cleanupCurrent = renderQuestionScreen(
                 rootEl,
                 { ...view, settings },
                 sharedHandlers
             );
         } else if (phase === "round_tally") {
+            setMusicPhase("victory");
+            playSfx("roundTally");
             cleanupCurrent = renderRoundTallyScreen(
                 rootEl,
                 { ...view, settings },
                 sharedHandlers
             );
         } else if (phase === "game_over") {
+            setMusicPhase("victory");
+            playSfx("winnerFanfare");
             cleanupCurrent = renderLeaderboardScreen(
                 rootEl,
                 { ...view, settings },
@@ -149,6 +220,10 @@ export function mountCodeBlockHost(rootEl, handlers = {}) {
     }
 
     function updateAnswerCount(answeredCount, totalConnected) {
+        if (answeredCount > lastAnsweredCount) {
+            playSfx("answerPop");
+        }
+        lastAnsweredCount = answeredCount;
         const pill = rootEl.querySelector("[data-answered-pill]");
         if (pill) {
             pill.textContent = `${answeredCount} / ${totalConnected} Answered`;
@@ -165,7 +240,10 @@ export function mountCodeBlockHost(rootEl, handlers = {}) {
 
     function unmount() {
         disposeCurrent();
+        stopAll();
         seenPlayerIds.clear();
+        lastLobbyPlayers = null;
+        lastAnsweredCount = 0;
         currentPhase = "lobby";
         lastLobbyState = null;
         lastPhaseState = null;
