@@ -10,7 +10,6 @@ const {
 } = require("../rooms/roomManager.js");
 const typebyteLobby = require("../../games/typebyte/server/lobby.js");
 const typebyteSession = require("../../games/typebyte/server/session.js");
-const typebyteBoss = require("../../games/typebyte/server/boss.js");
 
 /* Import required modules */
 const { WebSocketServer } = require("ws");
