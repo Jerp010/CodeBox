@@ -10,29 +10,36 @@ const SAMPLE_PROMPTS = [
 
 const LANGUAGES = ["java", "python", "javascript", "cpp"];
 
+const SAMPLE_RESULTS = [
+    { rank: 1, playerId: "self", playerName: "JEFF", language: "java",       score: 890, correctCount: 6, accuracy: 86, health: 17, maxHealth: 20 },
+    { rank: 2, playerId: "p2",   playerName: "LARS", language: "python",     score: 740, correctCount: 5, accuracy: 83, health: 14, maxHealth: 20 },
+    { rank: 3, playerId: "p3",   playerName: "KAI",  language: "javascript", score: 420, correctCount: 3, accuracy: 60, health: 8,  maxHealth: 20 },
+];
+
 const params = new URLSearchParams(window.location.search);
 const playerName = params.get("name") || "JEFF";
 const initialLang = params.get("lang") || "java";
 const isCleanPreview = params.get("clean") === "1";
 
-const maxHealth = Number(params.get("maxHp")) || 4;
+const maxHealth = Number(params.get("maxHp")) || 20;
 const initialHealthParam = params.get("hp");
-let currentHealth = initialHealthParam !== null ? Number(initialHealthParam) : 3;
+let currentHealth = initialHealthParam !== null ? Number(initialHealthParam) : maxHealth;
 let langIndex = Math.max(0, LANGUAGES.indexOf(initialLang.toLowerCase()));
 let promptIndex = 0;
 let activePrompt = SAMPLE_PROMPTS[0];
+let waitingTurn = false;
 
 const app = document.querySelector("#app");
 
 // Preview query params:
-//   ?name=JEFF&lang=java&hp=3&maxHp=4&clean=1   (exact Figma 75% HP snapshot)
-//   ?name=LARS&lang=python&hp=3&maxHp=3         (default 3 HP gameplay test)
+//   ?name=JEFF&lang=java&hp=15&maxHp=20&clean=1
+//   ?name=LARS&lang=python&hp=20&maxHp=20
 const controller = mountPlayerScreen(app, {
     playerName,
     language: LANGUAGES[langIndex],
     health: currentHealth,
     maxHealth,
-    timerSeconds: 20,
+    timerSeconds: 10,
     hints: [
         "print",
         'print("Hello World")',
@@ -47,8 +54,8 @@ const controller = mountPlayerScreen(app, {
                 console.log("[test] Player attack exited phone toward Host Screen!");
             });
         } else {
-            currentHealth = Math.max(0, currentHealth - 1);
-            controller.triggerBossAttack('print("aray mo")', {
+            currentHealth = Math.max(0, currentHealth - 3);
+            controller.triggerBossAttack("SYNTAX_ERROR!", {
                 health: currentHealth,
                 maxHealth,
                 onArrive() {
@@ -74,11 +81,16 @@ if (rootEl && !isCleanPreview) {
     const controls = document.createElement("div");
     controls.id = "test-controls";
     controls.innerHTML = `
-      <p>Test dock (keyboard area) — type the bottom hint &amp; press Enter, or use buttons:</p>
+      <p>Test dock (keyboard area) &mdash; type the bottom hint &amp; press Enter, or use buttons:</p>
       <button type="button" id="btn-player-atk">Player Attack</button>
-      <button type="button" id="btn-boss-atk" class="btn-boss">Boss Counterattack (-1 HP)</button>
+      <button type="button" id="btn-boss-atk" class="btn-boss">Boss Attack (-3 HP)</button>
       <button type="button" id="btn-next-hint">Next Hint</button>
       <button type="button" id="btn-cycle-lang">Cycle Language</button>
+      <button type="button" id="btn-cooldown">3-2-1 Cooldown</button>
+      <button type="button" id="btn-low-timer">Low Timer (3s)</button>
+      <button type="button" id="btn-wait-turn">Toggle Rejoin Wait</button>
+      <button type="button" id="btn-win-results">Win Results</button>
+      <button type="button" id="btn-loss-results">Loss Results</button>
       <button type="button" id="btn-reset-hp">Reset HP</button>
     `;
     rootEl.appendChild(controls);
@@ -88,8 +100,8 @@ if (rootEl && !isCleanPreview) {
     });
 
     controls.querySelector("#btn-boss-atk").addEventListener("click", () => {
-        currentHealth = Math.max(0, currentHealth - 1);
-        controller.triggerBossAttack('print("aray mo")', {
+        currentHealth = Math.max(0, currentHealth - 3);
+        controller.triggerBossAttack("SYNTAX_ERROR!", {
             health: currentHealth,
             maxHealth,
         });
@@ -106,9 +118,39 @@ if (rootEl && !isCleanPreview) {
         controller.setPlayer(playerName, LANGUAGES[langIndex]);
     });
 
+    controls.querySelector("#btn-cooldown").addEventListener("click", () => {
+        let remaining = 3;
+        controller.setCooldown(remaining);
+        const id = window.setInterval(() => {
+            remaining -= 1;
+            controller.setCooldown(remaining);
+            if (remaining <= 0) {
+                window.clearInterval(id);
+            }
+        }, 750);
+    });
+
+    controls.querySelector("#btn-low-timer").addEventListener("click", () => {
+        controller.setTimer(3);
+    });
+
+    controls.querySelector("#btn-wait-turn").addEventListener("click", () => {
+        waitingTurn = !waitingTurn;
+        controller.setWaitingForNextTurn(waitingTurn);
+    });
+
+    controls.querySelector("#btn-win-results").addEventListener("click", () => {
+        controller.showResults({ status: "WIN", reason: "BOSS_DEFEATED" }, SAMPLE_RESULTS, "self");
+    });
+
+    controls.querySelector("#btn-loss-results").addEventListener("click", () => {
+        controller.showResults({ status: "LOSS", reason: "ALL_PLAYERS_DEFEATED" }, SAMPLE_RESULTS, "self");
+    });
+
     controls.querySelector("#btn-reset-hp").addEventListener("click", () => {
         currentHealth = maxHealth;
         controller.setHealth(currentHealth, maxHealth);
+        controller.setTimer(10);
         controller.focusInput();
     });
 }

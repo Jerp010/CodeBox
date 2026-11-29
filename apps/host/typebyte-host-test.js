@@ -3,45 +3,60 @@ import {
     mountHostScreen,
     setBoss,
     setBossHealth,
+    setTimer,
+    setCooldown,
+    showPhaseBanner,
     setRoomCode,
     renderPlayers,
+    setPlayerDisconnected,
+    showResults,
+    hideResults,
+    setExitModalOpen,
     triggerPlayerAttack,
     triggerBossAttack,
 } from "../../games/typebyte/host/host-screen.js";
 
-// Tiny valid 2-frame looping animated GIF (16x16 pulsing pixel block) so .gif playback
-// can be tested immediately offline without needing external files.
-const SAMPLE_GIF_DATA_URL =
-    "data:image/gif;base64,R0lGODlhEAAQAPIAADAwMF0s8v8AAP///wAAAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQJMgAEACwAAAAAEAAQAAADQki63P4wSEGFVTjrzbv/YCiOZGmeaKqubOu+cCzPdG3feK7vfO//wKBwSCwaj8ikcslsOp/QqHRKrVqv2Kx2yx0JADs=";
+const BOSS_CATALOG = {
+    "syntax-slime":   { id: "syntax-slime",   name: "Syntax Slime",   specialty: "Loops & Iteration"   },
+    "bug-beast":      { id: "bug-beast",      name: "Bug Beast",      specialty: "Functions & Lambdas" },
+    "runtime-reaper": { id: "runtime-reaper", name: "Runtime Reaper", specialty: "Data & Runtime Ops"  },
+};
 
 const SAMPLE_PLAYERS = [
-    { playerId: "p1", playerName: "nathan", language: "python",     health: 3, defeated: false },
-    { playerId: "p2", playerName: "lars",   language: "javascript", health: 3, defeated: false },
-    { playerId: "p3", playerName: "anson",  language: "java",       health: 3, defeated: false },
-    { playerId: "p4", playerName: "jeff",   language: "cpp",        health: 3, defeated: false },
-    { playerId: "p5", playerName: "ansel",  language: "python",     health: 3, defeated: false },
-    { playerId: "p6", playerName: "marqz",  language: "javascript", health: 3, defeated: false },
-    { playerId: "p7", playerName: "claire", language: "java",       health: 3, defeated: false },
-    { playerId: "p8", playerName: "kai",    language: "cpp",        health: 3, defeated: false },
+    { playerId: "p1", playerName: "AlexandriaTheGreat", language: "python",     health: 20, maxHealth: 20, defeated: false, disconnected: false },
+    { playerId: "p2", playerName: "lars",               language: "javascript", health: 20, maxHealth: 20, defeated: false, disconnected: false },
+    { playerId: "p3", playerName: "anson",              language: "java",       health: 20, maxHealth: 20, defeated: false, disconnected: false },
+    { playerId: "p4", playerName: "jeff",               language: "cpp",        health: 20, maxHealth: 20, defeated: false, disconnected: false },
+    { playerId: "p5", playerName: "ansel",              language: "python",     health: 20, maxHealth: 20, defeated: false, disconnected: false },
+    { playerId: "p6", playerName: "marqz",              language: "javascript", health: 20, maxHealth: 20, defeated: false, disconnected: false },
+    { playerId: "p7", playerName: "claire",             language: "java",       health: 20, maxHealth: 20, defeated: false, disconnected: false },
+    { playerId: "p8", playerName: "kai",                language: "cpp",        health: 20, maxHealth: 20, defeated: false, disconnected: false },
 ];
 
 const SAMPLE_SYNTAX = [
     "for x in range(10):",
     "[...Array(10)].forEach((e, i) => {});",
-    "System.out.println(\"Hello, World!\");",
-    "std::cout << \"Hello, world!\";",
-    "print(\"Hello World!\")",
-    "console.log(\"Hello, world!\");",
+    'System.out.println("Hello, World!");',
+    'std::cout << "Hello, world!";',
+    'print("Hello World!")',
+    'console.log("Hello, world!");',
     "for(int i = 0; i < 10; i++)",
     "for(size_t i = 0; i < 10; i++)",
+];
+
+const SAMPLE_RESULTS = [
+    { rank: 1, playerId: "p2", playerName: "lars",               language: "javascript", score: 1120, correctCount: 7, accuracy: 100, health: 20, maxHealth: 20 },
+    { rank: 2, playerId: "p1", playerName: "AlexandriaTheGreat", language: "python",     score: 945,  correctCount: 6, accuracy: 86,  health: 16, maxHealth: 20 },
+    { rank: 3, playerId: "p3", playerName: "anson",              language: "java",       score: 710,  correctCount: 5, accuracy: 71,  health: 12, maxHealth: 20 },
+    { rank: 4, playerId: "p4", playerName: "jeff",               language: "cpp",        score: 380,  correctCount: 3, accuracy: 50,  health: 0,  maxHealth: 20 },
 ];
 
 const app = document.querySelector("#app");
 
 let currentPlayerCount = 8;
 let currentHp = 100;
-let currentBossName = "BUG BEAST";
-let currentImageUrl = null;
+let currentBossId = "bug-beast";
+let useRealAssets = true;
 let currentRoomCode = "CS2ASX";
 
 function getActivePlayers() {
@@ -52,18 +67,40 @@ function getActivePlayers() {
     return active;
 }
 
-mountHostScreen(app, {
-    roomCode: currentRoomCode,
-    boss: {
-        name: currentBossName,
-        imageUrl: currentImageUrl,
+function buildBossConfig() {
+    const meta = BOSS_CATALOG[currentBossId] || BOSS_CATALOG["bug-beast"];
+    if (useRealAssets) {
+        return {
+            id: meta.id,
+            name: meta.name,
+            specialty: meta.specialty,
+            phase: 1,
+            difficulty: "EASY",
+            health: currentHp,
+            maxHealth: 100,
+        };
+    }
+    return {
+        id: meta.id,
+        name: meta.name,
+        specialty: meta.specialty,
+        phase: 1,
+        difficulty: "EASY",
+        imageUrl: null,
+        bgUrl: null,
         health: currentHp,
         maxHealth: 100,
-    },
+    };
+}
+
+mountHostScreen(app, {
+    roomCode: currentRoomCode,
+    boss: buildBossConfig(),
     players: getActivePlayers(),
 });
+setTimer(app, 10, { phase: 1, difficulty: "EASY" });
 
-// Collapsible floating test toolbar (docked top-center so it never overlaps player slots).
+// Collapsible floating test toolbar (docked top-center below timer pill).
 const panelWrapper = document.createElement("div");
 panelWrapper.style.cssText =
     "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9999;font-family:monospace;font-size:12px;color:#fff;display:flex;flex-direction:column;align-items:center;";
@@ -77,7 +114,7 @@ toggleBtn.style.cssText =
 const drawer = document.createElement("div");
 drawer.hidden = true;
 drawer.style.cssText =
-    "margin-top:6px;width:320px;padding:12px;border:1px solid rgba(255,255,255,0.25);border-radius:8px;background:rgba(18,18,18,0.94);display:flex;flex-direction:column;gap:8px;";
+    "margin-top:6px;width:340px;padding:12px;border:1px solid rgba(255,255,255,0.25);border-radius:8px;background:rgba(18,18,18,0.94);display:flex;flex-direction:column;gap:8px;";
 
 drawer.innerHTML = `
   <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -96,14 +133,14 @@ drawer.innerHTML = `
   <label style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
     Boss:
     <select id="test-boss-select" style="flex:1;background:#222;color:#fff;border:1px solid #555;padding:2px 4px;">
-      <option value="SYNTAX SLIME">Syntax Slime (Easy)</option>
-      <option value="BUG BEAST" selected>Bug Beast (Medium)</option>
-      <option value="RUNTIME REAPER">Runtime Reaper (Hard)</option>
+      <option value="syntax-slime">Syntax Slime (Loops)</option>
+      <option value="bug-beast" selected>Bug Beast (Functions)</option>
+      <option value="runtime-reaper">Runtime Reaper (Data/IO)</option>
     </select>
   </label>
 
   <div style="display:flex;gap:6px;">
-    <button id="test-gif-toggle" type="button" style="flex:1;">Use Sample .gif</button>
+    <button id="test-real-assets-btn" type="button" style="flex:1;">Real .gif + BG</button>
     <button id="test-placeholder-btn" type="button" style="flex:1;">Placeholder</button>
   </div>
 
@@ -119,13 +156,26 @@ drawer.innerHTML = `
   </label>
 
   <div style="display:flex;gap:6px;">
-    <button id="test-player-attack" type="button" style="flex:1;">Player → Boss</button>
-    <button id="test-boss-attack" type="button" style="flex:1;">Boss → Player</button>
+    <button id="test-player-attack" type="button" style="flex:1;">Player &rarr; Boss</button>
+    <button id="test-boss-attack" type="button" style="flex:1;">Boss &rarr; Player</button>
   </div>
 
   <div style="display:flex;gap:6px;">
-    <button id="test-volley" type="button" style="flex:1;">All Players Volley</button>
-    <button id="test-toggle-defeated" type="button" style="flex:1;">Toggle P1 Defeated</button>
+    <button id="test-volley" type="button" style="flex:1;">All Volley</button>
+    <button id="test-toggle-defeated" type="button" style="flex:1;">P1 Defeated</button>
+    <button id="test-toggle-offline" type="button" style="flex:1;">P1 Offline</button>
+  </div>
+
+  <div style="display:flex;gap:6px;">
+    <button id="test-cooldown-btn" type="button" style="flex:1;">3-2-1 Cooldown</button>
+    <button id="test-low-timer-btn" type="button" style="flex:1;">Timer 3s</button>
+    <button id="test-phase-btn" type="button" style="flex:1;">Phase 3</button>
+  </div>
+
+  <div style="display:flex;gap:6px;">
+    <button id="test-win-results" type="button" style="flex:1;">Win Results</button>
+    <button id="test-loss-results" type="button" style="flex:1;">Loss Results</button>
+    <button id="test-exit-modal" type="button" style="flex:1;">Esc Modal</button>
   </div>
 `;
 
@@ -163,18 +213,18 @@ for (let i = 0; i < presetButtons.length; i++) {
 }
 
 drawer.querySelector("#test-boss-select").addEventListener("change", (event) => {
-    currentBossName = event.target.value;
-    setBoss(app, { name: currentBossName, imageUrl: currentImageUrl });
+    currentBossId = event.target.value;
+    setBoss(app, buildBossConfig());
 });
 
-drawer.querySelector("#test-gif-toggle").addEventListener("click", () => {
-    currentImageUrl = SAMPLE_GIF_DATA_URL;
-    setBoss(app, { name: currentBossName, imageUrl: currentImageUrl });
+drawer.querySelector("#test-real-assets-btn").addEventListener("click", () => {
+    useRealAssets = true;
+    setBoss(app, buildBossConfig());
 });
 
 drawer.querySelector("#test-placeholder-btn").addEventListener("click", () => {
-    currentImageUrl = null;
-    setBoss(app, { name: currentBossName, imageUrl: null });
+    useRealAssets = false;
+    setBoss(app, buildBossConfig());
 });
 
 drawer.querySelector("#test-room-code").addEventListener("input", (event) => {
@@ -217,14 +267,69 @@ drawer.querySelector("#test-volley").addEventListener("click", () => {
 
 drawer.querySelector("#test-toggle-defeated").addEventListener("click", () => {
     SAMPLE_PLAYERS[0].defeated = !SAMPLE_PLAYERS[0].defeated;
-    SAMPLE_PLAYERS[0].health = SAMPLE_PLAYERS[0].defeated ? 0 : 3;
+    SAMPLE_PLAYERS[0].health = SAMPLE_PLAYERS[0].defeated ? 0 : 20;
     renderPlayers(app, getActivePlayers());
+});
+
+drawer.querySelector("#test-toggle-offline").addEventListener("click", () => {
+    SAMPLE_PLAYERS[0].disconnected = !SAMPLE_PLAYERS[0].disconnected;
+    setPlayerDisconnected(app, SAMPLE_PLAYERS[0].playerId, SAMPLE_PLAYERS[0].disconnected);
+});
+
+drawer.querySelector("#test-cooldown-btn").addEventListener("click", () => {
+    const meta = BOSS_CATALOG[currentBossId];
+    let remaining = 3;
+    setCooldown(app, remaining, meta);
+    const id = window.setInterval(() => {
+        remaining -= 1;
+        setCooldown(app, remaining, meta);
+        if (remaining <= 0) {
+            window.clearInterval(id);
+        }
+    }, 800);
+});
+
+drawer.querySelector("#test-low-timer-btn").addEventListener("click", () => {
+    setTimer(app, 3, { phase: 3, difficulty: "MEDIUM" });
+});
+
+drawer.querySelector("#test-phase-btn").addEventListener("click", () => {
+    showPhaseBanner(app, { phase: 3, difficulty: "MEDIUM", damage: 5, attackIntervalSeconds: 15 });
+});
+
+drawer.querySelector("#test-win-results").addEventListener("click", () => {
+    showResults(app, { status: "WIN", reason: "BOSS_DEFEATED" }, SAMPLE_RESULTS, {
+        onPlayAgain: () => hideResults(app),
+        onMainMenu: () => hideResults(app),
+    });
+});
+
+drawer.querySelector("#test-loss-results").addEventListener("click", () => {
+    showResults(app, { status: "LOSS", reason: "ALL_PLAYERS_DEFEATED" }, SAMPLE_RESULTS, {
+        onPlayAgain: () => hideResults(app),
+        onMainMenu: () => hideResults(app),
+    });
+});
+
+drawer.querySelector("#test-exit-modal").addEventListener("click", () => {
+    setExitModalOpen(true, {
+        onResume: () => console.log("[test] Resumed session"),
+        onExit: () => console.log("[test] Confirmed exit to main menu"),
+    });
 });
 
 // Expose helpers on window for quick console / visual testing.
 window.typebyteHostTest = {
     updateHp,
     setBoss: (boss) => setBoss(app, boss),
+    setTimer: (s, boss) => setTimer(app, s, boss),
+    setCooldown: (s, boss) => setCooldown(app, s, boss),
+    showPhaseBanner: (boss) => showPhaseBanner(app, boss),
+    showResults: (outcome, results) => showResults(app, outcome, results, {
+        onPlayAgain: () => hideResults(app),
+        onMainMenu: () => hideResults(app),
+    }),
+    hideResults: () => hideResults(app),
     setRoomCode: (code) => setRoomCode(app, code),
     setPlayerCount: (n) => {
         currentPlayerCount = Math.max(1, Math.min(8, Number(n)));
@@ -234,12 +339,4 @@ window.typebyteHostTest = {
     },
     triggerPlayerAttack: (id, syntax) => triggerPlayerAttack(app, id, syntax),
     triggerBossAttack: (id, text) => triggerBossAttack(app, id, text),
-    useSampleGif: () => {
-        currentImageUrl = SAMPLE_GIF_DATA_URL;
-        setBoss(app, { name: currentBossName, imageUrl: currentImageUrl });
-    },
-    usePlaceholder: () => {
-        currentImageUrl = null;
-        setBoss(app, { name: currentBossName, imageUrl: null });
-    },
 };
