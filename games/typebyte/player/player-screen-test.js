@@ -27,6 +27,7 @@ let currentHealth = initialHealthParam !== null ? Number(initialHealthParam) : m
 let langIndex = Math.max(0, LANGUAGES.indexOf(initialLang.toLowerCase()));
 let promptIndex = 0;
 let activePrompt = SAMPLE_PROMPTS[0];
+let introWaiting = false;
 let waitingTurn = false;
 
 const app = document.querySelector("#app");
@@ -69,6 +70,12 @@ const controller = mountPlayerScreen(app, {
         activePrompt = SAMPLE_PROMPTS[promptIndex];
         controller.setChallenge(activePrompt);
     },
+    onHpLoss() {
+        console.log("[test] SFX: hp-loss.mp3");
+    },
+    onDefeated() {
+        console.log("[test] SFX: defeat.mp3 (stop player-loop-audio.mp3)");
+    },
 });
 
 // Active prompt starts on the last hint shown in the terminal
@@ -86,6 +93,7 @@ if (rootEl && !isCleanPreview) {
       <button type="button" id="btn-boss-atk" class="btn-boss">Boss Attack (-3 HP)</button>
       <button type="button" id="btn-next-hint">Next Hint</button>
       <button type="button" id="btn-cycle-lang">Cycle Language</button>
+      <button type="button" id="btn-intro-wait">Toggle Intro Wait</button>
       <button type="button" id="btn-cooldown">3-2-1 Cooldown</button>
       <button type="button" id="btn-low-timer">Low Timer (3s)</button>
       <button type="button" id="btn-wait-turn">Toggle Rejoin Wait</button>
@@ -118,6 +126,11 @@ if (rootEl && !isCleanPreview) {
         controller.setPlayer(playerName, LANGUAGES[langIndex]);
     });
 
+    controls.querySelector("#btn-intro-wait").addEventListener("click", () => {
+        introWaiting = !introWaiting;
+        controller.setIntroWaiting(introWaiting);
+    });
+
     controls.querySelector("#btn-cooldown").addEventListener("click", () => {
         let remaining = 3;
         controller.setCooldown(remaining);
@@ -140,11 +153,11 @@ if (rootEl && !isCleanPreview) {
     });
 
     controls.querySelector("#btn-win-results").addEventListener("click", () => {
-        controller.showResults({ status: "WIN", reason: "BOSS_DEFEATED" }, SAMPLE_RESULTS, "self");
+        controller.showResults({ status: "WIN", reason: "BOSS_DEFEATED" });
     });
 
     controls.querySelector("#btn-loss-results").addEventListener("click", () => {
-        controller.showResults({ status: "LOSS", reason: "ALL_PLAYERS_DEFEATED" }, SAMPLE_RESULTS, "self");
+        controller.showResults({ status: "LOSS", reason: "ALL_PLAYERS_DEFEATED" });
     });
 
     controls.querySelector("#btn-reset-hp").addEventListener("click", () => {

@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
     createSession,
+    beginSessionCooldown,
     startSessionCooldown,
     startSessionTimer,
     executeBossTurnAttack,
@@ -370,4 +371,44 @@ test("buildMatchResults calculates accuracy, bonuses, floor at 0, and sorts rank
     assert.equal(lossResults[2].score, 0);
 
     clearSession("TEST08");
+});
+
+test("startInIntro locks input in INTRO phase until beginSessionCooldown transitions to COOLDOWN", async () => {
+    const session = createSession(
+        "TEST09",
+        [{ playerId: "p1", playerName: "Lars", role: "lobby_host", language: "python" }],
+        { bossIndex: 1, cooldownSeconds: 2, startInIntro: true }
+    );
+
+    assert.equal(session.phase, "INTRO");
+
+    const prompt = session.players.get("p1").currentChallenge.syntax;
+    const blocked = handleSubmission("TEST09", "p1", prompt);
+    assert.equal(blocked.kind, "ignored");
+    assert.equal(blocked.reason, "INTRO_ACTIVE");
+
+    assert.equal(beginSessionCooldown("TEST09"), true);
+    assert.equal(session.phase, "COOLDOWN");
+    assert.equal(beginSessionCooldown("TEST09"), false);
+
+    const ticks = [];
+    await new Promise((resolve) => {
+        startSessionCooldown(
+            "TEST09",
+            {
+                onCooldownTick(remaining) {
+                    ticks.push(remaining);
+                },
+                onRoundStart() {
+                    resolve();
+                },
+            },
+            10
+        );
+    });
+
+    assert.deepEqual(ticks, [1, 0]);
+    assert.equal(session.phase, "PLAYING");
+
+    clearSession("TEST09");
 });
