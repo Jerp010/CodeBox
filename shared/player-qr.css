@@ -1,0 +1,86 @@
+.player-qr {
+  position: absolute;
+  z-index: 50;
+  display: flex;
+  width: max-content;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.65rem;
+  text-align: center;
+}
+
+.player-qr[hidden] {
+  display: none;
+}
+
+.player-qr-label {
+  font-family: "Jersey 25", "Jersey 10", monospace;
+  font-size: 1.5rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.player-qr img {
+  display: block;
+  width: 11rem;
+  height: 11rem;
+  background: #ffffff;
+  image-rendering: pixelated;
+}
+
+.player-qr--typebyte {
+  top: 4rem;
+  right: 1.5rem;
+  border: 1px solid #555555;
+  background: #303030;
+  box-shadow: 0 0 1rem rgb(0 0 0 / 55%);
+  color: #ffffff;
+}
+
+.player-qr--typebyte img {
+  border: 0.3rem solid #ffffff;
+}
+
+.player-qr--codeblock {
+  position: fixed;
+  top: 5rem;
+  right: 1.5rem;
+  border: 3px solid #401c16;
+  background: #ffffff;
+  box-shadow: -6px 6px 0 #401c16;
+  color: #401c16;
+}
+
+.player-qr--codeblock img {
+  border: 0.3rem solid #401c16;
+}
+
+.player-qr--altc4 {
+  top: 1rem;
+  left: 1rem;
+  border: 3px solid #263819;
+  background: #f3eddb;
+  box-shadow: -5px 5px 0 #263819;
+  color: #263819;
+}
+
+.player-qr--altc4 img {
+  border: 0.3rem solid #263819;
+}
+
+@media (max-width: 700px), (max-height: 600px) {
+  .player-qr {
+    padding: 0.4rem;
+  }
+
+  .player-qr img {
+    width: 8.5rem;
+    height: 8.5rem;
+  }
+
+  .player-qr--codeblock {
+    top: 4.5rem;
+    right: 0.5rem;
+  }
+}

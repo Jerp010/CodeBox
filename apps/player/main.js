@@ -102,6 +102,11 @@ if (rememberedJoin) {
     roomCodeInput.value = rememberedJoin.roomCode;
 }
 
+const roomCodeFromUrl = new URLSearchParams(window.location.search).get("roomCode");
+if (roomCodeFromUrl && /^[A-Z0-9]{6}$/i.test(roomCodeFromUrl)) {
+    roomCodeInput.value = roomCodeFromUrl.toUpperCase();
+}
+
 function currentDetailsMatchRememberedJoin() {
     return rememberedJoin &&
         nicknameInput.value.trim() === rememberedJoin.playerName &&
@@ -123,22 +128,16 @@ let activePlayerSession = null;
 
 /*WEBSOCKET CONNECTION*/
 
-// Local development: PWA runs separately, backend is on port 3000.
-// Production/ngrok: PWA and backend share the same domain.
+// The player page and its WebSocket server share an origin outside local development.
 
 const isLocalhost =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
 
-// [CodeBlock] Use local/LAN WebSocket on localhost or private Wi-Fi IPs, ngrok otherwise
-const isPrivateLan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
-    window.location.hostname
-);
+// [CodeBlock] Keep the player connection on the configured public or LAN host.
 const wsUrl = isLocalhost
     ? "ws://localhost:3000"
-    : isPrivateLan
-      ? `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`
-      : "wss://gecko-uphold-timothy.ngrok-free.dev";
+    : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`;
 
 let ws;
 

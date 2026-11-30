@@ -44,6 +44,11 @@ const server = http.createServer(app);
 
 /* Attach the WebSocket server to the HTTP server */
 const wss = new WebSocketServer({ server });
+let publicPlayerUrl = null;
+
+function setPublicPlayerUrl(url) {
+    publicPlayerUrl = url;
+}
 
 // [CodeBlock] Server-authoritative 3-round game engine (Instructions -> Rounds -> Questions -> Reveal)
 const codeblockEngine = require("../../games/codeblock/server/engine.js");
@@ -90,7 +95,8 @@ wss.on("connection", (ws) => {
                   roomCode: generatedRoom.roomCode,
                   roomId: generatedRoom.roomId,
                   gameMode: generatedRoom.gameMode,
-                  maxPlayers: generatedRoom.maxPlayers
+                  maxPlayers: generatedRoom.maxPlayers,
+                  playerUrl: publicPlayerUrl
               };
 
               ws.send(JSON.stringify(response));
@@ -685,4 +691,4 @@ wss.on("connection", (ws) => {
 });
 
 server.on("close", () => altc4.close());
-module.exports = { server, wss };
+module.exports = { server, wss, setPublicPlayerUrl };

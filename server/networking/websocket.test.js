@@ -6,7 +6,7 @@ const WebSocket = require("ws");
 // reads this once at module load, before the engine registry is created.
 process.env.CODEBOX_ALTC4_SEAT_RETENTION_MS = "3000";
 
-const { server, wss } = require("./websocket");
+const { server, wss, setPublicPlayerUrl } = require("./websocket");
 
 let url;
 
@@ -82,6 +82,24 @@ before(async () => {
         server.listen(0, "127.0.0.1", resolve);
     });
     url = `ws://127.0.0.1:${server.address().port}`;
+});
+
+test("room creation includes the configured player-facing URL", async () => {
+    const playerUrl = "https://games.example.ngrok.app";
+    setPublicPlayerUrl(playerUrl);
+
+    try {
+        const host = await client(url);
+        const room = await request(
+            host,
+            { type: "CREATE_ROOM", gameMode: "TypeByte" },
+            "ROOM_CREATED"
+        );
+        assert.equal(room.playerUrl, playerUrl);
+        host.ws.close();
+    } finally {
+        setPublicPlayerUrl(null);
+    }
 });
 
 after(async () => {
