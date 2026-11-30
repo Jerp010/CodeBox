@@ -68,12 +68,22 @@ issues:
 - `tests/altc4/lifecycle.network.test.cjs:484,533,572,699`: bound checker-admission
   waits and fail if the submission settles before the checker is entered.
 
-Both issues were checked against the source and reported to the user. No test
-or runtime fixes have been applied. GitHub has not posted a CodeRabbit review;
+Both issues were checked against the source and reported before edits.
+GitHub has not posted a CodeRabbit review;
 the results above came from the signed-in CLI. CodeRabbit reports that this
 repository is not connected to an accessible CodeRabbit organization.
 
 The subsequent documentation-only cleanup replaces the historical phase guide
 with a current Alt+C4 README and removes the planning and draft documents.
-Next: address the reported test issues only after user authorization. Do not
-merge the PR.
+After user authorization, both test issues were fixed:
+
+- The oversized-frame test registers an abortable 1.5-second close wait before
+  sending and separately asserts the error reply and close code 1009.
+- All four lifecycle waits use a shared admission guard that rejects early
+  request settlement or rejection and times out after four seconds.
+
+Validation: server compilation passed; all 97 Alt+C4 server and shared
+WebSocket tests passed. In-memory fault injection reproduced both original
+hangs, then confirmed bounded failure with the fixes. Separate guard checks
+covered successful admission, early resolution, rejection, and no admission.
+Runtime code is unchanged. Next: review the pushed fixes; do not merge the PR.

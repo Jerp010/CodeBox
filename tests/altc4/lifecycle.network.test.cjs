@@ -162,6 +162,24 @@ class Client {
   }
 }
 
+async function waitForCheckerAdmission(entered, pending, timeoutMs = REQUEST_TIMEOUT_MS) {
+  let timer;
+  try {
+    await Promise.race([
+      entered,
+      pending.then(
+        () => { throw new Error('submission settled before checker admission'); },
+        (error) => { throw new Error('submission failed before checker admission', { cause: error }); },
+      ),
+      new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('timed out waiting for checker admission')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function panelById(panelId) {
   return puzzles.find((panel) => panel.panelId === panelId);
 }
@@ -481,7 +499,7 @@ test('a checker result that lands during pause waits for resume and is delivered
   const panel = panelById(room.programmer.panels[0].panelId);
   const pending = submitCorrect(room.programmerClient, panel);
 
-  await entered;
+  await waitForCheckerAdmission(entered, pending);
   const paused = room.host.waitBroadcast((m) => m.type === 'round_paused' && m.payload?.lobbyState?.round?.paused);
   await room.host.request('pause', {}, { roundNo: room.roundNo });
   await paused;
@@ -530,7 +548,7 @@ test('room cleanup racing a late checker callback cannot revive or deliver into 
   const room = await prepareRoom(ctx, 'java', 3);
   const panel = panelById(room.programmer.panels[0].panelId);
   const pending = submitCorrect(room.programmerClient, panel).catch((error) => error);
-  await entered;
+  await waitForCheckerAdmission(entered, pending);
 
   const ended = room.specClient.waitBroadcast((m) => m.type === 'round_ended');
   const roomClosed = room.specClient.waitBroadcast(
@@ -569,7 +587,7 @@ test('host departure at expiry flushes one private timeout verdict and one termi
   const panel = panelById(room.programmer.panels[0].panelId);
   const checkId = crypto.randomUUID();
   const pending = submitCorrect(room.programmerClient, panel, checkId).catch(() => null);
-  await entered;
+  await waitForCheckerAdmission(entered, pending);
 
   // Expiry is observed through the private lookup before any tick publishes it.
   ctx.clock.advance(300_000);
@@ -696,7 +714,7 @@ test('automatic retirement flushes terminal delivery before deleting the room', 
   const room = await prepareRoom(ctx, 'java', 3);
   const panel = panelById(room.programmer.panels[0].panelId);
   const pending = submitCorrect(room.programmerClient, panel).catch(() => null);
-  await entered;
+  await waitForCheckerAdmission(entered, pending);
 
   const programmerTerminal = room.programmerClient.waitBroadcast((m) => m.type === 'round_ended');
   const specTerminal = room.specClient.waitBroadcast((m) => m.type === 'round_ended');

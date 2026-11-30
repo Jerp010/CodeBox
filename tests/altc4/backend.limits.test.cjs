@@ -3,6 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { once } = require('node:events');
 const WebSocket = require('ws');
 const { createServer } = require('../../server/index.js');
 
@@ -75,13 +76,14 @@ test('a frame over 32 KiB is rejected and the connection is closed', async (t) =
       resolve(message);
     });
   });
+  const closed = once(ws, 'close', { signal: AbortSignal.timeout(1500) });
   ws.send(JSON.stringify({
     v: 1, id: randomUUID(), type: 'heartbeat', roomId: '', roundNo: 0,
     payload: { blob: 'x'.repeat(32 * 1024) },
   }));
-  const error = await reply;
+  const [error, [closeCode]] = await Promise.all([reply, closed]);
   assert.equal(error.payload.code, 'payload_too_large');
-  await new Promise((resolve) => ws.once('close', resolve));
+  assert.equal(closeCode, 1009);
 });
 
 
