@@ -34,7 +34,7 @@ Use its structure as a starting point when writing a Java or C++ concept.
   title: "Twin-cell junction", // Panel name shown to players.
   difficulty: "easy", // Used to identify the panel's difficulty.
   template: "def solve(a, b):\n    return a [[edit]] b", // Locked code with an editable marker.
-  inputConstraints: "a, b: integers", // Inputs this puzzle is designed to support.
+  inputConstraints: "a, b: whole-number cell readings (negative allowed).", // Inputs this puzzle is designed to support.
   slot: {
     slotId: "edit", // Matches [[edit]] in the template.
     grammar: "arithmeticOperator", // The player edits an arithmetic operator.
@@ -46,7 +46,7 @@ Use its structure as a starting point when writing a Java or C++ concept.
   variants: [
     {
       brief: "Combine both readings by addition.", // Spec Holder's goal for P01-A.
-      examples: "Examples: (2, 3) → 5; (-2, 5) → 3.", // Visible to the Spec Holder.
+      examples: "Examples: (a = 2, b = 3) → 5; (a = -2, b = 5) → 3.", // Visible to the Spec Holder.
       referenceEdit: "+", // One correct edit; keep it private.
       fixtures: [ // Private input/output cases used to check the edit.
         { input: { a: 2, b: 3 }, expected: 5 },
@@ -55,7 +55,7 @@ Use its structure as a starting point when writing a Java or C++ concept.
     },
     {
       brief: "Find the first reading minus the second.", // Spec Holder's goal for P01-B.
-      examples: "Examples: (2, 3) → -1; (-2, 5) → -7.",
+      examples: "Examples: (a = 2, b = 3) → -1; (a = -2, b = 5) → -7.",
       referenceEdit: "-",
       fixtures: [
         { input: { a: 2, b: 3 }, expected: -1 },
@@ -72,7 +72,7 @@ const concepts: readonly PythonConcept[] = [
     title: "Twin-cell junction",
     difficulty: "easy",
     template: "def solve(a, b):\n    return a [[edit]] b",
-    inputConstraints: "One reading from each cell. The readings can be negative, but they don't have decimals.",
+    inputConstraints: "a, b: whole-number cell readings (negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "arithmeticOperator",
@@ -85,7 +85,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Combine both readings by addition.",
-        examples: "Examples: Add 2 and 3 to get 5. Add -2 and 5 to get 3.",
+        examples: "Examples: (a = 2, b = 3) → 5; (a = -2, b = 5) → 3.",
         referenceEdit: "+",
         fixtures: [
           { input: { a: 2, b: 3 }, expected: 5 },
@@ -94,7 +94,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Find the first reading minus the second.",
-        examples: "Examples: Take 3 away from 2 to get -1. Take 5 away from -2 to get -7.",
+        examples: "Examples: (a = 2, b = 3) → -1; (a = -2, b = 5) → -7.",
         referenceEdit: "-",
         fixtures: [
           { input: { a: 2, b: 3 }, expected: -1 },
@@ -109,7 +109,7 @@ const concepts: readonly PythonConcept[] = [
     title: "Signal direction",
     difficulty: "easy",
     template: "def solve(x):\n    return x [[edit]] 0",
-    inputConstraints: "One reading. It can be negative, but it doesn't have decimals.",
+    inputConstraints: "x: one whole-number reading (negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -122,7 +122,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether the reading is above zero.",
-        examples: "Examples: A reading of 3 is above zero, so the answer is true. A reading of 0 is not above zero, so the answer is false.",
+        examples: "Examples: x = 3 → true; x = 0 → false.",
         referenceEdit: ">",
         fixtures: [
           { input: { x: 3 }, expected: true },
@@ -132,7 +132,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Report whether the reading is below zero.",
-        examples: "Examples: A reading of -2 is below zero, so the answer is true. A reading of 0 is not below zero, so the answer is false.",
+        examples: "Examples: x = -2 → true; x = 0 → false.",
         referenceEdit: "<",
         fixtures: [
           { input: { x: -2 }, expected: true },
@@ -148,7 +148,7 @@ const concepts: readonly PythonConcept[] = [
     title: "Activation boundary",
     difficulty: "easy",
     template: "def solve(x):\n    return x [[edit]] 10",
-    inputConstraints: "One reading. It can be any whole number.",
+    inputConstraints: "x: one whole-number reading.",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -160,7 +160,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Activate at 10 or above.",
-        examples: "Examples: A reading of 9 is below 10, so the answer is false. A reading of 10 is at the cutoff, so the answer is true.",
+        examples: "Examples: x = 10 → true; x = 9 → false.",
         referenceEdit: ">=",
         fixtures: [
           { input: { x: 10 }, expected: true },
@@ -170,7 +170,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Activate above 10, but not at 10.",
-        examples: "Examples: A reading of 10 is not above 10, so the answer is false. A reading of 11 is above 10, so the answer is true.",
+        examples: "Examples: x = 10 → false; x = 11 → true.",
         referenceEdit: ">",
         fixtures: [
           { input: { x: 10 }, expected: false },
@@ -186,7 +186,7 @@ const concepts: readonly PythonConcept[] = [
     title: "Voltage balance",
     difficulty: "easy",
     template: "def solve(a, b):\n    return a [[edit]] b",
-    inputConstraints: "Two readings to compare. They can be negative, but they don't have decimals.",
+    inputConstraints: "a, b: whole-number readings to compare (negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -199,7 +199,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether the first reading is lower than the second.",
-        examples: "Examples: With readings 2 and 3, the first is lower, so the answer is true. With readings 3 and 3, they are equal, so the answer is false.",
+        examples: "Examples: (a = 2, b = 3) → true; (a = 3, b = 3) → false.",
         referenceEdit: "<",
         fixtures: [
           { input: { a: 2, b: 3 }, expected: true },
@@ -209,7 +209,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Report whether the first reading is higher than the second.",
-        examples: "Examples: With readings 3 and 2, the first is higher, so the answer is true. With readings 3 and 3, they are equal, so the answer is false.",
+        examples: "Examples: (a = 3, b = 2) → true; (a = 3, b = 3) → false.",
         referenceEdit: ">",
         fixtures: [
           { input: { a: 3, b: 2 }, expected: true },
@@ -225,7 +225,7 @@ const concepts: readonly PythonConcept[] = [
     title: "Twin-sensor link",
     difficulty: "easy",
     template: "def solve(a, b):\n    return a [[edit]] b",
-    inputConstraints: "Two readings to compare. They can be negative, but they don't have decimals.",
+    inputConstraints: "a, b: whole-number readings to compare (negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -238,7 +238,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether the two readings match.",
-        examples: "Examples: Readings 4 and 4 match, so the answer is true. Readings 4 and 5 do not match, so the answer is false.",
+        examples: "Examples: (a = 4, b = 4) → true; (a = 4, b = 5) → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { a: 4, b: 4 }, expected: true },
@@ -248,7 +248,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Report whether the two readings differ.",
-        examples: "Examples: Readings 4 and 5 differ, so the answer is true. Readings 4 and 4 do not differ, so the answer is false.",
+        examples: "Examples: (a = 4, b = 5) → true; (a = 4, b = 4) → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { a: 4, b: 5 }, expected: true },
@@ -264,7 +264,7 @@ const concepts: readonly PythonConcept[] = [
     title: "Pair checksum",
     difficulty: "easy",
     template: "def solve(a, b, target):\n    return a + b [[edit]] target",
-    inputConstraints: "Two readings and a target total. All three can be negative, but none have decimals.",
+    inputConstraints: "a, b: whole-number readings; target: the total to test. All may be negative.",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -277,7 +277,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether the two readings add up to the target.",
-        examples: "Examples: Readings 2 and 3 add up to the target 5, so the answer is true. The same readings add up to 5, not target 6, so the answer is false.",
+        examples: "Examples: (a = 2, b = 3, target = 5) → sum 5 → true; (a = 2, b = 3, target = 6) → sum 5 → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { a: 2, b: 3, target: 5 }, expected: true },
@@ -287,7 +287,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Report whether the sum differs from the target.",
-        examples: "Examples: Readings 2 and 3 make 5, which differs from target 6, so the answer is true. Target 5 matches their sum, so the answer is false.",
+        examples: "Examples: (a = 2, b = 3, target = 6) → sum 5 → true; (a = 2, b = 3, target = 5) → sum 5 → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { a: 2, b: 3, target: 6 }, expected: true },
@@ -303,7 +303,7 @@ const concepts: readonly PythonConcept[] = [
     title: "Parity relay",
     difficulty: "easy",
     template: "def solve(x):\n    return x % 2 [[edit]] 0",
-    inputConstraints: "One reading. It is zero or positive, never negative, and has no decimals.",
+    inputConstraints: "x: whole-number reading, zero or positive.",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -316,7 +316,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether the reading is even, including zero.",
-        examples: "Examples: A reading of 0 counts as even, so the answer is true. A reading of 3 is odd, so the answer is false.",
+        examples: "Examples: x = 0 → remainder 0 → true; x = 3 → remainder 1 → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { x: 0 }, expected: true },
@@ -325,7 +325,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Report whether the reading is odd.",
-        examples: "Examples: A reading of 3 is odd, so the answer is true. A reading of 4 is even, so the answer is false.",
+        examples: "Examples: x = 3 → remainder 1 → true; x = 4 → remainder 0 → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { x: 3 }, expected: true },
@@ -341,7 +341,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(values):\n    n = len(values)\n    return values[[[edit]]]",
-    inputConstraints: "An array with at least one reading. Readings can be negative.",
+    inputConstraints: "values: array of whole-number readings (at least one; negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "expression",
@@ -354,7 +354,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Return the first reading.",
-        examples: "Examples: For readings 4, 7, 9, the first reading is 4. For a single reading 5, the first reading is 5.",
+        examples: "Examples: values = [4, 7, 9] → 4; values = [5] → 5.",
         referenceEdit: "0",
         fixtures: [
           { input: { values: [4, 7, 9] }, expected: 4 },
@@ -363,7 +363,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Return the last reading.",
-        examples: "Examples: For readings 4, 7, 9, the last reading is 9. For a single reading 5, the last reading is 5.",
+        examples: "Examples: values = [4, 7, 9] → 9; values = [5] → 5.",
         referenceEdit: "n - 1",
         fixtures: [
           { input: { values: [4, 7, 9] }, expected: 9 },
@@ -379,7 +379,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(values):\n    n = len(values)\n    count = 0\n    for i in range(n):\n        if values[i] [[edit]] 0:\n            count += 1\n    return count",
-    inputConstraints: "An array of readings. It can be empty, and readings can be negative.",
+    inputConstraints: "values: array of whole-number readings (may be empty; negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -392,7 +392,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Count readings above zero.",
-        examples: "Examples: Readings -1, 0, 2, 3 include two readings above zero, so the count is 2. A single reading of 0 is not above zero, so the count is 0.",
+        examples: "Examples: values = [-1, 0, 2, 3] → 2 above zero → count 2; values = [0] → 0 above zero → count 0.",
         referenceEdit: ">",
         fixtures: [
           { input: { values: [-1, 0, 2, 3] }, expected: 2 },
@@ -401,7 +401,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Count readings below zero.",
-        examples: "Examples: Readings -1, 0, 2, 3 include one reading below zero, so the count is 1. A single reading of 0 is not below zero, so the count is 0.",
+        examples: "Examples: values = [-1, 0, 2, 3] → 1 below zero → count 1; values = [0] → 0 below zero → count 0.",
         referenceEdit: "<",
         fixtures: [
           { input: { values: [-1, 0, 2, 3] }, expected: 1 },
@@ -417,7 +417,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(values):\n    n = len(values)\n    count = 0\n    for i in range(n):\n        if values[i] [[edit]] 0:\n            count += 1\n    return count",
-    inputConstraints: "An array of readings. It can be empty, and readings can be negative.",
+    inputConstraints: "values: array of whole-number readings (may be empty; negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -429,7 +429,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Count readings equal to zero.",
-        examples: "Examples: Readings 0, -1, 0, 2 contain two zeros, so the count is 2. An empty array contains no zeros, so the count is 0.",
+        examples: "Examples: values = [0, -1, 0, 2] → two zeros → count 2; values = [] → no readings → count 0.",
         referenceEdit: "==",
         fixtures: [
           { input: { values: [0, -1, 0, 2] }, expected: 2 },
@@ -439,7 +439,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Count readings different from zero.",
-        examples: "Examples: Readings 0, -1, 0, 2 contain two values different from zero, so the count is 2. An empty array contains no such values, so the count is 0.",
+        examples: "Examples: values = [0, -1, 0, 2] → two nonzeros → count 2; values = [] → no readings → count 0.",
         referenceEdit: "!=",
         fixtures: [
           { input: { values: [0, -1, 0, 2] }, expected: 2 },
@@ -456,7 +456,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(values):\n    n = len(values)\n    best = values[0]\n    for i in range(1, n):\n        if values[i] [[edit]] best:\n            best = values[i]\n    return best",
-    inputConstraints: "An array with at least one reading. Readings can be negative.",
+    inputConstraints: "values: array of whole-number readings (at least one; negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -469,7 +469,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Find the highest reading.",
-        examples: "Examples: Readings 4, -2, 7 have a highest reading of 7. With only the reading -5, the highest is -5.",
+        examples: "Examples: values = [4, -2, 7] → highest 7; values = [-5] → highest -5.",
         referenceEdit: ">",
         fixtures: [
           { input: { values: [4, -2, 7] }, expected: 7 },
@@ -479,7 +479,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Find the lowest reading.",
-        examples: "Examples: Readings 4, -2, 7 have a lowest reading of -2. With only the reading -5, the lowest is -5.",
+        examples: "Examples: values = [4, -2, 7] → lowest -2; values = [-5] → lowest -5.",
         referenceEdit: "<",
         fixtures: [
           { input: { values: [4, -2, 7] }, expected: -2 },
@@ -495,7 +495,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(values, target):\n    n = len(values)\n    for i in range(n):\n        if values[i] [[edit]] target:\n            return True\n    return False",
-    inputConstraints: "An array of readings and one target value. The array can be empty.",
+    inputConstraints: "values: array of whole-number readings (may be empty); target: the reading to look for.",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -508,7 +508,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether at least one reading equals the target.",
-        examples: "Examples: Readings 2, 5 with target 5 include the target, so the answer is true. An empty array with target 5 has no reading to match, so the answer is false.",
+        examples: "Examples: values = [2, 5], target = 5 → match → true; values = [], target = 5 → no readings → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { values: [2, 5], target: 5 }, expected: true },
@@ -519,7 +519,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Report whether at least one reading differs from the target.",
-        examples: "Examples: Readings 5, 5 with target 5 all match the target, so the answer is false. Readings 5, 2 with target 5 include a different value, so the answer is true.",
+        examples: "Examples: values = [5, 2], target = 5 → 2 differs → true; values = [5, 5], target = 5 → all match → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { values: [5, 5], target: 5 }, expected: false },
@@ -536,7 +536,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(a, b, c):\n    return a [[edit]] b and b != c and a != c",
-    inputConstraints: "Three readings to compare. They can be negative.",
+    inputConstraints: "a, b, c: three whole-number readings to compare (negative allowed).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -549,7 +549,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether all three readings are distinct.",
-        examples: "Examples: Readings 1, 2, 3 are all different, so the answer is true. Readings 1, 1, 3 repeat a value, so the answer is false.",
+        examples: "Examples: (a = 1, b = 2, c = 3) → all different → true; (a = 1, b = 1, c = 3) → repeat → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { a: 1, b: 2, c: 3 }, expected: true },
@@ -560,7 +560,7 @@ const concepts: readonly PythonConcept[] = [
       {
         brief:
           "Report whether the first two readings match and the third differs from both.",
-        examples: "Examples: Readings 1, 1, 3 have the first two equal and the third different, so the answer is true. Readings 1, 2, 3 are all different, so the answer is false.",
+        examples: "Examples: (a = 1, b = 1, c = 3) → first two match, third differs → true; (a = 1, b = 2, c = 3) → all different → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { a: 1, b: 1, c: 3 }, expected: true },
@@ -577,7 +577,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(values):\n    n = len(values)\n    total = 0\n    for i in range([[edit]]):\n        total += values[i]\n    return total",
-    inputConstraints: "An array of readings. It can be empty.",
+    inputConstraints: "values: array of whole-number readings (may be empty).",
     slot: {
       slotId: "edit",
       grammar: "expression",
@@ -590,7 +590,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Add every reading in the array.",
-        examples: "Examples: Readings 3, 5, 7 add up to 15. An empty array adds up to 0.",
+        examples: "Examples: values = [3, 5, 7] → 3 + 5 + 7 = 15; values = [] → 0.",
         referenceEdit: "n",
         fixtures: [
           { input: { values: [3, 5, 7] }, expected: 15 },
@@ -599,7 +599,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Add every reading except the last; empty arrays total zero.",
-        examples: "Examples: Readings 3, 5, 7 without the last leave 3 and 5, which add up to 8. An empty array adds up to 0.",
+        examples: "Examples: values = [3, 5, 7] → skip last → 3 + 5 = 8; values = [] → 0.",
         referenceEdit: "n - 1",
         fixtures: [
           { input: { values: [3, 5, 7] }, expected: 8 },
@@ -615,7 +615,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "easy",
     template:
       "def solve(n):\n    total = 0\n    for i in range(n):\n        total += [[edit]]\n    return total",
-    inputConstraints: "A whole number n from 0 to 100. It sets how many steps the loop takes.",
+    inputConstraints: "n: whole number 0–100; how many loop steps run.",
     slot: {
       slotId: "edit",
       grammar: "expression",
@@ -628,7 +628,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Add the whole numbers from 0 up to but not including n.",
-        examples: "Examples: For n = 4, add 0, 1, 2, and 3 to get 6. For n = 0, there is nothing to add, so the answer is 0.",
+        examples: "Examples: n = 4 → 0 + 1 + 2 + 3 = 6; n = 0 → no steps → 0.",
         referenceEdit: "i",
         fixtures: [
           { input: { n: 4 }, expected: 6 },
@@ -640,7 +640,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Add the whole numbers from 1 through n.",
-        examples: "Examples: For n = 4, add 1, 2, 3, and 4 to get 10. For n = 0, there is nothing to add, so the answer is 0.",
+        examples: "Examples: n = 4 → 1 + 2 + 3 + 4 = 10; n = 0 → no steps → 0.",
         referenceEdit: "i + 1",
         fixtures: [
           { input: { n: 4 }, expected: 10 },
@@ -659,7 +659,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "moderate",
     template:
       "def solve(values):\n    n = len(values)\n    for i in range(n // 2):\n        if values[i] [[edit]] values[n - 1 - i]:\n            return False\n    return True",
-    inputConstraints: "An array of readings. It can be empty or have just one reading.",
+    inputConstraints: "values: array of whole-number readings (may be empty or have one reading).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -672,7 +672,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether the sequence reads the same from either end.",
-        examples: "Examples: Readings 1, 2, 1 read the same from both ends, so the answer is true. Readings 1, 2 do not read the same, so the answer is false.",
+        examples: "Examples: values = [1, 2, 1] → mirrored pairs match → true; values = [1, 2] → 1 vs 2 differ → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { values: [1, 2, 1] }, expected: true },
@@ -683,7 +683,7 @@ const concepts: readonly PythonConcept[] = [
       {
         brief:
           "Report whether every mirrored pair is different. A sequence of length zero or one counts as true.",
-        examples: "Examples: Readings 1, 2 have a mirrored pair that differs, so the answer is true. Readings 1, 2, 1 have an outer pair that matches, so the answer is false.",
+        examples: "Examples: values = [1, 2] → 1 vs 2 differ → true; values = [1, 2, 1] → outer pair matches → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { values: [1, 2] }, expected: true },
@@ -700,7 +700,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "moderate",
     template:
       "def solve(values):\n    n = len(values)\n    for i in range(1, n):\n        if values[i] [[edit]] values[i - 1]:\n            return True\n    return False",
-    inputConstraints: "An array of readings. It can be empty.",
+    inputConstraints: "values: array of whole-number readings (may be empty).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -712,7 +712,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Report whether any neighboring readings match.",
-        examples: "Examples: Readings 2, 2, 4 have matching neighbors, so the answer is true. Readings 2, 4 have no matching neighbors, so the answer is false.",
+        examples: "Examples: values = [2, 2, 4] → 2 and 2 match → true; values = [2, 4] → no matching neighbors → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { values: [2, 2, 4] }, expected: true },
@@ -722,7 +722,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Report whether any neighboring readings differ.",
-        examples: "Examples: Readings 2, 4 have neighbors that differ, so the answer is true. Readings 2, 2 have no differing neighbors, so the answer is false.",
+        examples: "Examples: values = [2, 4] → 2 and 4 differ → true; values = [2, 2] → all neighbors match → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { values: [2, 4] }, expected: true },
@@ -739,7 +739,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "moderate",
     template:
       "def solve(values):\n    n = len(values)\n    for i in range(1, n):\n        if values[i] [[edit]] values[i - 1]:\n            return False\n    return True",
-    inputConstraints: "An array of readings. It can be empty.",
+    inputConstraints: "values: array of whole-number readings (may be empty).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -753,7 +753,7 @@ const concepts: readonly PythonConcept[] = [
       {
         brief:
           "Check that readings never decrease. Equal neighbors are allowed.",
-        examples: "Examples: Readings 1, 1, 3 never decrease, so the answer is true. Readings 2, 1 decrease, so the answer is false.",
+        examples: "Examples: values = [1, 1, 3] → no drop → true; values = [2, 1] → drop → false.",
         referenceEdit: "<",
         fixtures: [
           { input: { values: [1, 1, 3] }, expected: true },
@@ -762,7 +762,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Check that readings strictly increase. Equal neighbors fail.",
-        examples: "Examples: Readings 1, 2 strictly increase, so the answer is true. Readings 1, 1, 3 do not strictly increase because a neighboring pair is equal, so the answer is false.",
+        examples: "Examples: values = [1, 2] → rises → true; values = [1, 1, 3] → repeat, not a rise → false.",
         referenceEdit: "<=",
         fixtures: [
           { input: { values: [1, 1, 3] }, expected: false },
@@ -779,7 +779,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "moderate",
     template:
       "def solve(values):\n    n = len(values)\n    run = 0\n    best = 0\n    for i in range(n):\n        if values[i] [[edit]] 0:\n            run += 1\n            if run > best:\n                best = run\n        else:\n            run = 0\n    return best",
-    inputConstraints: "An array of readings. It can be empty.",
+    inputConstraints: "values: array of whole-number readings (may be empty).",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -792,7 +792,7 @@ const concepts: readonly PythonConcept[] = [
     variants: [
       {
         brief: "Find the longest consecutive run of positive readings.",
-        examples: "Examples: Readings 1, 2, 0, 3 have a longest positive run of 2, so the answer is 2. A single reading of -1 has no positive run, so the answer is 0.",
+        examples: "Examples: values = [1, 2, 0, 3] → run 1, 2 → length 2; values = [-1] → no positive reading → 0.",
         referenceEdit: ">",
         fixtures: [
           { input: { values: [1, 2, 0, 3] }, expected: 2 },
@@ -801,7 +801,7 @@ const concepts: readonly PythonConcept[] = [
       },
       {
         brief: "Find the longest consecutive run of non-negative readings.",
-        examples: "Examples: Readings 1, 0, -1, 2 have a longest non-negative run of 2, so the answer is 2. A single reading of -1 has no non-negative run, so the answer is 0.",
+        examples: "Examples: values = [1, 0, -1, 2] → run 1, 0 → length 2; values = [-1] → no non-negative reading → 0.",
         referenceEdit: ">=",
         fixtures: [
           { input: { values: [1, 0, -1, 2] }, expected: 2 },
@@ -817,7 +817,7 @@ const concepts: readonly PythonConcept[] = [
     difficulty: "moderate",
     template:
       "def solve(values, target):\n    n = len(values)\n    for i in range(n):\n        for j in range(i + 1, n):\n            if values[i] + values[j] [[edit]] target:\n                return True\n    return False",
-    inputConstraints: "An array of readings and a target sum. The array can be empty.",
+    inputConstraints: "values: array of whole-number readings (may be empty); target: the pair sum to test.",
     slot: {
       slotId: "edit",
       grammar: "comparison",
@@ -831,7 +831,7 @@ const concepts: readonly PythonConcept[] = [
       {
         brief:
           "Report whether two different positions contain readings that sum to the target.",
-        examples: "Examples: Readings 2, 3, 8 contain 2 and 3, which add to target 5, so the answer is true. A single reading 2 with target 4 has no second reading to pair with, so the answer is false.",
+        examples: "Examples: values = [2, 3, 8], target = 5 → 2 + 3 = 5 → true; values = [2], target = 4 → no pair → false.",
         referenceEdit: "==",
         fixtures: [
           { input: { values: [2, 3, 8], target: 5 }, expected: true },
@@ -843,7 +843,7 @@ const concepts: readonly PythonConcept[] = [
       {
         brief:
           "Report whether two different positions contain readings whose sum differs from the target.",
-        examples: "Examples: With readings 2 and 3 and target 5, the only pair matches, so the answer is false. With readings 2 and 4 and target 5, the only pair differs, so the answer is true.",
+        examples: "Examples: values = [2, 4], target = 5 → 2 + 4 = 6 differs → true; values = [2, 3], target = 5 → 2 + 3 = 5 matches → false.",
         referenceEdit: "!=",
         fixtures: [
           { input: { values: [2, 3], target: 5 }, expected: false },

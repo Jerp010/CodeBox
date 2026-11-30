@@ -111,7 +111,7 @@ test('role projections select fields explicitly and omit every secret', () => {
   }
 });
 
-test('manual sheets give plain-language inputs and examples for scalar, array and A/B puzzles', () => {
+test('manual sheets name inputs and show flow examples for scalar, array and A/B puzzles', () => {
   const byId = new Map(puzzles.map((panel) => [panel.panelId, panel]));
   const manual = (panelId) => specHolderPanelView(byId.get(panelId));
 
@@ -119,16 +119,16 @@ test('manual sheets give plain-language inputs and examples for scalar, array an
   const scalar = manual('java-p02-a');
   assert.equal(scalar.brief, 'Report whether the reading is above zero.');
   assert.deepEqual([...scalar.checklist], [
-    "Inputs: One reading. It can be negative, but it doesn't have decimals.",
-    'Examples: A reading of 3 is above zero, so the answer is true. A reading of 0 is not above zero, so the answer is false.',
+    'Inputs: x: one whole-number reading (negative allowed).',
+    'Examples: x = 3 → true; x = 0 → false.',
   ]);
 
   // Array: the first of several readings.
   const array = manual('python-p08-a');
   assert.equal(array.brief, 'Return the first reading.');
   assert.deepEqual([...array.checklist], [
-    'Inputs: An array with at least one reading. Readings can be negative.',
-    'Examples: For readings 4, 7, 9, the first reading is 4. For a single reading 5, the first reading is 5.',
+    'Inputs: values: array of whole-number readings (at least one; negative allowed).',
+    'Examples: values = [4, 7, 9] → 4; values = [5] → 5.',
   ]);
 
   // A/B pair: same inputs, different rule and correct outputs.
@@ -137,8 +137,8 @@ test('manual sheets give plain-language inputs and examples for scalar, array an
   assert.equal(pairA.checklist[0], pairB.checklist[0]);
   assert.equal(pairA.brief, 'Combine both readings by addition.');
   assert.equal(pairB.brief, 'Find the first reading minus the second.');
-  assert.equal(pairA.checklist[1], 'Examples: Add 2 and 3 to get 5. Add -2 and 5 to get 3.');
-  assert.equal(pairB.checklist[1], 'Examples: Take 3 away from 2 to get -1. Take 5 away from -2 to get -7.');
+  assert.equal(pairA.checklist[1], 'Examples: (a = 2, b = 3) → 5; (a = -2, b = 5) → 3.');
+  assert.equal(pairB.checklist[1], 'Examples: (a = 2, b = 3) → -1; (a = -2, b = 5) → -7.');
 
   // Every sheet keeps the two-part manual payload and never exposes fixtures.
   for (const panel of puzzles) {
@@ -146,6 +146,7 @@ test('manual sheets give plain-language inputs and examples for scalar, array an
     assert.equal(spec.checklist.length, 2, panel.panelId);
     assert.match(spec.checklist[0], /^Inputs: \S/, panel.panelId);
     assert.match(spec.checklist[1], /^Examples: \S/, panel.panelId);
+    assert.match(spec.checklist[1], /→/, panel.panelId);
     assert.equal('fixtures' in spec, false, panel.panelId);
     assert.equal('referenceEdits' in spec, false, panel.panelId);
   }
