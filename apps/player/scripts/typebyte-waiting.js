@@ -1,6 +1,5 @@
 import { mountWaitingScreen } from "../../../games/typebyte/player/waiting.js";
 import { mountPlayerScreen } from "../../../games/typebyte/player/player-screen.js";
-import { createTypeByteAudio } from "../../../games/typebyte/shared/audio.js";
 
 function initializeTypebyteWaiting() {
     const joinWrapper = document.querySelector(".page-wrapper");
@@ -10,8 +9,6 @@ function initializeTypebyteWaiting() {
     if (!joinWrapper || !waitingContainer) {
         return;
     }
-
-    const playerAudio = createTypeByteAudio();
 
     let activeSession = null;
     let waitingController = null;
@@ -65,8 +62,6 @@ function initializeTypebyteWaiting() {
         clearPendingPlayerTimers();
         queuedGameOverOutcome = null;
         gameOverRevealed = false;
-        playerAudio.stop("countdown");
-        playerAudio.stop("defeat");
 
         if (playerScreenController) {
             playerScreenController.destroy();
@@ -123,7 +118,6 @@ function initializeTypebyteWaiting() {
                 : null,
             challenge: initialChallenge,
             onSubmit(typed) {
-                playerAudio.playSfx("attack", { volume: 0.8 });
                 document.dispatchEvent(
                     new CustomEvent("typebyte:submit-code", {
                         detail: {
@@ -134,11 +128,7 @@ function initializeTypebyteWaiting() {
                     })
                 );
             },
-            onHpLoss() {
-                playerAudio.playSfx("hpLoss", { volume: 0.9 });
-            },
             onDefeated() {
-                playerAudio.playSfx("defeat", { volume: 0.9 });
                 if (queuedGameOverOutcome && !gameOverRevealed) {
                     const outcome = queuedGameOverOutcome;
                     schedulePlayerAction(() => {
@@ -164,7 +154,6 @@ function initializeTypebyteWaiting() {
             playerScreenController.setIntroWaiting(true);
         } else if (typeof cooldownSeconds === "number" && cooldownSeconds > 0) {
             playerScreenController.setCooldown(cooldownSeconds);
-            playerAudio.playSfx("countdown", { volume: 0.85 });
         } else if (payload.waitingForNextTurn) {
             playerScreenController.setWaitingForNextTurn(true);
         } else {
@@ -182,8 +171,6 @@ function initializeTypebyteWaiting() {
         activeSession = session;
         currentChallengeId = null;
         clearPendingPlayerTimers();
-        playerAudio.stopAll();
-        playerAudio.unlock();
 
         if (playerScreenController) {
             playerScreenController.destroy();
@@ -198,7 +185,6 @@ function initializeTypebyteWaiting() {
             playerName: session.playerName,
             role:       session.role,
             onLanguageSelect(language) {
-                playerAudio.unlock();
                 document.dispatchEvent(
                     new CustomEvent("typebyte:select-language", {
                         detail: {
@@ -209,7 +195,6 @@ function initializeTypebyteWaiting() {
                 );
             },
             onStartGame(language) {
-                playerAudio.unlock();
                 document.dispatchEvent(
                     new CustomEvent("codebox:start-game-request", {
                         detail: {
@@ -246,7 +231,6 @@ function initializeTypebyteWaiting() {
             return;
         }
 
-        playerAudio.unlock();
         activeSession = {
             roomCode:   payload.roomCode,
             gameMode:   payload.gameMode,
@@ -271,7 +255,6 @@ function initializeTypebyteWaiting() {
                 playerName: activeSession.playerName,
                 role: activeSession.role,
                 onLanguageSelect(language) {
-                    playerAudio.unlock();
                     document.dispatchEvent(
                         new CustomEvent("typebyte:select-language", {
                             detail: {
@@ -282,7 +265,6 @@ function initializeTypebyteWaiting() {
                     );
                 },
                 onStartGame(language) {
-                    playerAudio.unlock();
                     document.dispatchEvent(
                         new CustomEvent("codebox:start-game-request", {
                             detail: {
@@ -307,7 +289,6 @@ function initializeTypebyteWaiting() {
         if (typeof detail.timerRemainingSeconds === "number") {
             playerScreenController.setTimer(detail.timerRemainingSeconds);
         }
-        playerAudio.playSfx("countdown", { volume: 0.85 });
     });
 
     document.addEventListener("typebyte:cooldown-tick", (event) => {
@@ -450,7 +431,6 @@ function initializeTypebyteWaiting() {
         clearPendingPlayerTimers();
         queuedGameOverOutcome = null;
         gameOverRevealed = false;
-        playerAudio.stopAll();
         if (playerScreenController) {
             playerScreenController.destroy();
             playerScreenController = null;
