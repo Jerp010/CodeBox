@@ -67,8 +67,15 @@ const isLocalhost =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
 
-const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-const wsUrl = `${wsProtocol}//${window.location.host}`;
+// [CodeBlock] Use local/LAN WebSocket on localhost or private Wi-Fi IPs, ngrok otherwise
+const isPrivateLan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+    window.location.hostname
+);
+const wsUrl = isLocalhost
+    ? "ws://localhost:3000"
+    : isPrivateLan
+      ? `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`
+      : "wss://gecko-uphold-timothy.ngrok-free.dev";
 
 let ws;
 
