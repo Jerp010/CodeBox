@@ -1,6 +1,6 @@
 import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
 import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
-import folderSoundUrl from "../assets/audio/folder.MP3";
+import folderSoundUrl from "../assets/audio/folder.mp3";
 import { createFolderSoundGate, recordBlocked, attemptRetry, handleTransition, clearBlockedOnClick, clearAll } from "./folderSoundGate.js";
 const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
@@ -22,7 +22,8 @@ function initializeMainMenu() {
     folderSound.volume = 0.3;
     folderSound.preload = "auto";
     const folderSoundGate = createFolderSoundGate();
-    let mode = ""
+    let pendingCreateRoomMode = null;
+    let pendingCreateRoomQueued = false;
 
     function playMenuMusic() {
         if (!mainMenu || mainMenu.hidden || !menuMusic.paused) return;
@@ -34,6 +35,7 @@ function initializeMainMenu() {
     }
 
     function playFolderSound(button) {
+        if (!mainMenu || mainMenu.hidden) return;
         folderSound.currentTime = 0;
         void folderSound.play().then(() => {
             // Success - clear blocked state via gate
@@ -41,6 +43,9 @@ function initializeMainMenu() {
         }).catch(error => {
             if (error.name === "NotAllowedError") {
                 recordBlocked(folderSoundGate, button);
+                return;
+            }
+            if (error.name === "AbortError") {
                 return;
             }
             console.error("Could not play the folder sound:", error);
@@ -318,54 +323,70 @@ function initializeMainMenu() {
         ws.addEventListener("message", handleSharedServerMessage);
     });
 
+    // Clear any queued CREATE_ROOM if a loading screen is cancelled before the socket opens
+    const clearPendingCreateRoom = () => {
+        pendingCreateRoomMode = null;
+    };
+    document.addEventListener("codebox:altc4-loading-cancelled", clearPendingCreateRoom);
+    document.addEventListener("codebox:typebyte-loading-cancelled", clearPendingCreateRoom);
+
     // Add event listeners to each button
     mainMenuButtons.forEach(button => { 
         button.addEventListener('click', function() {
-            // Get the data-mode and data-info attributes of the clicked button
-            // No value or function is being returned, just logging to the console
-            mode = button.getAttribute('data-mode');
-            console.log(`Button clicked: Mode = ${mode}`);
+            const selectedMode = button.getAttribute('data-mode');
+            console.log(`Button clicked: Mode = ${selectedMode}`);
+
+            const serverOffline = !ws || ws.readyState === WebSocket.CLOSING || ws.readyState === WebSocket.CLOSED;
 
             // Clear blocked button on new attempt, keep suppressTransitionFor for the matching transitionrun
             clearBlockedOnClick(folderSoundGate);
 
             // [CodeBlock] Show CodeBlock loading screen immediately instead of transferring straight to Lobby
-            if (mode === "CodeBlock") {
+            if (selectedMode === "CodeBlock") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:codeblock-loading", {
-                        detail: { gameMode: mode }
+                        detail: { gameMode: selectedMode, serverOffline }
                     })
                 );
             }
-            if (mode === "AltC4") {
+            if (selectedMode === "AltC4") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:altc4-loading", {
-                        detail: { gameMode: mode }
+                        detail: { gameMode: selectedMode, serverOffline }
                     })
                 );
             }
-            if (mode === "TypeByte") {
+            if (selectedMode === "TypeByte") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:typebyte-loading", {
-                        detail: { gameMode: mode }
+                        detail: { gameMode: selectedMode, serverOffline }
                     })
                 );
             }
 
             // must be inside the button listener so it responds with all the buttons
             if (ws.readyState === WebSocket.OPEN) {
+                pendingCreateRoomMode = null;
                 ws.send(JSON.stringify({
                     type: "CREATE_ROOM",
-                    gameMode: mode
+                    gameMode: selectedMode
                 }));
-            } else if (["CodeBlock", "AltC4", "TypeByte"].includes(mode) && ws.readyState === WebSocket.CONNECTING) {
+            } else if (["CodeBlock", "AltC4", "TypeByte"].includes(selectedMode) && ws.readyState === WebSocket.CONNECTING) {
                 // Queue room creation if the socket opens while a loading screen is visible.
-                ws.addEventListener("open", () => {
-                    ws.send(JSON.stringify({
-                        type: "CREATE_ROOM",
-                        gameMode: mode
-                    }));
-                }, { once: true });
+                pendingCreateRoomMode = selectedMode;
+                if (!pendingCreateRoomQueued) {
+                    pendingCreateRoomQueued = true;
+                    ws.addEventListener("open", () => {
+                        pendingCreateRoomQueued = false;
+                        const modeToCreate = pendingCreateRoomMode;
+                        pendingCreateRoomMode = null;
+                        if (!modeToCreate || ws.readyState !== WebSocket.OPEN) return;
+                        ws.send(JSON.stringify({
+                            type: "CREATE_ROOM",
+                            gameMode: modeToCreate
+                        }));
+                    }, { once: true });
+                }
             }
         });
     })

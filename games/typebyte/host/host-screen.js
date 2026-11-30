@@ -1129,7 +1129,7 @@ export function setExitModalOpen(isOpen, callbacks = {}, gameName = "TypeByte") 
 
     modal.innerHTML = `
       <div class="tb-exit-modal-card">
-        <h2 id="tb-exit-modal-title" class="tb-exit-modal-title">Leave ${gameName}?</h2>
+        <h2 id="tb-exit-modal-title" class="tb-exit-modal-title"></h2>
         <p class="tb-exit-modal-body">
           Returning to the Main Menu will close this room and disconnect all players.
         </p>
@@ -1142,6 +1142,11 @@ export function setExitModalOpen(isOpen, callbacks = {}, gameName = "TypeByte") 
           </button>
         </div>
       </div>`;
+
+    const titleEl = modal.querySelector("#tb-exit-modal-title");
+    if (titleEl) {
+        titleEl.textContent = `Leave ${gameName}?`;
+    }
 
     document.body.appendChild(modal);
 

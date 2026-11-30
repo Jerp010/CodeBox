@@ -1,10 +1,14 @@
 import playerOnlineImage from "../assets/images/player-online.png";
 import playerOfflineImage from "../assets/images/player-offline.png";
-import { setExitModalOpen } from "../../../games/typebyte/host/host-screen.js";
+import { setExitModalOpen } from "./exit-modal.js";
 import { mountPlayerQr } from "../../../shared/player-qr.js";
+
+const ALTC4_LOADING_MIN_DURATION_MS = 2200;
+const ALTC4_LOADING_STALL_MS = 5000;
 
 function initializeAltC4Lobby() {
     const mainMenu = document.querySelector("#main-menu");
+    const placeholderLobby = document.querySelector("#lobby-placeholder");
     const lobby = document.querySelector("#lobby-altc4");
     const loadingScreen = document.createElement("section");
     loadingScreen.className = "altc4-loading-screen";
@@ -16,14 +20,17 @@ function initializeAltC4Lobby() {
             <div class="altc4-loading-art">
                 <img src="${playerOnlineImage}" alt="" class="altc4-loading-player">
                 <h1 class="altc4-loading-title">ALT+C4</h1>
-                <p class="altc4-loading-label">LOADING ROOM<span aria-hidden="true">...</span></p>
+                <p class="altc4-loading-label"><span class="altc4-loading-text">LOADING ROOM</span><span class="altc4-loading-dots" aria-hidden="true">...</span></p>
                 <div class="altc4-loading-track" aria-hidden="true">
                     <span class="altc4-loading-progress"></span>
                 </div>
+                <button type="button" class="altc4-loading-cancel" hidden>BACK TO MENU</button>
             </div>
         </div>
     `;
     lobby.append(loadingScreen);
+    const loadingText = loadingScreen.querySelector(".altc4-loading-text");
+    const loadingCancelButton = loadingScreen.querySelector(".altc4-loading-cancel");
 
     const roomTitle = document.querySelector("#altc4-room-title");
     const roomCodePanel = document.querySelector("#altc4-room-code-panel");
@@ -45,15 +52,46 @@ function initializeAltC4Lobby() {
     let cleanupPlayerQr = () => {};
     let loadingStartedAt = null;
     let loadingTransitionTimer = null;
+    let loadingStallTimer = null;
     let exitModalOpen = false;
+
+    function clearLoadingTimers() {
+        window.clearTimeout(loadingTransitionTimer);
+        loadingTransitionTimer = null;
+        window.clearTimeout(loadingStallTimer);
+        loadingStallTimer = null;
+    }
+
+    function cancelLoading() {
+        clearLoadingTimers();
+        loadingStartedAt = null;
+        loadingScreen.hidden = true;
+        if (loadingCancelButton) loadingCancelButton.hidden = true;
+        if (loadingText) loadingText.textContent = "LOADING ROOM";
+
+        document.dispatchEvent(new CustomEvent("codebox:altc4-loading-cancelled"));
+
+        if (activeRoomCode) {
+            document.dispatchEvent(new CustomEvent("codebox:end-room-request", {
+                detail: { roomCode: activeRoomCode }
+            }));
+            return;
+        }
+
+        lobby.hidden = true;
+        if (mainMenu) mainMenu.hidden = false;
+    }
+
+    loadingCancelButton?.addEventListener("click", cancelLoading);
 
     function closeExitModal() {
         exitModalOpen = false;
         setExitModalOpen(false);
     }
 
-    function openExitModal() {
-        if (exitModalOpen) return;
+    function openExitModal(roomCode = activeRoomCode) {
+        const targetRoomCode = roomCode || activeRoomCode;
+        if (exitModalOpen || !targetRoomCode) return;
         exitModalOpen = true;
         setExitModalOpen(true, {
             onResume() {
@@ -62,15 +100,14 @@ function initializeAltC4Lobby() {
             onExit() {
                 exitModalOpen = false;
                 document.dispatchEvent(new CustomEvent("codebox:end-room-request", {
-                    detail: { roomCode: activeRoomCode }
+                    detail: { roomCode: targetRoomCode }
                 }));
             },
         }, "Alt+C4");
     }
 
-    document.addEventListener("codebox:altc4-loading", () => {
-        const mainMenu = document.querySelector("#main-menu");
-        const placeholderLobby = document.querySelector("#lobby-placeholder");
+    document.addEventListener("codebox:altc4-loading", (event) => {
+        clearLoadingTimers();
 
         if (mainMenu) mainMenu.hidden = true;
         if (placeholderLobby) placeholderLobby.hidden = true;
@@ -79,6 +116,29 @@ function initializeAltC4Lobby() {
         lobby.hidden = false;
         loadingScreen.hidden = false;
         loadingStartedAt = performance.now();
+
+        const serverOffline = Boolean(event.detail?.serverOffline);
+        if (loadingText) {
+            loadingText.textContent = serverOffline ? "SERVER OFFLINE" : "LOADING ROOM";
+        }
+        if (loadingCancelButton) {
+            loadingCancelButton.hidden = !serverOffline;
+        }
+        if (!serverOffline) {
+            loadingStallTimer = window.setTimeout(() => {
+                loadingStallTimer = null;
+                if (loadingScreen.hidden || activeRoomCode) return;
+                if (loadingText) loadingText.textContent = "CONNECTING";
+                if (loadingCancelButton) loadingCancelButton.hidden = false;
+            }, ALTC4_LOADING_STALL_MS);
+        }
+    });
+
+    document.addEventListener("codebox:altc4-exit-modal-request", (event) => {
+        const roomCode = event.detail?.roomCode || activeRoomCode;
+        if (!roomCode) return;
+        event.preventDefault();
+        openExitModal(roomCode);
     });
 
     document.querySelector("#altc4-return-menu").addEventListener("click", () => {
@@ -88,7 +148,18 @@ function initializeAltC4Lobby() {
 
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || event.defaultPrevented || settingsDialog.open) return;
-        if (!activeRoomCode || lobby.hidden || window.codeboxRoom?.gameMode !== "AltC4") return;
+
+        if (!loadingScreen.hidden) {
+            if (!activeRoomCode) {
+                event.preventDefault();
+                cancelLoading();
+            }
+            return;
+        }
+
+        const sharedRound = document.querySelector("#altc4-shared-round");
+        const isAltC4Visible = !lobby.hidden || Boolean(sharedRound && !sharedRound.hidden);
+        if (!activeRoomCode || !isAltC4Visible || window.codeboxRoom?.gameMode !== "AltC4") return;
 
         event.preventDefault();
         if (exitModalOpen) closeExitModal();
@@ -215,6 +286,10 @@ function initializeAltC4Lobby() {
             return;
         }
 
+        clearLoadingTimers();
+        if (loadingCancelButton) loadingCancelButton.hidden = true;
+        if (loadingText) loadingText.textContent = "LOADING ROOM";
+
         activeRoomCode = room.roomCode;
         window.codeboxRoom = { ...room, players: [] };
         roomCodeDisplay.textContent = room.roomCode;
@@ -238,13 +313,12 @@ function initializeAltC4Lobby() {
         if (loadingStartedAt !== null) {
             const remainingDuration = Math.max(
                 0,
-                2200 - (performance.now() - loadingStartedAt)
+                ALTC4_LOADING_MIN_DURATION_MS - (performance.now() - loadingStartedAt)
             );
             loadingTransitionTimer = window.setTimeout(showLobby, remainingDuration);
         } else {
-            const mainMenu = document.querySelector("#main-menu");
             if (mainMenu) mainMenu.hidden = true;
-            document.querySelector("#lobby-placeholder").hidden = true;
+            if (placeholderLobby) placeholderLobby.hidden = true;
             document.querySelector("#lobby-typbyt").hidden = true;
             document.querySelector("#lobby-cdblck").hidden = true;
             lobby.hidden = false;
@@ -339,12 +413,13 @@ function initializeAltC4Lobby() {
         if (exitModalOpen) closeExitModal();
         window.clearTimeout(displayTimer);
         displayTimer = null;
-        window.clearTimeout(loadingTransitionTimer);
-        loadingTransitionTimer = null;
+        clearLoadingTimers();
         loadingStartedAt = null;
         loadingScreen.hidden = true;
         cleanupPlayerQr();
         cleanupPlayerQr = () => {};
+        if (loadingCancelButton) loadingCancelButton.hidden = true;
+        if (loadingText) loadingText.textContent = "LOADING ROOM";
         pendingSettings = null;
         applySettingsButton.disabled = false;
         closeSettingsButton.disabled = false;

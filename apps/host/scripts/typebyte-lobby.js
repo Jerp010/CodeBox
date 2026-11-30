@@ -10,16 +10,17 @@ import {
     setPlayerDefeated,
     setPlayerDisconnected,
     showResults,
-    setExitModalOpen,
     triggerPlayerAttack,
     triggerBossAttack,
 } from "../../../games/typebyte/host/host-screen.js";
+import { setExitModalOpen } from "./exit-modal.js";
 import { createTypeByteAudio } from "../../../games/typebyte/shared/audio.js";
 import syntaxSlimeUrl from "../../../games/typebyte/assets/syntax-slime.gif";
 import { mountPlayerQr } from "../../../shared/player-qr.js";
 
 const BLACK_HOLD_MS = 2000;
 const TYPEBYTE_LOADING_MIN_DURATION_MS = 2200;
+const TYPEBYTE_LOADING_STALL_MS = 5000;
 const HOST_FADE_IN_MS = 1000;
 const FINAL_IMPACT_BEAT_MS = 450;
 const GAME_OVER_IMPACT_FALLBACK_MS = 4500;
@@ -61,10 +62,11 @@ function initializeTypeByteLobby() {
                         <p><span>02</span> Scanning for virus activity <b>OK</b></p>
                         <p><span>03</span> Preparing battle arena <b class="is-running">...</b></p>
                     </div>
-                    <p class="typebyte-loading-status"><i aria-hidden="true"></i> Compiling encounter</p>
+                    <p class="typebyte-loading-status"><i aria-hidden="true"></i> <span class="typebyte-loading-status-text">Compiling encounter</span></p>
                     <div class="typebyte-loading-track" aria-hidden="true">
                         <span class="typebyte-loading-progress"></span>
                     </div>
+                    <button type="button" class="typebyte-loading-cancel" hidden>BACK TO MENU</button>
                 </div>
                 <figure class="typebyte-loading-threat">
                     <span>THREAT DETECTED</span>
@@ -75,6 +77,8 @@ function initializeTypeByteLobby() {
         </div>
     `;
     document.body.append(loadingScreen);
+    const loadingStatusText = loadingScreen.querySelector(".typebyte-loading-status-text");
+    const loadingCancelButton = loadingScreen.querySelector(".typebyte-loading-cancel");
 
     /** @type {Set<number>} */
     const activeHostTimers = new Set();
@@ -88,6 +92,38 @@ function initializeTypeByteLobby() {
     let loadingStartedAt = null;
     let loadingTransitionTimer = null;
     let cleanupPlayerQr = () => {};
+    let loadingStallTimer = null;
+
+    function clearLoadingTimers() {
+        window.clearTimeout(loadingTransitionTimer);
+        loadingTransitionTimer = null;
+        window.clearTimeout(loadingStallTimer);
+        loadingStallTimer = null;
+    }
+
+    function cancelLoading() {
+        clearLoadingTimers();
+        loadingStartedAt = null;
+        loadingScreen.hidden = true;
+        if (loadingCancelButton) loadingCancelButton.hidden = true;
+        if (loadingStatusText) loadingStatusText.textContent = "Compiling encounter";
+        hostAudio.stopAll();
+        cleanupPlayerQr();
+        cleanupPlayerQr = () => {};
+
+        document.dispatchEvent(new CustomEvent("codebox:typebyte-loading-cancelled"));
+
+        if (window.codeboxRoom?.gameMode === "TypeByte" && window.codeboxRoom.roomCode) {
+            requestEndCurrentRoom();
+            return;
+        }
+
+        lobby.hidden = true;
+        hostScreen.hidden = true;
+        mainMenu.hidden = false;
+    }
+
+    loadingCancelButton?.addEventListener("click", cancelLoading);
 
     // Defer game-over audio & Results until the final winning hit or all fatal boss attacks collide
     let pendingWinningImpact = false;
@@ -278,12 +314,31 @@ function initializeTypeByteLobby() {
         setExitModalOpen(false);
     }
 
-    document.addEventListener("codebox:typebyte-loading", () => {
+    document.addEventListener("codebox:typebyte-loading", (event) => {
+        clearLoadingTimers();
         mainMenu.hidden = true;
         lobby.hidden = true;
         hostScreen.hidden = true;
         loadingScreen.hidden = false;
         loadingStartedAt = performance.now();
+
+        const serverOffline = Boolean(event.detail?.serverOffline);
+        if (loadingStatusText) {
+            loadingStatusText.textContent = serverOffline
+                ? "Server unavailable — check connection"
+                : "Compiling encounter";
+        }
+        if (loadingCancelButton) {
+            loadingCancelButton.hidden = !serverOffline;
+        }
+        if (!serverOffline) {
+            loadingStallTimer = window.setTimeout(() => {
+                loadingStallTimer = null;
+                if (loadingScreen.hidden || window.codeboxRoom?.gameMode === "TypeByte") return;
+                if (loadingStatusText) loadingStatusText.textContent = "Connecting to CodeBox server...";
+                if (loadingCancelButton) loadingCancelButton.hidden = false;
+            }, TYPEBYTE_LOADING_STALL_MS);
+        }
     });
 
     function requestEndCurrentRoom() {
@@ -362,6 +417,14 @@ function initializeTypeByteLobby() {
             return;
         }
 
+        if (!loadingScreen.hidden) {
+            if (window.codeboxRoom?.gameMode !== "TypeByte") {
+                event.preventDefault();
+                cancelLoading();
+            }
+            return;
+        }
+
         const isTypeByteVisible = window.codeboxRoom?.gameMode === "TypeByte"
             && (!lobby.hidden || !hostScreen.hidden);
         if (!isTypeByteVisible) {
@@ -390,6 +453,10 @@ function initializeTypeByteLobby() {
             return;
         }
 
+        clearLoadingTimers();
+        if (loadingCancelButton) loadingCancelButton.hidden = true;
+        if (loadingStatusText) loadingStatusText.textContent = "Compiling encounter";
+
         matchSequenceId += 1;
         resetPendingGameOverState();
         closeExitModal();
@@ -397,76 +464,84 @@ function initializeTypeByteLobby() {
         clearPendingHostTimers();
         clearHostTimers(hostScreen);
 
-        mountLobby(
-            lobby,
-            room.roomCode,
-            () => {
-                document.dispatchEvent(
-                    new CustomEvent("codebox:start-game-request", {
-                        detail: { roomCode: room.roomCode },
-                    })
-                );
-            },
-            () => {
-                openExitModal();
-            }
-        );
-        cleanupPlayerQr();
-        cleanupPlayerQr = mountPlayerQr(
-            lobby,
-            room.playerUrl,
-            room.roomCode,
-            "typebyte"
-        );
-        renderPlayers(lobby, [], room.maxPlayers);
-
         mainMenu.hidden = true;
         hostScreen.hidden = true;
         hostScreen.innerHTML = "";
-        lobby.hidden = false;
-
-        window.codeboxRoom = room;
+        window.codeboxRoom = { ...room, players: [] };
 
         hostAudio.stopAll();
         hostAudio.playLoop("lobbyLoop", 0.55);
+
+        const revealLobby = () => {
+            loadingTransitionTimer = null;
+            loadingStartedAt = null;
+            if (window.codeboxRoom?.gameMode !== "TypeByte" || window.codeboxRoom.roomCode !== room.roomCode) {
+                loadingScreen.hidden = true;
+                return;
+            }
+            mountLobby(
+                lobby,
+                room.roomCode,
+                () => {
+                    document.dispatchEvent(
+                        new CustomEvent("codebox:start-game-request", {
+                            detail: { roomCode: room.roomCode },
+                        })
+                    );
+                },
+                () => {
+                    openExitModal();
+                }
+            );
+            cleanupPlayerQr();
+            cleanupPlayerQr = mountPlayerQr(
+                lobby,
+                room.playerUrl,
+                room.roomCode,
+                "typebyte"
+            );
+            renderPlayers(lobby, window.codeboxRoom.players || [], room.maxPlayers);
+            lobby.hidden = false;
+            loadingScreen.hidden = true;
+        };
 
         if (loadingStartedAt !== null) {
             const remainingDuration = Math.max(
                 0,
                 TYPEBYTE_LOADING_MIN_DURATION_MS - (performance.now() - loadingStartedAt)
             );
-            loadingTransitionTimer = window.setTimeout(() => {
-                loadingScreen.hidden = true;
-                loadingStartedAt = null;
-                loadingTransitionTimer = null;
-            }, remainingDuration);
+            loadingTransitionTimer = window.setTimeout(revealLobby, remainingDuration);
         } else {
-            loadingScreen.hidden = true;
+            revealLobby();
         }
     });
 
     document.addEventListener("codebox:player-joined", (event) => {
-        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+        if (window.codeboxRoom?.gameMode !== "TypeByte") {
             return;
         }
 
         const update = event.detail;
         console.log("TypeByte player joined:", update);
 
-        renderPlayers(lobby, update.players, update.maxPlayers);
         window.codeboxRoom.players = update.players;
+        if (!lobby.hidden) {
+            renderPlayers(lobby, update.players, update.maxPlayers);
+        }
     });
 
     document.addEventListener("codebox:player-left", (event) => {
-        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+        if (window.codeboxRoom?.gameMode !== "TypeByte") {
             return;
         }
 
         const update = event.detail;
         console.log("TypeByte player left lobby:", update);
 
-        renderPlayers(lobby, update.players, update.maxPlayers);
         window.codeboxRoom.players = update.players;
+        if (!lobby.hidden) {
+            renderPlayers(lobby, update.players, update.maxPlayers);
+        }
     });
 
     // Hide and clear TypeByte screens so root rem scaling turns off
@@ -475,10 +550,11 @@ function initializeTypeByteLobby() {
             return;
         }
 
-        window.clearTimeout(loadingTransitionTimer);
-        loadingTransitionTimer = null;
+        clearLoadingTimers();
         loadingStartedAt = null;
         loadingScreen.hidden = true;
+        if (loadingCancelButton) loadingCancelButton.hidden = true;
+        if (loadingStatusText) loadingStatusText.textContent = "Compiling encounter";
         matchSequenceId += 1;
         resetPendingGameOverState();
         closeExitModal();
@@ -499,13 +575,15 @@ function initializeTypeByteLobby() {
     });
 
     document.addEventListener("typebyte:player-language-updated", (event) => {
-        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
+        if (window.codeboxRoom?.gameMode !== "TypeByte") {
             return;
         }
 
         const update = event.detail;
-        renderPlayers(lobby, update.players, update.maxPlayers);
         window.codeboxRoom.players = update.players;
+        if (!lobby.hidden) {
+            renderPlayers(lobby, update.players, update.maxPlayers);
+        }
     });
 
     document.addEventListener("codebox:game-started", (event) => {

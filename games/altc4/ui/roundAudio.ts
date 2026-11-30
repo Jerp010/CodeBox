@@ -27,6 +27,7 @@ export class RoundAudio {
   private loading = false;
   private lobbyMusic = false;
   private terminal = false;
+  private lobbyMusicEnabled = false;
   muted = false;
   blocked = false;
   get trackPending() { return !this.sources.music; }
@@ -35,7 +36,8 @@ export class RoundAudio {
   subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   private notify() { for (const listener of this.listeners) listener(); }
   private wantsMusic() {
-    return !this.muted && (((this.loading || this.lobbyMusic) && !!this.sources.music) ||
+    const inLobby = !this.view?.state || this.view.state.phase === 'lobby';
+    return !this.muted && (((this.loading || (this.lobbyMusic && inLobby)) && !!this.sources.music) ||
       (this.view?.status === 'connected' && this.view.roleView?.role === 'host' &&
       this.view.state?.phase === 'inRound' && !!this.view.state.round && !this.view.state.round.paused && !this.view.state.round?.outcome));
   }
@@ -45,8 +47,11 @@ export class RoundAudio {
     const key = round ? `${view.state?.roomId}/${round.roundNo}` : '';
     if (key && key === this.exitedKey) return;
     if (key !== this.key) {
+      const keepLobbyMusic = this.lobbyMusicEnabled;
       this.exitedKey = null;
       this.stop(); this.key = key; this.seen.clear(); this.observedActive = false; this.ended = false;
+      this.lobbyMusicEnabled = keepLobbyMusic;
+      this.lobbyMusic = keepLobbyMusic && (!view.state || view.state.phase === 'lobby');
     }
     this.view = view;
     if (round && view.state?.phase === 'inRound') this.observedActive = true;
@@ -76,11 +81,13 @@ export class RoundAudio {
     this.terminal = false;
     this.loading = true;
     this.lobbyMusic = false;
+    this.lobbyMusicEnabled = false;
     this.startMusic();
   }
   finishLoading() {
     this.loading = false;
-    this.lobbyMusic = true;
+    this.lobbyMusicEnabled = true;
+    this.lobbyMusic = !this.view?.state || this.view.state.phase === 'lobby';
     if (this.wantsMusic()) this.startMusic(); else this.haltMusic();
   }
   setMuted(muted: boolean) {
@@ -143,6 +150,7 @@ export class RoundAudio {
   stop() {
     this.loading = false;
     this.lobbyMusic = false;
+    this.lobbyMusicEnabled = false;
     this.haltMusic();
     if (this.music) this.music.currentTime = 0;
     this.music = null; this.starting = false; this.stopEffects(); this.view = null;

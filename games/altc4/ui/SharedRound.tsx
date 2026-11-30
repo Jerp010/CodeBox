@@ -32,7 +32,12 @@ function SharedRound({ client, audio }: { client: LobbyClient; audio: RoundAudio
       disabled={view.status !== 'connected'}
       title="End this room and return to the main menu"
       onClick={() => {
-        if (window.confirm('End this session and return to the main menu? All connected players will be disconnected.')) {
+        const request = new CustomEvent('codebox:altc4-exit-modal-request', {
+          detail: { roomCode: state.joinCode },
+          cancelable: true,
+        });
+        const handledByModal = !document.dispatchEvent(request);
+        if (!handledByModal && window.confirm('End this session and return to the main menu? All connected players will be disconnected.')) {
           document.dispatchEvent(new CustomEvent('codebox:end-room-request', { detail: { roomCode: state.joinCode } }));
         }
       }}
@@ -69,22 +74,15 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
     audio.buttonClicked();
   };
   const finishLoadingAudio = () => audio.finishLoading();
+  const cancelLoadingAudio = () => audio.stop();
+  const suspendAudio = () => audio.suspend();
   document.addEventListener('pointerdown', unlockAudio);
   document.addEventListener('keydown', unlockAudio);
   document.addEventListener('codebox:altc4-loading', startLoadingAudio);
   document.addEventListener('codebox:altc4-loading-complete', finishLoadingAudio);
+  document.addEventListener('codebox:altc4-loading-cancelled', cancelLoadingAudio);
   // Audio lifecycle: suspend is non-terminal, exit is terminal
-  document.addEventListener('codebox:audio-suspend', () => audio.suspend());
-  document.addEventListener('codebox:room-ended', () => audio.exit());
-  window.addEventListener('pagehide', () => {
-    audio.exit();
-    document.removeEventListener('pointerdown', unlockAudio);
-    document.removeEventListener('keydown', unlockAudio);
-    document.removeEventListener('codebox:altc4-loading', startLoadingAudio);
-    document.removeEventListener('codebox:altc4-loading-complete', finishLoadingAudio);
-    document.removeEventListener('codebox:audio-suspend', () => audio.suspend());
-    document.removeEventListener('codebox:room-ended', () => audio.exit());
-  });
+  document.addEventListener('codebox:audio-suspend', suspendAudio);
   const endpoint = new URL(socket.url);
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
   client.attachSharedSocket(socket, endpoint.origin, onReplacement, station === 'player');
@@ -93,6 +91,21 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   if (station === 'host') container.className = 'altc4-host-overlay';
   container.hidden = true;
   document.body.append(container);
+  const onRoomEnded = () => {
+    audio.exit();
+    container.hidden = true;
+  };
+  document.addEventListener('codebox:room-ended', onRoomEnded);
+  window.addEventListener('pagehide', () => {
+    audio.exit();
+    document.removeEventListener('pointerdown', unlockAudio);
+    document.removeEventListener('keydown', unlockAudio);
+    document.removeEventListener('codebox:altc4-loading', startLoadingAudio);
+    document.removeEventListener('codebox:altc4-loading-complete', finishLoadingAudio);
+    document.removeEventListener('codebox:altc4-loading-cancelled', cancelLoadingAudio);
+    document.removeEventListener('codebox:audio-suspend', suspendAudio);
+    document.removeEventListener('codebox:room-ended', onRoomEnded);
+  });
   const root = createRoot(container);
   root.render(<SharedRound client={client} audio={audio} />);
   let current = emptyView;
@@ -155,9 +168,5 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
     if (startButton) startButton.disabled = !lobby || !connected || !state.canStart;
     if (status) status.textContent = view.error?.message || (!connected ? 'Connection lost.' : `${players.filter(p => p.ready).length}/2 Ready. ${state.canStart ? 'The desktop Host can start.' : 'Waiting for both players to be Ready.'}`);
     if (!lobby) document.querySelector<HTMLDialogElement>('#altc4-settings-dialog')?.close();
-  });
-  document.addEventListener('codebox:room-ended', () => {
-    audio.exit();
-    container.hidden = true;
   });
 }

@@ -116,7 +116,16 @@ it('plays the menu click and keeps music through the lobby after loading', async
   expect(media[0].pause).not.toHaveBeenCalled();
   audio.update(view('results'));
   expect(media[0].pause).toHaveBeenCalled();
+  audio.update(view('lobby'));
+  await Promise.resolve();
+  expect(media.filter(item => item.url === 'music')).toHaveLength(2);
+  expect(media[media.length - 1].play).toHaveBeenCalledOnce();
+  audio.update(view('inRound', 'host', 2, true));
+  expect(media[media.length - 1].pause).toHaveBeenCalled();
   audio.stop();
+  const countAfterStop = media.length;
+  audio.update(view('lobby'));
+  expect(media).toHaveLength(countAfterStop);
 });
 it('suspend is non-terminal: startLoading -> suspend -> finishLoading -> update(inRound) plays music', async () => {
   const { audio, media } = setup();
