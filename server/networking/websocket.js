@@ -103,24 +103,43 @@ wss.on("connection", (ws) => {
                   ? roomRequest.roomCode.trim().toUpperCase()
                   : "";
 
-              // [TypeByte] Mid-game nickname rejoin fallback
-              const existingTypeByteRoom = getRoom(roomCode);
-              if (typebyteWs.tryRejoinByName(existingTypeByteRoom, ws, roomRequest.playerName)) {
-                  console.log("TypeByte Player Rejoined via JOIN_ROOM:", roomCode, roomRequest.playerName);
-                  return;
-              }
+               // [TypeByte] Mid-game nickname rejoin fallback
+               const existingTypeByteRoom = getRoom(roomCode);
+               if (typebyteWs.tryRejoinByName(existingTypeByteRoom, ws, roomRequest.playerName)) {
+                   console.log("TypeByte Player Rejoined via JOIN_ROOM:", roomCode, roomRequest.playerName);
+                   return;
+               }
 
-              const player = addPlayer(
-                  roomCode,
-                  ws,
-                  roomRequest.playerName
-              );
+               // [TypeByte] Reject new players joining a finished match before mutating roster
+               if (existingTypeByteRoom && existingTypeByteRoom.gameMode === "TypeByte" && existingTypeByteRoom.status === "playing") {
+                   const session = typebyteSession.getSession(existingTypeByteRoom.roomCode);
+                   if (!session || session.phase === "FINISHED") {
+                       ws.send(JSON.stringify({
+                           type: "JOIN_ERROR",
+                           code: "SESSION_FINISHED",
+                           roomCode: roomCode
+                       }));
+                       return;
+                   }
+               }
 
-              const room = getRoom(roomCode);
-              let activeTypeByteSnapshot = null;
-              if (room.gameMode === "TypeByte" && room.status === "playing") {
-                  activeTypeByteSnapshot = typebyteWs.joinActiveMatch(room, player);
-              }
+               const player = addPlayer(
+                   roomCode,
+                   ws,
+                   roomRequest.playerName
+               );
+
+               const room = getRoom(roomCode);
+               let activeTypeByteSnapshot = null;
+               if (room.gameMode === "TypeByte" && room.status === "playing") {
+                   try {
+                       activeTypeByteSnapshot = typebyteWs.joinActiveMatch(room, player);
+                   } catch (err) {
+                       // Roll back the newly added player if session registration fails
+                       removePlayerByConnection(ws);
+                       throw err;
+                   }
+               }
 
               if (room.gameMode === "AltC4") altc4.join(room, player);
 
