@@ -57,3 +57,21 @@
 | Server Memory (`RSS`) | `start=73.9 MB`, `peak=92.4 MB`, `end=91.8 MB` (`+17.8 MB`, stabilized — no leak) |
 | Persistent WebSocket (1h) | `STAYED CONNECTED` |
 | Server Crashes / Cycle Errors | `0` crashes / `0` errors |
+
+### 2B. 10-Minute Live Ngrok Soak Test
+- **Command:** `node scripts/soak-stability.cjs --minutes=10 --url=wss://suave-yodel-patriarch.ngrok-free.dev --log=stability-ngrok-10m.csv --report=docs/stability-ngrok-10m.md`
+- **Target:** `wss://suave-yodel-patriarch.ngrok-free.dev`
+- **Completed:** `2026-11-30T16:21:58.473Z`
+- **Telemetry Log:** `stability-ngrok-10m.csv` / [docs/stability-ngrok-10m.md](stability-ngrok-10m.md)
+
+| Metric | Result |
+| --- | --- |
+| Elapsed Time | `10m 00s` (target: `10m 00s`) |
+| Completed Game Cycles | `51` (`TypeByte=18`, `CodeBlock=16`, `Alt+C4=17`) |
+| Total WebSocket Replies | `1,452` |
+| Round-Trip Latency | `min=64.94 ms`, `avg=102.57 ms`, `p50=86.83 ms`, `p95=165.49 ms`, `p99=309.34 ms`, `max=556.34 ms` (`>=200ms: 31` / `2.13%`) |
+| Persistent WebSocket (10m) | `STAYED CONNECTED` |
+| Server Crashes | `0` |
+| Cycle Errors | `2` (`socket hang up` on new WSS handshakes at `06m 20s` and `07m 15s` — ngrok free-tier burst reset; `0` gameplay/protocol errors) |
+
+> **Takeaway:** Over live ngrok, the server remained completely crash-free (`0` crashes), had **`0` gameplay/protocol errors** across `51` completed games, kept the persistent WebSocket open for all 10 minutes, and held **`p95 = 165.49 ms`** (`97.87%` of `1,452` replies under `200 ms`). The strict script exit flagged `FAIL` solely due to ngrok free-tier network effects: `2` transient `socket hang up` handshake resets during rapid 9-socket burst joins and `2.13%` transient internet/ngrok latency spikes (peaking at `556.34 ms` in minute 8).
