@@ -15,8 +15,10 @@ import {
     triggerBossAttack,
 } from "../../../games/typebyte/host/host-screen.js";
 import { createTypeByteAudio } from "../../../games/typebyte/shared/audio.js";
+import syntaxSlimeUrl from "../../../games/typebyte/assets/syntax-slime.gif";
 
 const BLACK_HOLD_MS = 2000;
+const TYPEBYTE_LOADING_MIN_DURATION_MS = 2200;
 const HOST_FADE_IN_MS = 1000;
 const FINAL_IMPACT_BEAT_MS = 450;
 const GAME_OVER_IMPACT_FALLBACK_MS = 4500;
@@ -31,6 +33,42 @@ function initializeTypeByteLobby() {
     }
 
     const hostAudio = createTypeByteAudio();
+    const loadingScreen = document.createElement("section");
+    loadingScreen.className = "typebyte-loading-screen";
+    loadingScreen.hidden = true;
+    loadingScreen.setAttribute("role", "status");
+    loadingScreen.setAttribute("aria-live", "polite");
+    loadingScreen.innerHTML = `
+        <div class="typebyte-loading-window">
+            <header class="typebyte-loading-titlebar">
+                <span class="typebyte-loading-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>TYPEBYTE // SYSTEM BOOT</span>
+                <span class="typebyte-loading-live"><i></i> RUNNING</span>
+            </header>
+            <div class="typebyte-loading-main">
+                <div class="typebyte-loading-terminal">
+                    <p class="typebyte-loading-path">PS C:\\GroupNgMasasarap\\softeng\\typebyte</p>
+                    <h1><span>TYPE</span><span>BYTE</span></h1>
+                    <p class="typebyte-loading-command"><b>PS &gt;</b> typebyte --run</p>
+                    <div class="typebyte-loading-log" aria-hidden="true">
+                        <p><span>01</span> Initializing runtime <b>OK</b></p>
+                        <p><span>02</span> Scanning for virus activity <b>OK</b></p>
+                        <p><span>03</span> Preparing battle arena <b class="is-running">...</b></p>
+                    </div>
+                    <p class="typebyte-loading-status"><i aria-hidden="true"></i> Compiling encounter</p>
+                    <div class="typebyte-loading-track" aria-hidden="true">
+                        <span class="typebyte-loading-progress"></span>
+                    </div>
+                </div>
+                <figure class="typebyte-loading-threat">
+                    <span>THREAT DETECTED</span>
+                    <img src="${syntaxSlimeUrl}" alt="Pixel-art virus monster">
+                    <figcaption>VIRUS BOSS // ENCOUNTER PENDING</figcaption>
+                </figure>
+            </div>
+        </div>
+    `;
+    document.body.append(loadingScreen);
 
     /** @type {Set<number>} */
     const activeHostTimers = new Set();
@@ -41,6 +79,8 @@ function initializeTypeByteLobby() {
     let exitModalOpen = false;
     let lastTimerSeconds = null;
     let matchSequenceId = 0;
+    let loadingStartedAt = null;
+    let loadingTransitionTimer = null;
 
     // Defer game-over audio & Results until the final winning hit or all fatal boss attacks collide
     let pendingWinningImpact = false;
@@ -173,11 +213,20 @@ function initializeTypeByteLobby() {
         setExitModalOpen(false);
     }
 
+    document.addEventListener("codebox:typebyte-loading", () => {
+        mainMenu.hidden = true;
+        lobby.hidden = true;
+        hostScreen.hidden = true;
+        loadingScreen.hidden = false;
+        loadingStartedAt = performance.now();
+    });
+
     function requestEndCurrentRoom() {
         const roomCode = window.codeboxRoom?.roomCode;
         if (!roomCode) {
             return;
         }
+
         document.dispatchEvent(
             new CustomEvent("codebox:end-room-request", {
                 detail: { roomCode },
@@ -308,6 +357,20 @@ function initializeTypeByteLobby() {
 
         hostAudio.stopAll();
         hostAudio.playLoop("lobbyLoop", 0.55);
+
+        if (loadingStartedAt !== null) {
+            const remainingDuration = Math.max(
+                0,
+                TYPEBYTE_LOADING_MIN_DURATION_MS - (performance.now() - loadingStartedAt)
+            );
+            loadingTransitionTimer = window.setTimeout(() => {
+                loadingScreen.hidden = true;
+                loadingStartedAt = null;
+                loadingTransitionTimer = null;
+            }, remainingDuration);
+        } else {
+            loadingScreen.hidden = true;
+        }
     });
 
     document.addEventListener("codebox:player-joined", (event) => {
@@ -336,10 +399,14 @@ function initializeTypeByteLobby() {
 
     // Hide and clear TypeByte screens so root rem scaling turns off
     document.addEventListener("codebox:room-ended", () => {
-        if (lobby.hidden && hostScreen.hidden) {
+        if (lobby.hidden && hostScreen.hidden && loadingScreen.hidden) {
             return;
         }
 
+        window.clearTimeout(loadingTransitionTimer);
+        loadingTransitionTimer = null;
+        loadingStartedAt = null;
+        loadingScreen.hidden = true;
         matchSequenceId += 1;
         resetPendingGameOverState();
         closeExitModal();

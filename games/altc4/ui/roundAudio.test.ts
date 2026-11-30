@@ -97,3 +97,19 @@ it('plays player button clicks for either role, including Results, while respect
   audio.update(view('inRound', 'host')); audio.buttonClicked();
   expect(media.filter(m => m.url === 'click')).toHaveLength(2); audio.stop();
 });
+it('plays the menu click and keeps music through the lobby after loading', async () => {
+  const { audio, media } = setup();
+  audio.startLoading();
+  audio.buttonClicked();
+  audio.update(view('lobby'));
+  await Promise.resolve();
+  expect(media.map(item => item.url)).toEqual(['music', 'click']);
+  expect(media[0].loop).toBe(true);
+  expect(media[0].play).toHaveBeenCalledOnce();
+  audio.finishLoading();
+  audio.update(view('lobby'));
+  expect(media[0].pause).not.toHaveBeenCalled();
+  audio.update(view('results'));
+  expect(media[0].pause).toHaveBeenCalled();
+  audio.stop();
+});

@@ -1104,8 +1104,9 @@ export function fadeInHostScreen(container) {
  *
  * @param {boolean} isOpen
  * @param {{ onResume?: () => void, onExit?: () => void }} [callbacks]
+ * @param {string} [gameName="TypeByte"]
  */
-export function setExitModalOpen(isOpen, callbacks = {}) {
+export function setExitModalOpen(isOpen, callbacks = {}, gameName = "TypeByte") {
     const existing = document.querySelector("#tb-exit-modal");
 
     if (!isOpen) {
@@ -1128,7 +1129,7 @@ export function setExitModalOpen(isOpen, callbacks = {}) {
 
     modal.innerHTML = `
       <div class="tb-exit-modal-card">
-        <h2 id="tb-exit-modal-title" class="tb-exit-modal-title">Leave TypeByte?</h2>
+        <h2 id="tb-exit-modal-title" class="tb-exit-modal-title">Leave ${gameName}?</h2>
         <p class="tb-exit-modal-body">
           Returning to the Main Menu will close this room and disconnect all players.
         </p>

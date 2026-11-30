@@ -70,3 +70,287 @@
   line-height: 1;
   white-space: nowrap;
 }
+
+.typebyte-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  background:
+    radial-gradient(ellipse at 50% 10%, rgb(77 124 255 / 15%), transparent 55%),
+    #17151f;
+  color: #f5f5f5;
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.typebyte-loading-screen[hidden] {
+  display: none;
+}
+
+.typebyte-loading-window {
+  width: min(100%, 70rem);
+  overflow: hidden;
+  border: 1px solid #55515e;
+  border-top: 4px solid #4d7cff;
+  border-radius: 0.45rem;
+  background: #2e2e33;
+  box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 45%);
+}
+
+.typebyte-loading-titlebar {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid #4a4850;
+  background: #25252a;
+  color: #e5e5e5;
+  font-family: "Jersey 25", monospace;
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+}
+
+.typebyte-loading-window-dots {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.typebyte-loading-window-dots i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 1px solid #77727f;
+  border-radius: 50%;
+  background: #c99a2e;
+}
+
+.typebyte-loading-window-dots i:first-child {
+  background: #f06b68;
+}
+
+.typebyte-loading-window-dots i:last-child {
+  background: #58c878;
+}
+
+.typebyte-loading-live {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #9da2ae;
+  font: 600 0.7rem "Cascadia Code", Consolas, monospace;
+  letter-spacing: 0.1em;
+}
+
+.typebyte-loading-live i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #39de70;
+  box-shadow: 0 0 0.7rem rgb(57 222 112 / 80%);
+}
+
+.typebyte-loading-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.75fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  padding: clamp(1.5rem, 5vw, 4rem);
+}
+
+.typebyte-loading-terminal {
+  min-width: 0;
+}
+
+.typebyte-loading-path {
+  overflow: hidden;
+  margin: 0 0 1rem;
+  color: #9b98a4;
+  font-size: clamp(0.65rem, 1.2vw, 0.8rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.typebyte-loading-terminal h1 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em;
+  margin: 0;
+  font-family: "Jersey 25", monospace;
+  font-size: clamp(4rem, 10vw, 8rem);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 0.8;
+}
+
+.typebyte-loading-terminal h1 span:last-child {
+  color: #4d7cff;
+}
+
+.typebyte-loading-command {
+  margin: 1.5rem 0;
+  color: #f5f5f5;
+  font-size: clamp(0.85rem, 1.5vw, 1.1rem);
+}
+
+.typebyte-loading-command b {
+  color: #c99a2e;
+  font-weight: 600;
+}
+
+.typebyte-loading-log {
+  display: grid;
+  gap: 0.65rem;
+  color: #bebbc5;
+  font-size: clamp(0.7rem, 1.25vw, 0.9rem);
+}
+
+.typebyte-loading-log p {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 2rem;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.typebyte-loading-log p > span {
+  color: #77727f;
+}
+
+.typebyte-loading-log b {
+  color: #39de70;
+  font-weight: 600;
+}
+
+.typebyte-loading-log b.is-running {
+  color: #c99a2e;
+  animation: typebyte-loading-cursor 800ms steps(1, end) infinite;
+}
+
+.typebyte-loading-status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 2rem 0 0.65rem;
+  color: #c4c0cb;
+  font-size: 0.85rem;
+}
+
+.typebyte-loading-status i {
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 2px solid #c99a2e;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: typebyte-loading-spin 0.8s linear infinite;
+}
+
+.typebyte-loading-track {
+  height: 0.75rem;
+  overflow: hidden;
+  border: 1px solid #77727f;
+  background: #1b1b20;
+}
+
+.typebyte-loading-progress {
+  display: block;
+  width: 34%;
+  height: 100%;
+  background: #4d7cff;
+  box-shadow: 0 0 0.8rem rgb(77 124 255 / 65%);
+  animation: typebyte-loading-progress 1.5s ease-in-out infinite;
+}
+
+.typebyte-loading-threat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #514860;
+  background: linear-gradient(145deg, #30283b, #211d29);
+  box-shadow: inset 0 0 2rem rgb(77 124 255 / 8%);
+  text-align: center;
+}
+
+.typebyte-loading-threat > span {
+  align-self: stretch;
+  padding: 0.45rem;
+  border: 1px solid rgb(201 154 46 / 50%);
+  color: #e3bd5c;
+  font: 600 0.7rem "Cascadia Code", Consolas, monospace;
+  letter-spacing: 0.13em;
+}
+
+.typebyte-loading-threat img {
+  display: block;
+  width: min(100%, 17rem);
+  height: auto;
+  image-rendering: pixelated;
+  animation: typebyte-loading-float 2.4s ease-in-out infinite;
+}
+
+.typebyte-loading-threat figcaption {
+  color: #a7a2b1;
+  font: 600 0.65rem "Cascadia Code", Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+@keyframes typebyte-loading-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(320%); }
+}
+
+@keyframes typebyte-loading-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes typebyte-loading-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.5rem); }
+}
+
+@keyframes typebyte-loading-cursor {
+  50% { opacity: 0.25; }
+}
+
+@media (max-width: 700px) {
+  .typebyte-loading-titlebar {
+    font-size: 1.05rem;
+  }
+
+  .typebyte-loading-main {
+    grid-template-columns: 1fr;
+  }
+
+  .typebyte-loading-threat {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .typebyte-loading-threat > span,
+  .typebyte-loading-threat figcaption {
+    grid-column: 2;
+  }
+
+  .typebyte-loading-threat img {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: clamp(5rem, 20vw, 8rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typebyte-loading-log b.is-running,
+  .typebyte-loading-status i,
+  .typebyte-loading-progress,
+  .typebyte-loading-threat img {
+    animation: none;
+  }
+}

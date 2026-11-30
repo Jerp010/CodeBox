@@ -24,6 +24,8 @@ export class RoundAudio {
   private fadeTimer: ReturnType<typeof setInterval> | undefined;
   private effects = new Set<Media>();
   private listeners = new Set<() => void>();
+  private loading = false;
+  private lobbyMusic = false;
   muted = false;
   blocked = false;
   get trackPending() { return !this.sources.music; }
@@ -32,8 +34,9 @@ export class RoundAudio {
   subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   private notify() { for (const listener of this.listeners) listener(); }
   private wantsMusic() {
-    return !this.muted && this.view?.status === 'connected' && this.view.roleView?.role === 'host' &&
-      this.view.state?.phase === 'inRound' && !!this.view.state.round && !this.view.state.round.paused && !this.view.state.round?.outcome;
+    return !this.muted && (((this.loading || this.lobbyMusic) && !!this.sources.music) ||
+      (this.view?.status === 'connected' && this.view.roleView?.role === 'host' &&
+      this.view.state?.phase === 'inRound' && !!this.view.state.round && !this.view.state.round.paused && !this.view.state.round?.outcome));
   }
   update(view: LobbyView) {
     const round = view.state?.round;
@@ -65,7 +68,17 @@ export class RoundAudio {
   buttonClicked() {
     const role = this.view?.roleView?.role;
     const phase = this.view?.state?.phase;
-    if ((role === 'programmer' || role === 'specHolder') && (phase === 'inRound' || phase === 'results') && this.view?.status === 'connected') this.effect('click');
+    if (this.loading || ((role === 'programmer' || role === 'specHolder') && (phase === 'inRound' || phase === 'results') && this.view?.status === 'connected')) this.effect('click');
+  }
+  startLoading() {
+    this.loading = true;
+    this.lobbyMusic = false;
+    this.startMusic();
+  }
+  finishLoading() {
+    this.loading = false;
+    this.lobbyMusic = true;
+    if (this.wantsMusic()) this.startMusic(); else this.haltMusic();
   }
   setMuted(muted: boolean) {
     this.muted = muted;
@@ -121,6 +134,8 @@ export class RoundAudio {
   private stopEffects() { for (const media of this.effects) media.pause(); this.effects.clear(); }
   exit() { this.exitedKey = this.key; this.stop(); }
   stop() {
+    this.loading = false;
+    this.lobbyMusic = false;
     this.haltMusic();
     if (this.music) this.music.currentTime = 0;
     this.music = null; this.starting = false; this.stopEffects(); this.view = null;

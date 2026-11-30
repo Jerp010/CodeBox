@@ -1,6 +1,7 @@
 // [CodeBlock] Thin host bridge wiring CodeBox room events to games/codeblock/host/index.js
 
 import { mountCodeBlockHost } from "../../../games/codeblock/host/index.js";
+import { setExitModalOpen } from "../../../games/typebyte/host/host-screen.js";
 
 const PREVIEW_PLAYERS = [
     { playerId: "p1", playerName: "Jeff", role: "lobby_host" },
@@ -23,6 +24,35 @@ function initializeCodeBlockLobby() {
     let controller = null;
     let loadingHandle = null;
     let pendingRoomReady = false;
+    let exitModalOpen = false;
+
+    function closeExitModal() {
+        exitModalOpen = false;
+        setExitModalOpen(false);
+    }
+
+    function openExitModal(roomCode = window.codeboxRoom?.roomCode) {
+        if (exitModalOpen) return;
+        exitModalOpen = true;
+        setExitModalOpen(true, {
+            onResume() {
+                exitModalOpen = false;
+            },
+            onExit() {
+                exitModalOpen = false;
+                if (!roomCode) {
+                    window.codeboxRoom = null;
+                    closeLobby();
+                    return;
+                }
+                document.dispatchEvent(
+                    new CustomEvent("codebox:end-room-request", {
+                        detail: { roomCode },
+                    })
+                );
+            },
+        }, "CodeBlock");
+    }
 
     function ensureMounted() {
         if (controller) return controller;
@@ -44,16 +74,7 @@ function initializeCodeBlockLobby() {
             },
             onEndSession: (roomCode) => {
                 if (!roomCode) return;
-                const confirmed = window.confirm(
-                    "End this session? All connected players will be kicked out."
-                );
-                if (!confirmed) return;
-
-                document.dispatchEvent(
-                    new CustomEvent("codebox:end-room-request", {
-                        detail: { roomCode },
-                    })
-                );
+                openExitModal(roomCode);
             },
             onSettingsChange: (settings) => {
                 if (!window.codeboxRoom) return;
@@ -119,6 +140,7 @@ function initializeCodeBlockLobby() {
     }
 
     function closeLobby() {
+        if (exitModalOpen) closeExitModal();
         loadingHandle = null;
         pendingRoomReady = false;
         if (controller) {
@@ -133,6 +155,16 @@ function initializeCodeBlockLobby() {
     document.addEventListener("codebox:codeblock-loading", () => {
         if (loadingHandle) return;
         openLoading({ minDurationMs: 2200 });
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (window.codeboxRoom?.gameMode !== "CodeBlock" || lobbySection.hidden) return;
+        if (lobbySection.querySelector(".cb-modal-backdrop")) return;
+
+        event.preventDefault();
+        if (exitModalOpen) closeExitModal();
+        else openExitModal();
     });
 
     document.addEventListener("codebox:room-created", (event) => {

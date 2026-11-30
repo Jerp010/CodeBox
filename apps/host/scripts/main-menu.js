@@ -1,4 +1,6 @@
 import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
+import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
+import folderSoundUrl from "../assets/audio/folder.MP3";
 const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
 const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -10,7 +12,66 @@ let ws = new WebSocket(url);
 
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
+    const mainMenu = document.querySelector("#main-menu");
+    const menuMusic = new Audio(elevatorMusicUrl);
+    menuMusic.loop = true;
+    menuMusic.volume = 0.18;
+    menuMusic.preload = "auto";
+    const folderSound = new Audio(folderSoundUrl);
+    folderSound.volume = 0.3;
+    folderSound.preload = "auto";
+    let folderSoundBlocked = false;
     let mode = ""
+
+    function playMenuMusic() {
+        if (!mainMenu || mainMenu.hidden || !menuMusic.paused) return;
+        void menuMusic.play().catch(error => {
+            if (error.name !== "NotAllowedError" && error.name !== "AbortError") {
+                console.error("Could not play main menu music:", error);
+            }
+        });
+    }
+
+    function playFolderSound() {
+        folderSound.currentTime = 0;
+        void folderSound.play().then(() => {
+            folderSoundBlocked = false;
+        }).catch(error => {
+            if (error.name === "NotAllowedError") {
+                folderSoundBlocked = true;
+                return;
+            }
+            console.error("Could not play the folder sound:", error);
+        });
+    }
+
+    if (mainMenu) {
+        const menuVisibilityObserver = new MutationObserver(() => {
+            if (mainMenu.hidden) menuMusic.pause();
+            else playMenuMusic();
+        });
+        menuVisibilityObserver.observe(mainMenu, { attributes: true, attributeFilter: ["hidden"] });
+        playMenuMusic();
+    }
+
+    function resumeMenuAudio(event) {
+        if (!mainMenu || mainMenu.hidden) return;
+        playMenuMusic();
+        if (folderSoundBlocked && event.target instanceof Element &&
+            event.target.closest('.folder-trigger[data-mode]')) {
+            playFolderSound();
+        }
+    }
+
+    document.addEventListener("pointerdown", resumeMenuAudio);
+    document.addEventListener("keydown", resumeMenuAudio);
+
+    mainMenuButtons.forEach(button => {
+        button.addEventListener("transitionrun", event => {
+            if (event.target !== button || event.propertyName !== "transform") return;
+            playFolderSound();
+        });
+    });
 
     ws.addEventListener("open", () => {
         console.log("Connected to CodeBox Server");
@@ -254,6 +315,20 @@ function initializeMainMenu() {
                     })
                 );
             }
+            if (mode === "AltC4") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:altc4-loading", {
+                        detail: { gameMode: mode }
+                    })
+                );
+            }
+            if (mode === "TypeByte") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:typebyte-loading", {
+                        detail: { gameMode: mode }
+                    })
+                );
+            }
 
             // must be inside the button listener so it responds with all the buttons
             if (ws.readyState === WebSocket.OPEN) {
@@ -261,12 +336,12 @@ function initializeMainMenu() {
                     type: "CREATE_ROOM",
                     gameMode: mode
                 }));
-            } else if (mode === "CodeBlock" && ws.readyState === WebSocket.CONNECTING) {
-                // [CodeBlock] Queue CREATE_ROOM if socket finishes opening while loading screen is visible
+            } else if (["CodeBlock", "AltC4", "TypeByte"].includes(mode) && ws.readyState === WebSocket.CONNECTING) {
+                // Queue room creation if the socket opens while a loading screen is visible.
                 ws.addEventListener("open", () => {
                     ws.send(JSON.stringify({
                         type: "CREATE_ROOM",
-                        gameMode: "CodeBlock"
+                        gameMode: mode
                     }));
                 }, { once: true });
             }
