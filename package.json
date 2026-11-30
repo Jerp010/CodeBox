@@ -36,7 +36,9 @@
     "altc4:lobby:qa": "node scripts/altc4-lobby-browser-qa.cjs",
     "altc4:verify": "npm run altc4:build && npm run altc4:css:smoke && npm run altc4:test && npm run altc4:server:smoke && npm run altc4:server:test && npm run altc4:browser:qa && npm run altc4:lobby:qa",
     "altc4:server:test": "node --test tests/altc4/*.test.cjs",
-    "altc4:shared:qa": "node scripts/altc4-shared-lobby-qa.cjs"
+    "altc4:shared:qa": "node scripts/altc4-shared-lobby-qa.cjs",
+    "verify:latency": "node scripts/verify-latency.cjs",
+    "verify:stability": "node scripts/soak-stability.cjs"
   },
   "dependencies": {
     "@ngrok/ngrok": "^1.7.0",

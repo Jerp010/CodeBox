@@ -10,6 +10,7 @@ const RAIL_CHAR_STEP_PX = 6.8;
 const PLAYER_ATTACK_SPEED_PX_PER_SEC = 445; // white player attack (~1150ms to reach top edge)
 const BOSS_ATTACK_SPEED_PX_PER_SEC   = 155; // red boss counterattack (slower for dramatic effect)
 const DEFAULT_BOSS_ATTACK_TEXT = 'print("aray mo")';
+const DEFAULT_TERMINAL_INSTRUCTION = "Type the code below and press Enter";
 
 // Circuit track coordinates in the 360x406 playfield stage (y=0 sits right under the top bar).
 // Right track merges into the top-right corner of the Input box (x=345.5, y=348.5).
@@ -858,8 +859,13 @@ export function mountPlayerScreen(container, options = {}) {
 
     if (Array.isArray(options.hints) && options.hints.length > 0) {
         setHints(options.hints);
-    } else if (typeof options.challenge === "string" && options.challenge.length > 0) {
-        setChallenge(options.challenge);
+    } else {
+        terminalEntries.push({ text: DEFAULT_TERMINAL_INSTRUCTION, kind: "history" });
+        if (typeof options.challenge === "string" && options.challenge.length > 0) {
+            setChallenge(options.challenge);
+        } else {
+            renderTerminal();
+        }
     }
 
     if (currentHealth <= 0) {

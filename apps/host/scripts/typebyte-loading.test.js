@@ -24,7 +24,7 @@ it('waits for the minimum duration before mounting the lobby, QR, and audio', ()
     vi.advanceTimersByTime(2199); expect(mocks.mount).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1); expect(mocks.mount).toHaveBeenCalledOnce();
     expect(mocks.qr).toHaveBeenCalledWith(expect.anything(), room.playerUrl, room.roomCode, 'typebyte');
-    expect(mocks.audio.playLoop).toHaveBeenCalledWith('lobbyLoop', .55);
+    expect(mocks.audio.playLoop).toHaveBeenCalledWith('lobbyLoop', .25);
 });
 it('buffers join, language, and leave snapshots during loading', () => {
     emit('codebox:typebyte-loading'); emit('codebox:room-created', room);
