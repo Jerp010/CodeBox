@@ -26,6 +26,14 @@ function initializeCodeBlockLobby() {
     let pendingRoomReady = false;
     let exitModalOpen = false;
 
+    // Audio lifecycle: suspend tears down the controller, resume is no-op (room-ended already tears down)
+    document.addEventListener("codebox:audio-suspend", () => {
+        if (controller) {
+            closeLobby();
+        }
+    });
+    document.addEventListener("codebox:audio-resume", () => { /* no-op */ });
+
     function closeExitModal() {
         exitModalOpen = false;
         setExitModalOpen(false);

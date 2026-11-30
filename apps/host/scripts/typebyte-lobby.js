@@ -33,6 +33,11 @@ function initializeTypeByteLobby() {
     }
 
     const hostAudio = createTypeByteAudio();
+
+    // Audio lifecycle: suspend stops all audio, resume is no-op (room-ended already stops)
+    document.addEventListener("codebox:audio-suspend", () => hostAudio.stopAll());
+    document.addEventListener("codebox:audio-resume", () => { /* no-op */ });
+
     const loadingScreen = document.createElement("section");
     loadingScreen.className = "typebyte-loading-screen";
     loadingScreen.hidden = true;
@@ -90,11 +95,44 @@ function initializeTypeByteLobby() {
     let queuedGameOverDetail = null;
     let gameOverFinalized = false;
 
+    // Stinger retry state (for blocked autoplay)
+    let stingerRetryBound = false;
+    let stingerRetrySeqId = 0;
+    let stingerRetryIsWin = false;
+
+    function cleanupStingerRetry() {
+        if (stingerRetryBound) {
+            window.removeEventListener("pointerdown", onStingerRetryGesture);
+            window.removeEventListener("keydown", onStingerRetryGesture);
+            stingerRetryBound = false;
+        }
+    }
+
+    function onStingerRetryGesture() {
+        cleanupStingerRetry();
+        if (stingerRetrySeqId !== matchSequenceId || hostScreen.hidden) {
+            return;
+        }
+        // Retry the stinger
+        hostAudio.playSfx(stingerRetryIsWin ? "winner" : "gameOver", {
+            volume: 0.9,
+            onEnded() {
+                // The finalizeHostGameOver closure will handle stingerEnded via its own scope
+                // We need to signal completion - use a custom event or direct call
+                // For simplicity, dispatch a custom event that finalizeHostGameOver can listen for
+                document.dispatchEvent(new CustomEvent("typebyte:stinger-retry-ended", {
+                    detail: { seqId: stingerRetrySeqId, isWin: stingerRetryIsWin }
+                }));
+            },
+        });
+    }
+
     function resetPendingGameOverState() {
         pendingWinningImpact = false;
         pendingFatalBossAttackIds.clear();
         queuedGameOverDetail = null;
         gameOverFinalized = false;
+        cleanupStingerRetry();
     }
 
     /**
@@ -122,6 +160,15 @@ function initializeTypeByteLobby() {
         let stingerEnded = false;
         let resultsVisible = false;
 
+        // Listen for stinger retry completion
+        function onStingerRetryEnded(event) {
+            if (event.detail.seqId === seqId && event.detail.isWin === isWin) {
+                stingerEnded = true;
+                maybeStartResultAudio();
+            }
+        }
+        document.addEventListener("typebyte:stinger-retry-ended", onStingerRetryEnded);
+
         function maybeStartResultAudio() {
             if (seqId !== matchSequenceId || hostScreen.hidden) {
                 return;
@@ -137,6 +184,18 @@ function initializeTypeByteLobby() {
                 stingerEnded = true;
                 maybeStartResultAudio();
             },
+            onBlocked() {
+                stingerEnded = false;
+                resultsVisible = true;
+                // Set up module-level stinger retry state
+                stingerRetrySeqId = seqId;
+                stingerRetryIsWin = isWin;
+                if (!stingerRetryBound) {
+                    stingerRetryBound = true;
+                    window.addEventListener("pointerdown", onStingerRetryGesture, { once: false, passive: true });
+                    window.addEventListener("keydown", onStingerRetryGesture, { once: false, passive: true });
+                }
+            },
         });
 
         showResults(hostScreen, detail.outcome || null, detail.results || [], {
@@ -145,6 +204,8 @@ function initializeTypeByteLobby() {
                 hostAudio.stop("resultAudio");
                 hostAudio.stop("winner");
                 hostAudio.stop("gameOver");
+                cleanupStingerRetry();
+                document.removeEventListener("typebyte:stinger-retry-ended", onStingerRetryEnded);
                 document.dispatchEvent(
                     new CustomEvent("typebyte:play-again-request", {
                         detail: { roomCode },
@@ -152,6 +213,8 @@ function initializeTypeByteLobby() {
                 );
             },
             onMainMenu() {
+                cleanupStingerRetry();
+                document.removeEventListener("typebyte:stinger-retry-ended", onStingerRetryEnded);
                 requestEndCurrentRoom();
             },
         });

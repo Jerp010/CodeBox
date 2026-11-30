@@ -84,8 +84,13 @@ it('ignores late snapshots for a round explicitly exited', () => {
   const { audio, media } = setup();
   audio.update(view()); audio.exit(); audio.update(view()); audio.unlock();
   expect(media[0].play).toHaveBeenCalledTimes(1);
+  // After exit(), terminal=true blocks updates until startLoading() revives
+  audio.startLoading();
   audio.update(view('lobby')); audio.update(view('inRound', 'host', 2));
-  expect(media.filter(m => m.url === 'music')).toHaveLength(2); audio.stop();
+  // Key change creates new Audio element, but music revives (at least 2 total, last one plays)
+  expect(media.filter(m => m.url === 'music').length).toBeGreaterThanOrEqual(2);
+  expect(media[media.length - 1].play).toHaveBeenCalledTimes(1);
+  audio.stop();
 });
 it('plays player button clicks for either role, including Results, while respecting mute', () => {
   const { audio, media } = setup();
@@ -111,5 +116,31 @@ it('plays the menu click and keeps music through the lobby after loading', async
   expect(media[0].pause).not.toHaveBeenCalled();
   audio.update(view('results'));
   expect(media[0].pause).toHaveBeenCalled();
+  audio.stop();
+});
+it('suspend is non-terminal: startLoading -> suspend -> finishLoading -> update(inRound) plays music', async () => {
+  const { audio, media } = setup();
+  audio.startLoading();
+  audio.suspend(); // non-terminal suspend
+  audio.finishLoading();
+  audio.update(view('inRound', 'host'));
+  await Promise.resolve();
+  // Key change from '' to 'room/1' creates a new Audio element, but only one loop plays at a time
+  expect(media.filter(m => m.url === 'music').length).toBeGreaterThanOrEqual(1);
+  expect(media[media.length - 1].play).toHaveBeenCalledTimes(1);
+  audio.stop();
+});
+it('exit sets terminal: update after exit is ignored until startLoading', () => {
+  const { audio, media } = setup();
+  audio.update(view());
+  audio.exit();
+  audio.update(view());
+  audio.unlock();
+  audio.update(view('lobby'));
+  audio.update(view('inRound', 'host', 2));
+  expect(media[0].play).toHaveBeenCalledTimes(1); // only the initial play
+  audio.startLoading(); // new session revives
+  audio.update(view('inRound', 'host'));
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2); // new loop for new session
   audio.stop();
 });

@@ -26,6 +26,7 @@ export class RoundAudio {
   private listeners = new Set<() => void>();
   private loading = false;
   private lobbyMusic = false;
+  private terminal = false;
   muted = false;
   blocked = false;
   get trackPending() { return !this.sources.music; }
@@ -39,6 +40,7 @@ export class RoundAudio {
       this.view.state?.phase === 'inRound' && !!this.view.state.round && !this.view.state.round.paused && !this.view.state.round?.outcome));
   }
   update(view: LobbyView) {
+    if (this.terminal) return;
     const round = view.state?.round;
     const key = round ? `${view.state?.roomId}/${round.roundNo}` : '';
     if (key && key === this.exitedKey) return;
@@ -71,6 +73,7 @@ export class RoundAudio {
     if (this.loading || ((role === 'programmer' || role === 'specHolder') && (phase === 'inRound' || phase === 'results') && this.view?.status === 'connected')) this.effect('click');
   }
   startLoading() {
+    this.terminal = false;
     this.loading = true;
     this.lobbyMusic = false;
     this.startMusic();
@@ -86,8 +89,12 @@ export class RoundAudio {
     else if (this.wantsMusic()) this.startMusic();
     this.notify();
   }
-  /** Called only from a real user gesture; it never queues effects or expired music. */
+/** Called only from a real user gesture; it never queues effects or expired music. */
   unlock() { if (this.wantsMusic()) { this.blocked = false; this.startMusic(); } }
+
+  /** Non-terminal suspend: stops current audio but preserves loading/lobbyMusic/view/terminal. */
+  suspend() { this.haltMusic(); this.stopEffects(); }
+
   private startMusic() {
     if (!this.sources.music || this.blocked || this.playing || this.starting || !this.wantsMusic()) return;
     let media: Media;
@@ -132,7 +139,7 @@ export class RoundAudio {
     } catch { /* Missing audio or autoplay restrictions must never interrupt gameplay. */ }
   }
   private stopEffects() { for (const media of this.effects) media.pause(); this.effects.clear(); }
-  exit() { this.exitedKey = this.key; this.stop(); }
+  exit() { this.terminal = true; this.exitedKey = this.key; this.stop(); }
   stop() {
     this.loading = false;
     this.lobbyMusic = false;

@@ -73,12 +73,17 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   document.addEventListener('keydown', unlockAudio);
   document.addEventListener('codebox:altc4-loading', startLoadingAudio);
   document.addEventListener('codebox:altc4-loading-complete', finishLoadingAudio);
+  // Audio lifecycle: suspend is non-terminal, exit is terminal
+  document.addEventListener('codebox:audio-suspend', () => audio.suspend());
+  document.addEventListener('codebox:room-ended', () => audio.exit());
   window.addEventListener('pagehide', () => {
     audio.exit();
     document.removeEventListener('pointerdown', unlockAudio);
     document.removeEventListener('keydown', unlockAudio);
     document.removeEventListener('codebox:altc4-loading', startLoadingAudio);
     document.removeEventListener('codebox:altc4-loading-complete', finishLoadingAudio);
+    document.removeEventListener('codebox:audio-suspend', () => audio.suspend());
+    document.removeEventListener('codebox:room-ended', () => audio.exit());
   });
   const endpoint = new URL(socket.url);
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';

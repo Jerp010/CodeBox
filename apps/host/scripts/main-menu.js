@@ -1,6 +1,7 @@
 import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
 import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
 import folderSoundUrl from "../assets/audio/folder.MP3";
+import { createFolderSoundGate, recordBlocked, attemptRetry, handleTransition, clearBlockedOnClick, clearAll } from "./folderSoundGate.js";
 const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
 const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -20,7 +21,7 @@ function initializeMainMenu() {
     const folderSound = new Audio(folderSoundUrl);
     folderSound.volume = 0.3;
     folderSound.preload = "auto";
-    let folderSoundBlocked = false;
+    const folderSoundGate = createFolderSoundGate();
     let mode = ""
 
     function playMenuMusic() {
@@ -32,13 +33,14 @@ function initializeMainMenu() {
         });
     }
 
-    function playFolderSound() {
+    function playFolderSound(button) {
         folderSound.currentTime = 0;
         void folderSound.play().then(() => {
-            folderSoundBlocked = false;
+            // Success - clear blocked state via gate
+            clearBlockedOnClick(folderSoundGate);
         }).catch(error => {
             if (error.name === "NotAllowedError") {
-                folderSoundBlocked = true;
+                recordBlocked(folderSoundGate, button);
                 return;
             }
             console.error("Could not play the folder sound:", error);
@@ -54,13 +56,26 @@ function initializeMainMenu() {
         playMenuMusic();
     }
 
+    // Audio lifecycle: suspend stops current audio, resume restarts menu music
+    document.addEventListener("codebox:audio-suspend", () => {
+        menuMusic.pause();
+    });
+    document.addEventListener("codebox:audio-resume", () => {
+        playMenuMusic();
+    });
+
+    // Clear folder sound state on room transitions
+    document.addEventListener("codebox:room-created", () => {
+        clearAll(folderSoundGate);
+    });
+    document.addEventListener("codebox:room-ended", () => {
+        clearAll(folderSoundGate);
+    });
+
     function resumeMenuAudio(event) {
         if (!mainMenu || mainMenu.hidden) return;
         playMenuMusic();
-        if (folderSoundBlocked && event.target instanceof Element &&
-            event.target.closest('.folder-trigger[data-mode]')) {
-            playFolderSound();
-        }
+        attemptRetry(folderSoundGate, event, playFolderSound);
     }
 
     document.addEventListener("pointerdown", resumeMenuAudio);
@@ -69,7 +84,7 @@ function initializeMainMenu() {
     mainMenuButtons.forEach(button => {
         button.addEventListener("transitionrun", event => {
             if (event.target !== button || event.propertyName !== "transform") return;
-            playFolderSound();
+            handleTransition(folderSoundGate, button, playFolderSound);
         });
     });
 
@@ -165,11 +180,15 @@ function initializeMainMenu() {
             }
 
             if (response.type === "ROOM_ENDED") {
+                // Dispatch audio-suspend before room-ended so lobbies can stop audio non-terminally
+                document.dispatchEvent(new CustomEvent("codebox:audio-suspend"));
                 document.dispatchEvent(
                     new CustomEvent("codebox:room-ended", {
                         detail: response
                     })
                 );
+                // Dispatch audio-resume after room-ended teardown completes
+                document.dispatchEvent(new CustomEvent("codebox:audio-resume"));
             }
 
             if (response.type === "ROOM_END_ERROR") {
@@ -306,6 +325,9 @@ function initializeMainMenu() {
             // No value or function is being returned, just logging to the console
             mode = button.getAttribute('data-mode');
             console.log(`Button clicked: Mode = ${mode}`);
+
+            // Clear blocked button on new attempt, keep suppressTransitionFor for the matching transitionrun
+            clearBlockedOnClick(folderSoundGate);
 
             // [CodeBlock] Show CodeBlock loading screen immediately instead of transferring straight to Lobby
             if (mode === "CodeBlock") {
