@@ -53,6 +53,7 @@ function initializeAltC4Lobby() {
         loadingStartedAt = null;
         loadingScreen.hidden = true;
         lobby.hidden = true;
+        activeRoomCode = null;
         cleanupPlayerQr();
         cleanupPlayerQr = () => {};
         document.dispatchEvent(new CustomEvent("codebox:audio-suspend"));
@@ -65,6 +66,7 @@ function initializeAltC4Lobby() {
     let loadingStartedAt = null;
     let loadingTransitionTimer = null;
     let exitModalOpen = false;
+    let endingRoom = false;
 
     function closeExitModal() {
         exitModalOpen = false;
@@ -72,7 +74,7 @@ function initializeAltC4Lobby() {
     }
 
     function openExitModal() {
-        if (exitModalOpen) return;
+        if (exitModalOpen || endingRoom || !loadingScreen.hidden) return;
         exitModalOpen = true;
         setExitModalOpen(true, {
             onResume() {
@@ -80,6 +82,7 @@ function initializeAltC4Lobby() {
             },
             onExit() {
                 exitModalOpen = false;
+                endingRoom = true;
                 document.dispatchEvent(new CustomEvent("codebox:end-room-request", {
                     detail: { roomCode: activeRoomCode }
                 }));
@@ -112,11 +115,21 @@ function initializeAltC4Lobby() {
             return;
         }
         if (event.key !== "Escape" || event.defaultPrevented || settingsDialog.open) return;
-        if (!activeRoomCode || lobby.hidden || window.codeboxRoom?.gameMode !== "AltC4") return;
+        if (!activeRoomCode || endingRoom || window.codeboxRoom?.gameMode !== "AltC4") return;
 
         event.preventDefault();
         if (exitModalOpen) closeExitModal();
         else openExitModal();
+    });
+
+    document.addEventListener("codebox:altc4-exit-request", event => {
+        if (activeRoomCode && event.detail.roomCode === activeRoomCode && window.codeboxRoom?.gameMode === "AltC4") openExitModal();
+    });
+    document.addEventListener("codebox:room-end-error", event => {
+        if (!endingRoom || (event.detail.roomCode && event.detail.roomCode !== activeRoomCode)) return;
+        endingRoom = false;
+        const status = document.querySelector("#altc4-host-status");
+        if (status) status.textContent = "Unable to end the room. Check the connection and try again.";
     });
 
     closeSettingsButton.addEventListener("click", () => {
@@ -240,6 +253,7 @@ function initializeAltC4Lobby() {
         }
 
         activeRoomCode = room.roomCode;
+        endingRoom = false;
         window.codeboxRoom = { ...room, players: [] };
         roomCodeDisplay.textContent = room.roomCode;
         cleanupPlayerQr();
@@ -360,6 +374,7 @@ function initializeAltC4Lobby() {
         }
 
         activeRoomCode = null;
+        endingRoom = false;
         if (exitModalOpen) closeExitModal();
         window.clearTimeout(displayTimer);
         displayTimer = null;

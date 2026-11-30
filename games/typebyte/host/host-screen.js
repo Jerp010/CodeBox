@@ -1106,12 +1106,16 @@ export function fadeInHostScreen(container) {
  * @param {{ onResume?: () => void, onExit?: () => void }} [callbacks]
  * @param {string} [gameName="TypeByte"]
  */
+let exitModalReturnFocus = null;
+
 export function setExitModalOpen(isOpen, callbacks = {}, gameName = "TypeByte") {
     const existing = document.querySelector("#tb-exit-modal");
 
     if (!isOpen) {
         if (existing) {
             existing.remove();
+            if (exitModalReturnFocus?.isConnected) exitModalReturnFocus.focus();
+            exitModalReturnFocus = null;
         }
         return;
     }
@@ -1120,6 +1124,7 @@ export function setExitModalOpen(isOpen, callbacks = {}, gameName = "TypeByte") 
         return;
     }
 
+    exitModalReturnFocus = document.activeElement;
     const modal = document.createElement("div");
     modal.id = "tb-exit-modal";
     modal.className = "tb-exit-modal";
@@ -1150,7 +1155,7 @@ export function setExitModalOpen(isOpen, callbacks = {}, gameName = "TypeByte") 
 
     if (resumeBtn) {
         resumeBtn.addEventListener("click", () => {
-            modal.remove();
+            setExitModalOpen(false);
             if (typeof callbacks.onResume === "function") {
                 callbacks.onResume();
             }
@@ -1160,7 +1165,7 @@ export function setExitModalOpen(isOpen, callbacks = {}, gameName = "TypeByte") 
 
     if (confirmBtn) {
         confirmBtn.addEventListener("click", () => {
-            modal.remove();
+            setExitModalOpen(false);
             if (typeof callbacks.onExit === "function") {
                 callbacks.onExit();
             }

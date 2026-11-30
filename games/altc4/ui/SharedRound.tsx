@@ -32,9 +32,7 @@ function SharedRound({ client, audio }: { client: LobbyClient; audio: RoundAudio
       disabled={view.status !== 'connected'}
       title="End this room and return to the main menu"
       onClick={() => {
-        if (window.confirm('End this session and return to the main menu? All connected players will be disconnected.')) {
-          document.dispatchEvent(new CustomEvent('codebox:end-room-request', { detail: { roomCode: state.joinCode } }));
-        }
+        document.dispatchEvent(new CustomEvent('codebox:altc4-exit-request', { detail: { roomCode: state.joinCode } }));
       }}
     >Return to main menu</button>}</div></header>
     <ErrorNotice error={view.error} />
