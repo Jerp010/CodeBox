@@ -1960,6 +1960,11 @@
    CodeBlock Host Loading Screen (1440x1024)
    ========================================================================== */
 
+.cb-load-viewport,
+.cb-load-stage {
+    background: #ffb6d6;
+}
+
 .cb-load-stage {
     animation: cb-load-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     transition: opacity 0.26s ease;

@@ -103,13 +103,6 @@ export function renderLoadingScreen(container, options = {}, handlers = {}) {
     container.innerHTML = `
         <div class="cb-lobby-viewport cb-load-viewport">
             <div class="cb-lobby-stage cb-load-stage" data-cb-stage>
-                <div class="cb-bg-pink-light-wrap">
-                    <div class="cb-bg-pink-light"></div>
-                </div>
-                <div class="cb-bg-teal-wrap">
-                    <div class="cb-bg-teal"></div>
-                </div>
-
                 <div class="cb-load-center">
                     <div class="cb-load-title-plate">
                         <h1 class="cb-load-title">CODEBLOCK</h1>
