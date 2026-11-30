@@ -1,4 +1,5 @@
 import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
 import folderSoundUrl from "../assets/audio/folder.mp3";
 import { createFolderSoundGate, recordBlocked, attemptRetry, handleTransition, clearBlockedOnClick, clearAll } from "./folderSoundGate.js";
@@ -14,6 +15,7 @@ let ws = new WebSocket(url);
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
     const mainMenu = document.querySelector("#main-menu");
+    const exitButton = document.querySelector("#exit-button");
     const menuMusic = new Audio(elevatorMusicUrl);
     menuMusic.loop = true;
     menuMusic.volume = 0.18;
@@ -26,6 +28,12 @@ function initializeMainMenu() {
     const cancelledRoomCodes = new Set();
     const cancelledRoomIds = new Set();
     const creationStatus = document.querySelector("#room-creation-status");
+
+    exitButton?.addEventListener("click", () => {
+        getCurrentWindow().close().catch(error => {
+            console.error("Could not close the CodeBox window:", error);
+        });
+    });
 
     function showCreationStatus(message) {
         if (!creationStatus) return;

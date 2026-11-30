@@ -164,6 +164,85 @@
     #F3EDDB;
 }
 
+#title {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: min(1220px, 100vw);
+  transform: translate(-72%, -32%);
+}
+
+#top-area {
+  pointer-events: none;
+}
+
+.main-menu-exit {
+  position: absolute;
+  top: 3rem;
+  right: 3rem;
+  z-index: 20;
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  padding: 0;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: rgba(243, 237, 219, 0.9);
+  color: #8A2326;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.main-menu-exit svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.main-menu-exit:hover {
+  background: #8A2326;
+  color: #F3EDDB;
+}
+
+.main-menu-exit:focus-visible {
+  outline: 3px solid #555B9D;
+  outline-offset: 3px;
+}
+
+.title-art-stack {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.title-art-stack img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#codebox-title-icon {
+  transform-origin: center;
+  animation: title-sway 5s ease-in-out infinite;
+}
+
+.title-art-stack img + img {
+  inset: 27% auto auto 40%;
+  width: 20%;
+  height: 20%;
+  z-index: 1;
+}
+
+@keyframes title-sway {
+  0%, 100% { transform: rotate(-1.25deg); }
+  50% { transform: rotate(1.25deg); }
+}
+
 #ambient-code {
   position: absolute;
   inset: 0;
@@ -363,7 +442,8 @@
   .player-dots,
   .pixel-crosshair,
   .symbol,
-  .pixel-star {
+  .pixel-star,
+  #codebox-title-icon {
     animation: none;
   }
 }

@@ -26,7 +26,7 @@
     <title>CoDecipher Host</title>
   </head>
 
-  <body class="bg-[#F3EDDB] m-0 overflow-x-hidden">
+  <body class="bg-[#F3EDDB] m-0 overflow-hidden">
 
     <div id="app" class="relative isolate w-full min-h-screen">
       <div id="main-menu" class="relative isolate w-full min-h-screen">
@@ -95,36 +95,42 @@
 
 
       <!-- TOP AREA -->
-      <div id="top-area" class="relative z-10 w-full h-[37vh]">
+      <div id="top-area" class="relative w-full h-[37vh]">
 
-        <div id="title" class="absolute top-17.5 right-12.5">
-          <img
-            id="codebox-title-icon"
-            src="./assets/icons/codebox title.png"
-            alt="CoDecipher"
-            class="w-175 h-auto"
-          >
+        <div id="title">
+          <div class="title-art-stack">
+            <img
+              id="codebox-title-icon"
+              src="./assets/images/paper-title.png"
+              alt="CodeBox Coding Party Game"
+            >
+            <img
+              src="./assets/images/pin.png"
+              alt=""
+              aria-hidden="true"
+            >
+          </div>
         </div>
 
-        <div
-          id="exit"
-          class="absolute top-5 left-5 flex items-center gap-2"
+        <button
+          id="exit-button"
+          class="main-menu-exit"
+          type="button"
+          aria-label="Exit CodeBox"
+          title="Exit CodeBox"
         >
-          <img
-            id="exit-icon"
-            src="./assets/icons/exit icon.svg"
-            alt=""
-            class="w-10 h-10"
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
-
-          <button
-            id="exit-button"
-            type="button"
-            class="bg-transparent font-['Just_Another_Hand'] text-[#8A2326] text-[40px] border-0 cursor-pointer p-0"
-          >
-            Exit Game
-          </button>
-        </div>
+            <path d="m7 7 10 10M17 7 7 17" />
+          </svg>
+        </button>
 
       </div>
 
