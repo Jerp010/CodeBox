@@ -102,7 +102,7 @@ function initializeMainMenu() {
                 recordBlocked(folderSoundGate, button);
                 return;
             }
-            console.error("Could not play the folder sound:", error);
+            if (error.name !== "AbortError") console.error("Could not play the folder sound:", error);
         });
     }
 
