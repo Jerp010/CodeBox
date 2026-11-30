@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ audio: { update: vi.fn(), setMuted: vi.fn(), unlock: vi.fn(), startLoading: vi.fn(), buttonClicked: vi.fn(), finishLoading: vi.fn(), suspend: vi.fn(), exit: vi.fn() } }));
 vi.mock('./roundAudio', () => ({ RoundAudio: class { constructor() { return mocks.audio; } } }));
-vi.mock('./lobbyClient', () => ({ LobbyClient: class { subscribe() { return () => {}; } attachSharedSocket() {} stop() {} } }));
+vi.mock('./lobbyClient', () => ({ LobbyClient: class { subscribe() { return () => {}; } attachSharedSocket() {} forgetSharedRoom() {} stop() {} } }));
 vi.mock('react-dom/client', () => ({ createRoot: () => ({ render() {}, unmount() {} }) }));
 import { mountSharedAltC4 } from './SharedRound';
 afterEach(() => { document.body.innerHTML = ''; vi.clearAllMocks(); });

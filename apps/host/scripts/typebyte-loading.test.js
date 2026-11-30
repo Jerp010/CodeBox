@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ mount: vi.fn(), players: vi.fn(), qr: vi.fn(() => vi.fn()), audio: { stopAll: vi.fn(), playLoop: vi.fn(), stop: vi.fn() } }));
-vi.mock('../../../games/typebyte/host/lobby.js', () => ({ mountLobby: mocks.mount, renderPlayers: mocks.players, playStartingSequence: vi.fn() }));
+const mocks = vi.hoisted(() => ({ sequence: vi.fn(() => ({ cancel: vi.fn(), promise: Promise.resolve(false) })), mount: vi.fn(), players: vi.fn(), qr: vi.fn(() => vi.fn()), audio: { stopAll: vi.fn(), playLoop: vi.fn(), stop: vi.fn() } }));
+vi.mock('../../../games/typebyte/host/lobby.js', () => ({ mountLobby: mocks.mount, renderPlayers: mocks.players, playStartingSequence: mocks.sequence }));
 vi.mock('../../../games/typebyte/host/host-screen.js', () => ({ mountHostScreen: vi.fn(), fadeInHostScreen: vi.fn(), clearHostTimers: vi.fn(), setBossHealth: vi.fn(), setTimer: vi.fn(), setCooldown: vi.fn(), showPhaseBanner: vi.fn(), setPlayerDefeated: vi.fn(), setPlayerDisconnected: vi.fn(), showResults: vi.fn(), setExitModalOpen: vi.fn(), triggerPlayerAttack: vi.fn(), triggerBossAttack: vi.fn() }));
 vi.mock('../../../games/typebyte/shared/audio.js', () => ({ createTypeByteAudio: () => mocks.audio }));
 vi.mock('./exit-modal.js', () => ({ setExitModalOpen: vi.fn() }));
@@ -45,4 +45,17 @@ it('Escape during loading requests cancellation without opening a modal', () => 
     const cancel = vi.fn(); document.addEventListener('codebox:loading-cancel-request', cancel);
     emit('codebox:typebyte-loading'); emit('codebox:room-created', room);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })); expect(cancel).toHaveBeenCalledOnce();
+});
+
+it('buffers a start payload received before lobby mounting and applies it once', () => {
+    emit('codebox:typebyte-loading'); emit('codebox:room-created', room);
+    emit('codebox:game-started', { roomCode: room.roomCode, gameMode: 'TypeByte', phase: 'INTRO' });
+    expect(mocks.sequence).not.toHaveBeenCalled(); vi.advanceTimersByTime(2200);
+    expect(mocks.sequence).toHaveBeenCalledOnce();
+});
+it('drops a buffered start when loading is cancelled', () => {
+    emit('codebox:typebyte-loading'); emit('codebox:room-created', room);
+    emit('codebox:game-started', { roomCode: room.roomCode, phase: 'INTRO' });
+    emit('codebox:loading-cancelled', { gameMode: 'TypeByte' }); vi.advanceTimersByTime(2200);
+    expect(mocks.sequence).not.toHaveBeenCalled();
 });

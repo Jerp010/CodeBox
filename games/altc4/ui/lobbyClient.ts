@@ -190,6 +190,30 @@ export class LobbyClient {
     this.publish();
   }
 
+  // Retire an ended/cancelled room while keeping the menu's shared transport usable.
+  forgetSharedRoom(): void {
+    this.clearSession();
+    if (this.reconnectTimer !== null) window.clearTimeout(this.reconnectTimer);
+    if (this.heartbeatTimer !== null) window.clearInterval(this.heartbeatTimer);
+    this.reconnectTimer = null;
+    this.heartbeatTimer = null;
+    for (const pending of this.pending.values()) {
+      window.clearTimeout(pending.timeout);
+      pending.reject({ code: 'connection_failed', message: 'The room was closed.', retryable: false });
+    }
+    this.pending.clear();
+    this.roomId = '';
+    this.roundNo = 0;
+    this.participantId = null;
+    this.state = null;
+    this.roleView = null;
+    this.lastCheckResult = null;
+    this.resumed = false;
+    this.error = null;
+    this.status = this.socket?.readyState === WebSocket.OPEN ? 'connected' : 'disconnected';
+    this.publish();
+  }
+
   // Generate a bounded logical check ID for correlation and deduplication.
   createCheckId(): string {
     return this.nextRequestId();
@@ -440,6 +464,7 @@ export class LobbyClient {
     if (typeof payload.resumeToken === 'string') {
       this.resumeToken = payload.resumeToken;
       this.storeSession();
+      this.startHeartbeat();
     }
     if (envelope.type === 'resumed') this.resumed = true;
     if (envelope.type === 'room_created' || envelope.type === 'joined') this.resumed = false;

@@ -32,3 +32,26 @@ it('forgets the saved identity only after the server confirms Leave room', async
   expect(sessionStorage.getItem(LOBBY_SESSION_KEY)).toBeNull();
   client.stop();
 });
+
+it('forgets a cancelled shared room without closing the transport or reconnecting to it', () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal('WebSocket', { OPEN: 1, CLOSED: 3 });
+    const socket = Object.assign(new EventTarget(), { url: 'ws://localhost:3000', readyState: 1, send: vi.fn(), close: vi.fn() });
+    const replacement = vi.fn(), snapshots: any[] = [];
+    const client = new LobbyClient(); client.subscribe(view => snapshots.push(view));
+    client.attachSharedSocket(socket as unknown as WebSocket, 'http://localhost:3000', replacement);
+    socket.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ v: 1, type: 'created', roomId: 'retired', payload: {
+      participantId: 'host', resumeToken: 'old-token', roleView: { role: 'host' },
+      lobbyState: { roomId: 'retired', joinCode: 'ABC123', phase: 'lobby', participants: [] },
+    } }) }));
+    expect(snapshots.at(-1).state.roomId).toBe('retired');
+    client.forgetSharedRoom();
+    expect(socket.close).not.toHaveBeenCalled();
+    socket.readyState = 3; socket.dispatchEvent(new Event('close')); vi.advanceTimersByTime(30000);
+    expect(snapshots.at(-1).state).toBeNull(); expect(snapshots.at(-1).participantId).toBeNull();
+    expect(sessionStorage.getItem(LOBBY_SESSION_KEY)).toBeNull(); expect(replacement).not.toHaveBeenCalled();
+    expect(socket.send.mock.calls.filter(([raw]) => JSON.parse(raw).type === 'resume')).toHaveLength(0);
+    client.stop();
+  } finally { vi.useRealTimers(); }
+});

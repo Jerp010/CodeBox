@@ -70,7 +70,7 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   const startLoadingAudio = () => { audio.startLoading(); audio.buttonClicked(); };
   const finishLoadingAudio = () => audio.finishLoading();
   const suspendAudio = () => audio.suspend();
-  const endAudio = () => { audio.exit(); container.hidden = true; };
+  const endAudio = () => { audio.exit(); client.forgetSharedRoom(); container.hidden = true; };
   listen(document, 'pointerdown', unlockAudio);
   listen(document, 'keydown', unlockAudio);
   listen(document, 'codebox:altc4-loading', startLoadingAudio);

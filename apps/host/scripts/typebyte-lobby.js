@@ -89,6 +89,7 @@ function initializeTypeByteLobby() {
         loadingTransitionTimer = null;
         loadingStartedAt = null;
         pendingLobbyRoom = null;
+        pendingStart = null;
         loadingScreen.hidden = true;
         lobby.hidden = true;
         lobby.innerHTML = "";
@@ -111,6 +112,7 @@ function initializeTypeByteLobby() {
     let loadingTransitionTimer = null;
     let cleanupPlayerQr = () => {};
     let pendingLobbyRoom = null;
+    let pendingStart = null;
 
     // Defer game-over audio & Results until the final winning hit or all fatal boss attacks collide
     let pendingWinningImpact = false;
@@ -425,6 +427,7 @@ function initializeTypeByteLobby() {
         clearPendingHostTimers();
         clearHostTimers(hostScreen);
 
+        pendingStart = null;
         window.codeboxRoom = { ...room, players: [] };
         pendingLobbyRoom = window.codeboxRoom;
         mainMenu.hidden = true;
@@ -447,6 +450,11 @@ function initializeTypeByteLobby() {
             hostAudio.stopAll();
             hostAudio.playLoop("lobbyLoop", 0.55);
             document.dispatchEvent(new CustomEvent("codebox:typebyte-loading-complete"));
+            if (pendingStart) {
+                const detail = pendingStart;
+                pendingStart = null;
+                handleGameStarted({ detail });
+            }
         };
         if (loadingStartedAt !== null) {
             loadingTransitionTimer = window.setTimeout(showLobby,
@@ -477,6 +485,7 @@ function initializeTypeByteLobby() {
         loadingTransitionTimer = null;
         loadingStartedAt = null;
         pendingLobbyRoom = null;
+        pendingStart = null;
         loadingScreen.hidden = true;
         matchSequenceId += 1;
         resetPendingGameOverState();
@@ -499,12 +508,17 @@ function initializeTypeByteLobby() {
 
     document.addEventListener("typebyte:player-language-updated", updateLobbyPlayers);
 
-    document.addEventListener("codebox:game-started", (event) => {
+    function handleGameStarted(event) {
         const detail = event.detail || {};
         if (window.codeboxRoom?.gameMode !== "TypeByte") {
             return;
         }
 
+        if (detail.roomCode && detail.roomCode !== window.codeboxRoom.roomCode) return;
+        if (pendingLobbyRoom) {
+            pendingStart = detail;
+            return;
+        }
         const fromLobby = !lobby.hidden;
         const isReplayOnHost = !hostScreen.hidden && Boolean(detail.isReplay);
         if (!fromLobby && !isReplayOnHost) {
@@ -587,7 +601,8 @@ function initializeTypeByteLobby() {
         mountActiveHostBattle(detail, false);
         hostAudio.playSfx("countdown", { volume: 0.85 });
         hostAudio.playLoop("bgAudio", 0.5);
-    });
+    }
+    document.addEventListener("codebox:game-started", handleGameStarted);
 
     document.addEventListener("typebyte:cooldown-start", (event) => {
         if (window.codeboxRoom?.gameMode !== "TypeByte") {
