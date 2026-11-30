@@ -46,7 +46,7 @@
 - **Command:** `node scripts/soak-stability.cjs --minutes=60 --log=stability-1h.csv --report=docs/stability-report.md`
 - **Target:** `ws://127.0.0.1:37833`
 - **Completed:** `2026-11-30T14:24:56.724Z`
-- **Telemetry Log:** `stability-1h.csv` / [docs/stability-report.md](stability-report.md)
+- **Telemetry Log:** [`tests/stability-1h.csv`](../tests/stability-1h.csv) / [docs/stability-report.md](stability-report.md)
 
 | Metric | Result |
 | --- | --- |
@@ -62,7 +62,7 @@
 - **Command:** `node scripts/soak-stability.cjs --minutes=10 --url=wss://suave-yodel-patriarch.ngrok-free.dev --log=stability-ngrok-10m.csv --report=docs/stability-ngrok-10m.md`
 - **Target:** `wss://suave-yodel-patriarch.ngrok-free.dev`
 - **Completed:** `2026-11-30T16:21:58.473Z`
-- **Telemetry Log:** `stability-ngrok-10m.csv` / [docs/stability-ngrok-10m.md](stability-ngrok-10m.md)
+- **Telemetry Log:** [`tests/stability-ngrok-10m.csv`](../tests/stability-ngrok-10m.csv) / [docs/stability-ngrok-10m.md](stability-ngrok-10m.md)
 
 | Metric | Result |
 | --- | --- |
