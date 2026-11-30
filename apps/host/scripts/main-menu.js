@@ -1,4 +1,5 @@
 import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
+import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
 import folderSoundUrl from "../assets/audio/folder.mp3";
@@ -30,9 +31,17 @@ function initializeMainMenu() {
     const creationStatus = document.querySelector("#room-creation-status");
 
     exitButton?.addEventListener("click", () => {
-        getCurrentWindow().close().catch(error => {
+        if (!isTauri()) {
+            window.close();
+            return;
+        }
+        try {
+            getCurrentWindow().close().catch(error => {
+                console.error("Could not close the CodeBox window:", error);
+            });
+        } catch (error) {
             console.error("Could not close the CodeBox window:", error);
-        });
+        }
     });
 
     function showCreationStatus(message) {

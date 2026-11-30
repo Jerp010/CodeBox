@@ -23,6 +23,9 @@ const TYPEBYTE_LOADING_MIN_DURATION_MS = 2200;
 const HOST_FADE_IN_MS = 1000;
 const FINAL_IMPACT_BEAT_MS = 450;
 const GAME_OVER_IMPACT_FALLBACK_MS = 4500;
+const HOST_LOBBY_MUSIC_VOLUME = 0.20;
+const HOST_BATTLE_MUSIC_VOLUME = 0.22;
+const HOST_RESULT_MUSIC_VOLUME = 0.25;
 
 function initializeTypeByteLobby() {
     const mainMenu = document.querySelector("#main-menu");
@@ -201,7 +204,7 @@ function initializeTypeByteLobby() {
                 return;
             }
             if (stingerEnded && resultsVisible) {
-                hostAudio.playLoop("resultAudio", 0.55);
+                hostAudio.playLoop("resultAudio", HOST_RESULT_MUSIC_VOLUME);
             }
         }
 
@@ -448,7 +451,7 @@ function initializeTypeByteLobby() {
             renderPlayers(lobby, latest.players, latest.maxPlayers);
             lobby.hidden = false;
             hostAudio.stopAll();
-            hostAudio.playLoop("lobbyLoop", 0.55);
+            hostAudio.playLoop("lobbyLoop", HOST_LOBBY_MUSIC_VOLUME);
             document.dispatchEvent(new CustomEvent("codebox:typebyte-loading-complete"));
             if (pendingStart) {
                 const detail = pendingStart;
@@ -600,7 +603,7 @@ function initializeTypeByteLobby() {
         // Replay (or non-intro start): mount Host Screen immediately and begin countdown + bg-audio
         mountActiveHostBattle(detail, false);
         hostAudio.playSfx("countdown", { volume: 0.85 });
-        hostAudio.playLoop("bgAudio", 0.5);
+        hostAudio.playLoop("bgAudio", HOST_BATTLE_MUSIC_VOLUME);
     }
     document.addEventListener("codebox:game-started", handleGameStarted);
 
@@ -629,7 +632,7 @@ function initializeTypeByteLobby() {
         }
 
         hostAudio.playSfx("countdown", { volume: 0.85 });
-        hostAudio.playLoop("bgAudio", 0.5);
+        hostAudio.playLoop("bgAudio", HOST_BATTLE_MUSIC_VOLUME);
     });
 
     document.addEventListener("typebyte:cooldown-tick", (event) => {
@@ -652,7 +655,7 @@ function initializeTypeByteLobby() {
             lastTimerSeconds = detail.timerRemainingSeconds;
             setTimer(hostScreen, lastTimerSeconds, detail.boss);
         }
-        hostAudio.playLoop("bgAudio", 0.5);
+        hostAudio.playLoop("bgAudio", HOST_BATTLE_MUSIC_VOLUME);
     });
 
     document.addEventListener("typebyte:timer-tick", (event) => {

@@ -1,6 +1,6 @@
 {
   "language": "java",
-  "version": 1,
+  "version": 2,
   "questions": [
     {
       "id": "java-e01",
@@ -15,11 +15,11 @@
       "options": [
         "total = score + bonus;",
         "total == score + bonus;",
-        "int total = score - bonus;",
+        "total = score - bonus;",
         "total = \"score + bonus\";"
       ],
       "correctIndex": 0,
-      "explanation": "Use = to assign the sum of score and bonus to the existing int total."
+      "explanation": "Use = to assign the sum of score and bonus to total."
     },
     {
       "id": "java-e02",
@@ -38,26 +38,26 @@
         "if (n == 2) {"
       ],
       "correctIndex": 0,
-      "explanation": "An even int has remainder 0 when divided by 2 (n % 2 == 0)."
+      "explanation": "An even int has remainder 0 when divided by 2."
     },
     {
       "id": "java-e03",
       "difficulty": "easy",
       "lines": [
         "String greet(String name) {",
-        "    String prefix = \"Hello, \";",
+        "    String pre = \"Hi, \";",
         "    {{blank}}",
         "    System.out.println(msg);",
         "    return msg;"
       ],
       "options": [
-        "String msg = prefix + name;",
-        "String msg = prefix - name;",
-        "int msg = prefix + name;",
-        "String msg == prefix + name;"
+        "String msg = pre + name;",
+        "String msg = pre - name;",
+        "int msg = pre + name;",
+        "String msg == pre + name;"
       ],
       "correctIndex": 0,
-      "explanation": "Use String with the + operator to concatenate two Java strings."
+      "explanation": "Use String with + to join two Java strings."
     },
     {
       "id": "java-e04",
@@ -76,7 +76,7 @@
         "int ans = x % factor;"
       ],
       "correctIndex": 0,
-      "explanation": "Multiplying x by factor uses the * operator."
+      "explanation": "Use * to multiply x by factor."
     },
     {
       "id": "java-e05",
@@ -95,7 +95,7 @@
         "return nums.get(0);"
       ],
       "correctIndex": 0,
-      "explanation": "Java arrays are 0-indexed and use bracket notation nums[0]."
+      "explanation": "Java arrays are 0-indexed and use bracket syntax nums[0]."
     },
     {
       "id": "java-e06",
@@ -114,7 +114,7 @@
         "return len(word);"
       ],
       "correctIndex": 0,
-      "explanation": "In Java, String uses the .length() method (arrays use .length)."
+      "explanation": "String uses .length() while arrays use .length."
     },
     {
       "id": "java-e07",
@@ -133,7 +133,7 @@
         "return text.get(0);"
       ],
       "correctIndex": 0,
-      "explanation": "Java strings do not support []; use text.charAt(0) for the first char."
+      "explanation": "Java Strings use .charAt(0) instead of brackets."
     },
     {
       "id": "java-e08",
@@ -152,45 +152,45 @@
         "total += n;"
       ],
       "correctIndex": 0,
-      "explanation": "total += i accumulates every number from 1 through n."
+      "explanation": "total += i adds every integer from 1 to n."
     },
     {
       "id": "java-e09",
       "difficulty": "easy",
       "lines": [
-        "int lastItem(int[] nums) {",
-        "    if (nums.length == 0) {",
+        "int lastItem(int[] a) {",
+        "    if (a.length == 0) {",
         "        return -1;",
         "    }",
         "    {{blank}}"
       ],
       "options": [
-        "return nums[nums.length - 1];",
-        "return nums[nums.length];",
-        "return nums[-1];",
-        "return nums[nums.length() - 1];"
+        "return a[a.length - 1];",
+        "return a[a.length];",
+        "return a[-1];",
+        "return a[a.length() - 1];"
       ],
       "correctIndex": 0,
-      "explanation": "Arrays expose a .length field, so the last element is at nums.length - 1."
+      "explanation": "The last valid array index is a.length - 1."
     },
     {
       "id": "java-e10",
       "difficulty": "easy",
       "lines": [
-        "String shout(String word) {",
-        "    String clean = word.trim();",
-        "    {{blank}}",
-        "    System.out.println(loud);",
-        "    return loud;"
+        "String shout(String s) {",
+        "    if (s == null) {",
+        "        return \"\";",
+        "    }",
+        "    {{blank}}"
       ],
       "options": [
-        "String loud = clean.toUpperCase();",
-        "String loud = clean.upper();",
-        "String loud = clean.toLowerCase();",
-        "String loud = clean.capitalize();"
+        "return s.toUpperCase();",
+        "return s.upper();",
+        "return s.toLowerCase();",
+        "return upper(s);"
       ],
       "correctIndex": 0,
-      "explanation": "Java's String.toUpperCase() converts all characters to uppercase."
+      "explanation": "String.toUpperCase() converts all letters to uppercase."
     },
     {
       "id": "java-m01",
@@ -209,7 +209,7 @@
         "return a.same(b);"
       ],
       "correctIndex": 0,
-      "explanation": "Use .equals() to compare String contents in Java (== compares references)."
+      "explanation": "Use .equals() to compare Java String contents."
     },
     {
       "id": "java-m02",
@@ -228,26 +228,26 @@
         "foreach (int n : nums) {"
       ],
       "correctIndex": 0,
-      "explanation": "Java's enhanced for-each loop syntax is for (int n : nums)."
+      "explanation": "Java's enhanced for-each loop uses a colon (:)."
     },
     {
       "id": "java-m03",
       "difficulty": "medium",
       "lines": [
-        "void addItem(List<String> list, String item) {",
-        "    if (item != null) {",
+        "void addItem(List<String> list, String s) {",
+        "    if (s != null) {",
         "        {{blank}}",
         "    }",
         "}"
       ],
       "options": [
-        "list.add(item);",
-        "list.push(item);",
-        "list.append(item);",
-        "list.insert(item);"
+        "list.add(s);",
+        "list.push(s);",
+        "list.append(s);",
+        "list.insert(s);"
       ],
       "correctIndex": 0,
-      "explanation": "Java Lists append elements using .add(item)."
+      "explanation": "Java Lists append elements using .add()."
     },
     {
       "id": "java-m04",
@@ -266,7 +266,7 @@
         "return list.count();"
       ],
       "correctIndex": 0,
-      "explanation": "Java Collections like ArrayList report their count via .size()."
+      "explanation": "ArrayList reports its element count with .size()."
     },
     {
       "id": "java-m05",
@@ -285,7 +285,7 @@
         "best += n;"
       ],
       "correctIndex": 0,
-      "explanation": "Math.max(best, n) updates best whenever n is larger."
+      "explanation": "Math.max(best, n) keeps the larger number."
     },
     {
       "id": "java-m06",
@@ -304,14 +304,14 @@
         "return s.substring(0, 2);"
       ],
       "correctIndex": 0,
-      "explanation": "substring(0, 3) returns characters at indices 0, 1, and 2."
+      "explanation": "substring(0, 3) returns indices 0, 1, and 2."
     },
     {
       "id": "java-m07",
       "difficulty": "medium",
       "lines": [
-        "String reverseWord(String word) {",
-        "    StringBuilder sb = new StringBuilder(word);",
+        "String reverseWord(String s) {",
+        "    StringBuilder sb = new StringBuilder(s);",
         "    {{blank}}",
         "    String out = sb.toString();",
         "    return out;"
@@ -323,7 +323,7 @@
         "sb.sort();"
       ],
       "correctIndex": 0,
-      "explanation": "StringBuilder.reverse() reverses the character sequence in place."
+      "explanation": "StringBuilder.reverse() reverses characters in place."
     },
     {
       "id": "java-m08",
@@ -342,7 +342,7 @@
         "break; }"
       ],
       "correctIndex": 0,
-      "explanation": "Return the matching index i immediately when nums[i] equals target."
+      "explanation": "Return index i immediately when nums[i] matches target."
     },
     {
       "id": "java-m09",
@@ -358,29 +358,29 @@
         "int dist = Math.abs(diff);",
         "int dist = abs(diff);",
         "int dist = Math.neg(diff);",
-        "int dist = Math.floor(diff);"
+        "int dist = Math.min(diff);"
       ],
       "correctIndex": 0,
-      "explanation": "Math.abs() returns the non-negative absolute value of diff."
+      "explanation": "Math.abs() returns the positive absolute value."
     },
     {
       "id": "java-m10",
       "difficulty": "medium",
       "lines": [
-        "String getLabel(int score) {",
-        "    int passMark = 60;",
-        "    {{blank}}",
-        "    System.out.println(label);",
-        "    return label;"
+        "boolean hasWord(String s, String sub) {",
+        "    if (s == null) {",
+        "        return false;",
+        "    }",
+        "    {{blank}}"
       ],
       "options": [
-        "String label = score >= passMark ? \"Pass\" : \"Fail\";",
-        "String label = score >= passMark : \"Pass\" ? \"Fail\";",
-        "String label = score < passMark ? \"Pass\" : \"Fail\";",
-        "int label = score >= passMark ? \"Pass\" : \"Fail\";"
+        "return s.contains(sub);",
+        "return s.includes(sub);",
+        "return s.has(sub);",
+        "return sub in s;"
       ],
       "correctIndex": 0,
-      "explanation": "Java's ternary operator returns a String using condition ? trueVal : falseVal."
+      "explanation": "Java Strings check for a substring using .contains()."
     },
     {
       "id": "java-h01",
@@ -399,54 +399,54 @@
         "return sum % count;"
       ],
       "correctIndex": 0,
-      "explanation": "Casting to (double) before dividing avoids truncating integer division."
+      "explanation": "Casting to (double) prevents truncating integer division."
     },
     {
       "id": "java-h02",
       "difficulty": "hard",
       "lines": [
-        "boolean hasDuplicate(int[] nums) {",
-        "    Set<Integer> seen = new HashSet<>();",
-        "    for (int n : nums) {",
-        "        {{blank}}",
-        "    } return false;"
+        "boolean hasItem(List<String> a, String x) {",
+        "    if (a == null) {",
+        "        return false;",
+        "    }",
+        "    {{blank}}"
       ],
       "options": [
-        "if (!seen.add(n)) return true;",
-        "if (seen.add(n)) return true;",
-        "if (seen.remove(n)) return true;",
-        "seen.push(n);"
+        "return a.contains(x);",
+        "return a.includes(x);",
+        "return a.has(x);",
+        "return x in a;"
       ],
       "correctIndex": 0,
-      "explanation": "HashSet.add(n) returns false if n is already in the set."
+      "explanation": "Java Lists check membership with .contains(x)."
     },
     {
       "id": "java-h03",
       "difficulty": "hard",
       "lines": [
-        "Map<Character, Integer> countChars(String s) {",
-        "    Map<Character, Integer> map = new HashMap<>();",
-        "    for (char c : s.toCharArray()) {",
-        "        {{blank}}",
-        "    } return map;"
+        "boolean hasId(Map<String, Integer> m) {",
+        "    String k = \"id\";",
+        "    if (m == null) return false;",
+        "    {{blank}}",
+        "}"
       ],
       "options": [
-        "map.put(c, map.getOrDefault(c, 0) + 1);",
-        "map.set(c, map.get(c) + 1);",
-        "map.add(c, 1);",
-        "map[c] = map[c] + 1;"
+        "return m.containsKey(k);",
+        "return m.hasKey(k);",
+        "return m.includes(k);",
+        "return k in m;"
       ],
       "correctIndex": 0,
-      "explanation": "HashMap uses .put() and .getOrDefault(key, 0) to safely increment counts."
+      "explanation": "Java Maps check for a key with .containsKey(k)."
     },
     {
       "id": "java-h04",
       "difficulty": "hard",
       "lines": [
         "int[] sortCopy(int[] nums) {",
-        "    int[] copy = Arrays.copyOf(nums, nums.length);",
+        "    int[] copy = nums.clone();",
         "    {{blank}}",
-        "    System.out.println(copy.length);",
+        "    System.out.println(copy[0]);",
         "    return copy;"
       ],
       "options": [
@@ -456,121 +456,121 @@
         "Math.sort(copy);"
       ],
       "correctIndex": 0,
-      "explanation": "Primitive arrays in Java are sorted using Arrays.sort(array)."
+      "explanation": "Primitive arrays in Java are sorted using Arrays.sort()."
     },
     {
       "id": "java-h05",
       "difficulty": "hard",
       "lines": [
-        "boolean isNonEmpty(String s) {",
+        "boolean isReady(String s) {",
         "    boolean ok = false;",
         "    {{blank}}",
-        "        ok = true;",
+        "        ok = !s.isEmpty();",
         "    } return ok;"
       ],
       "options": [
-        "if (s != null && !s.isEmpty()) {",
-        "if (!s.isEmpty() && s != null) {",
-        "if (s != null || !s.isEmpty()) {",
-        "if (s == null && !s.isEmpty()) {"
+        "if (s != null) {",
+        "if (s == null) {",
+        "if (s != 0) {",
+        "if (!s) {"
       ],
       "correctIndex": 0,
-      "explanation": "Checking s != null first prevents a NullPointerException via short-circuit &&."
+      "explanation": "Check s != null before calling methods on a String."
     },
     {
       "id": "java-h06",
       "difficulty": "hard",
       "lines": [
-        "int factorial(int n) {",
+        "int fact(int n) {",
         "    if (n <= 1) {",
         "        return 1;",
         "    }",
         "    {{blank}}"
       ],
       "options": [
-        "return n * factorial(n - 1);",
-        "return n + factorial(n - 1);",
-        "return n * factorial(n + 1);",
-        "return factorial(n - 1);"
+        "return n * fact(n - 1);",
+        "return n + fact(n - 1);",
+        "return n * fact(n + 1);",
+        "return fact(n - 1);"
       ],
       "correctIndex": 0,
-      "explanation": "Recursive factorial multiplies n by factorial(n - 1) until n <= 1."
+      "explanation": "Recursive factorial multiplies n by fact(n - 1)."
     },
     {
       "id": "java-h07",
       "difficulty": "hard",
       "lines": [
-        "int countDigits(String s) {",
-        "    int count = 0;",
-        "    for (char c : s.toCharArray()) {",
-        "        {{blank}}",
-        "    } return count;"
+        "boolean isDigitChar(char c) {",
+        "    if (c == ' ') {",
+        "        return false;",
+        "    }",
+        "    {{blank}}"
       ],
       "options": [
-        "if (Character.isDigit(c)) count++;",
-        "if (c.isDigit()) count++;",
-        "if (Integer.isDigit(c)) count++;",
-        "if (String.isDigit(c)) count++;"
+        "return Character.isDigit(c);",
+        "return c.isDigit();",
+        "return Integer.isDigit(c);",
+        "return String.isDigit(c);"
       ],
       "correctIndex": 0,
-      "explanation": "Primitive char uses the static helper Character.isDigit(c)."
+      "explanation": "Primitive char uses Character.isDigit(c)."
     },
     {
       "id": "java-h08",
       "difficulty": "hard",
       "lines": [
-        "int parseOrZero(String text) {",
+        "int parseOrZero(String s) {",
         "    try {",
         "        {{blank}}",
-        "    } catch (NumberFormatException e) {",
+        "    } catch (Exception e) {",
         "        return 0;"
       ],
       "options": [
-        "return Integer.parseInt(text);",
-        "return int.parse(text);",
-        "return Integer.toString(text);",
-        "return String.parseInt(text);"
+        "return Integer.parseInt(s);",
+        "return int.parse(s);",
+        "return Integer.toString(s);",
+        "return String.parseInt(s);"
       ],
       "correctIndex": 0,
-      "explanation": "Integer.parseInt(text) parses a numeric String into a primitive int."
+      "explanation": "Integer.parseInt(s) converts a numeric String to an int."
     },
     {
       "id": "java-h09",
       "difficulty": "hard",
       "lines": [
-        "boolean isPalindrome(String s) {",
-        "    int l = 0, r = s.length() - 1;",
-        "    while (l < r) {",
-        "        {{blank}}",
-        "    } return true;"
+        "boolean startsHi(String s) {",
+        "    if (s == null) {",
+        "        return false;",
+        "    }",
+        "    {{blank}}"
       ],
       "options": [
-        "if (s.charAt(l++) != s.charAt(r--)) return false;",
-        "if (s.charAt(l++) == s.charAt(r--)) return false;",
-        "if (s.charAt(l--) != s.charAt(r++)) return false;",
-        "if (s[l++] != s[r--]) return false;"
+        "return s.startsWith(\"Hi\");",
+        "return s.startswith(\"Hi\");",
+        "return s.endsWith(\"Hi\");",
+        "return s.begins(\"Hi\");"
       ],
       "correctIndex": 0,
-      "explanation": "Compare outer characters moving inward; return false on any mismatch."
+      "explanation": "Java uses camelCase .startsWith() to check a prefix."
     },
     {
       "id": "java-h10",
       "difficulty": "hard",
       "lines": [
-        "int safeGet(Map<String, Integer> map, String key) {",
-        "    if (map == null) {",
+        "int get(Map<String, Integer> m, String k) {",
+        "    if (m == null) {",
         "        return 0;",
         "    }",
         "    {{blank}}"
       ],
       "options": [
-        "return map.getOrDefault(key, 0);",
-        "return map.get(key, 0);",
-        "return map.fetch(key, 0);",
-        "return map.put(key, 0);"
+        "return m.getOrDefault(k, 0);",
+        "return m.get(k, 0);",
+        "return m.fetch(k, 0);",
+        "return m.put(k, 0);"
       ],
       "correctIndex": 0,
-      "explanation": "Map.getOrDefault(key, 0) returns the mapped value or 0 when absent."
+      "explanation": "Map.getOrDefault(k, 0) returns 0 when key k is absent."
     }
   ]
 }
