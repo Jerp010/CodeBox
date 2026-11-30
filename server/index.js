@@ -354,7 +354,7 @@ function createServer(options = {}) {
       ) {
         throw new LobbyError('bad_request', 'invalid_envelope');
       }
-      if (options.sharedTransport && ['create_room', 'join', 'leave_room'].includes(envelope.type)) {
+      if (options.sharedTransport && ['create_room', 'join'].includes(envelope.type)) {
         throw new LobbyError('bad_request', 'use_shared_room_lifecycle');
       }
     } catch (error) {
@@ -481,6 +481,12 @@ function createServer(options = {}) {
           return;
         }
         case 'leave_room': {
+          // Shared admission stays with CodeBox; only players may explicitly
+          // release their seat here. Hosts still use the shared END_ROOM action.
+          if (options.sharedTransport && registry.getState(connection.bound.roomId)?.participants.find(p => p.participantId === connection.bound.participantId)?.slot !== 'player') {
+            throw new LobbyError('bad_request', 'use_shared_room_lifecycle');
+          }
+
           // Proposed protocol addition: explicit departure from the lobby/results.
           // The old credential and seat are revoked before this socket can join
           // or resume elsewhere.

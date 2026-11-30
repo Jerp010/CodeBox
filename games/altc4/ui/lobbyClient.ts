@@ -76,13 +76,27 @@ export class LobbyClient {
   }
 
   // Use CodeBox's admitted connection; its join flow remains the sole entry point.
-  attachSharedSocket(socket: WebSocket, endpoint: string, onReplacement?: (socket: WebSocket) => void): void {
+  attachSharedSocket(socket: WebSocket, endpoint: string, onReplacement?: (socket: WebSocket) => void, resumeSavedSession = false): void {
     this.socket = socket;
     this.sharedTransport = true;
     this.onSharedSocket = onReplacement;
     this.endpoint = normalizeBackendBase(endpoint);
     this.status = socket.readyState === WebSocket.OPEN ? 'connected' : 'connecting';
-    socket.addEventListener('open', () => this.setStatus('connected'));
+    const saved = resumeSavedSession ? readLobbySession() : null;
+    let restore: LobbySession | null = null;
+    try {
+      if (saved && normalizeBackendBase(saved.endpoint) === this.endpoint) restore = saved;
+    } catch { /* Ignore a malformed saved endpoint and allow a normal join. */ }
+    if (restore) {
+      this.resumeToken = restore.resumeToken;
+      this.displayName = restore.displayName;
+    }
+    const onOpen = () => {
+      this.setStatus('connected');
+      if (restore) void this.request('resume', { resumeToken: this.resumeToken }, true).catch(() => undefined);
+    };
+    socket.addEventListener('open', onOpen, { once: true });
+    if (socket.readyState === WebSocket.OPEN) onOpen();
     socket.addEventListener('message', (event) => {
       try { if (JSON.parse(event.data).v !== 1) return; } catch { return; }
       this.handleMessage(event.data);
@@ -160,6 +174,20 @@ export class LobbyClient {
   // Host returns all participants from results back to the same room lobby.
   async returnToLobby(): Promise<void> {
     await this.request('return_to_lobby', {});
+  }
+
+  // Explicit departure releases the seat; a reload must no longer resume it.
+  async leaveRoom(): Promise<void> {
+    await this.request('leave_room', {});
+    this.clearSession();
+    this.roomId = '';
+    this.roundNo = 0;
+    this.participantId = null;
+    this.state = null;
+    this.roleView = null;
+    this.lastCheckResult = null;
+    this.resumed = false;
+    this.publish();
   }
 
   // Generate a bounded logical check ID for correlation and deduplication.

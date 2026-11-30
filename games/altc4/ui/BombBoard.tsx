@@ -2,7 +2,6 @@ import bomb3Png from './assets/3panels.png';
 import bomb4Png from './assets/4panels.png';
 import bomb5Png from './assets/5panels.png';
 import type { RoundPanelSummary } from './lobbyProtocol';
-import { formatCountdown } from './RoundHud';
 
 export type PanelSlotRect = readonly [leftPct: number, topPct: number, widthPct: number, heightPct: number];
 
@@ -57,11 +56,10 @@ interface BombBoardProps {
  * Shared aspect-ratio-preserving bomb chassis for Host, Programmer Workshop, and Results.
  * In non-interactive mode (Host/Results), panel IDs, active selection, and private state are never rendered.
  */
-export function BombBoard({ panels, remainingMs, interactive, onSelectPanel, className = '' }: BombBoardProps) {
+export function BombBoard({ panels, interactive, onSelectPanel, className = '' }: BombBoardProps) {
   const count = normalizePanelCount(panels.length);
   const slots = PANEL_GEO[count];
   const timerRect = TIMER_POSITIONS[count];
-  const urgent = remainingMs > 0 && remainingMs <= 30_000;
 
   return (
     <div
@@ -97,18 +95,9 @@ export function BombBoard({ panels, remainingMs, interactive, onSelectPanel, cla
               style={style}
               data-testid={`bomb-slot-${index}`}
               data-solved={isSolved ? 'true' : 'false'}
+              aria-label={isSolved ? 'Solved panel' : 'Unsolved panel'}
               className={`absolute flex items-center justify-center transition-colors ${solvedClasses}`}
-            >
-              {isSolved && (
-                <span
-                  className="inline-flex items-center gap-1 px-2 py-1 bg-[#143823] text-[#d9ef9e] border-2 border-[#53dc74] font-mono text-[11px] font-bold tracking-wider uppercase shadow-sm"
-                  aria-label="Panel solved"
-                >
-                  <span aria-hidden="true">✓</span>
-                  <span className="hidden sm:inline">SEALED</span>
-                </span>
-              )}
-            </div>
+            />
           );
         }
 
@@ -124,7 +113,7 @@ export function BombBoard({ panels, remainingMs, interactive, onSelectPanel, cla
             className={`group absolute flex flex-col items-center justify-center gap-1 p-1.5 cursor-pointer touch-manipulation transition-transform focus-visible:outline-4 focus-visible:outline-[#e9783f] focus-visible:outline-offset-2 ${
               isSolved
                 ? 'border-[4px] border-[#53dc74] ring-2 ring-[#143823] bg-[#184b3a]/45 hover:bg-[#184b3a]/55'
-                : 'border-2 border-[#f5edcf] bg-[#18241f]/25 hover:bg-[#e9783f]/30 hover:border-[#fffaf0]'
+                : 'border-2 border-[#f5edcf] bg-[#17251d] hover:bg-[#e9783f]/30 hover:border-[#fffaf0]'
             }`}
           >
             <span className="px-2 py-1 bg-[#18241f] text-[#fffaf0] border border-[#f5edcf] font-mono text-[clamp(11px,3cqw,16px)] font-bold leading-none">
@@ -143,21 +132,8 @@ export function BombBoard({ panels, remainingMs, interactive, onSelectPanel, cla
         );
       })}
 
-      <output
-        style={{
-          left: `${timerRect[0]}%`,
-          top: `${timerRect[1]}%`,
-          width: `${timerRect[2]}%`,
-          height: `${timerRect[3]}%`,
-        }}
-        aria-label={`Time remaining ${formatCountdown(remainingMs)}`}
-        data-testid="bomb-lcd-timer"
-        className={`absolute flex items-center justify-center pointer-events-none font-mono font-bold tabular-nums leading-none tracking-tight ${
-          count === 3 ? 'text-[clamp(13px,4.8cqw,28px)]' : 'text-[clamp(14px,5.5cqw,32px)]'
-        } ${urgent ? 'text-[#8a1e18]' : 'text-[#142810]'}`}
-      >
-        {formatCountdown(remainingMs)}
-      </output>
+      {/* The chassis LCD is decorative; the live countdown is shown once in the HUD. */}
+      <span aria-hidden="true" style={{ left: `${timerRect[0]}%`, top: `${timerRect[1]}%`, width: `${timerRect[2]}%`, height: `${timerRect[3]}%` }} className="altc4-lcd-cover absolute" />
     </div>
   );
 }

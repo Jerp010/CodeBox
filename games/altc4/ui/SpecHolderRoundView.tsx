@@ -12,7 +12,6 @@ export function SpecHolderRoundView({ state, manualEntries }: SpecHolderRoundVie
   const [query, setQuery] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState<'all' | 'easy' | 'moderate'>('all');
   const [selectedManualId, setSelectedManualId] = useState<string>('');
-  const [checkedItemsByEntry, setCheckedItemsByEntry] = useState<Record<string, Record<number, boolean>>>({});
 
   const entries = manualEntries ?? [];
 
@@ -43,24 +42,14 @@ export function SpecHolderRoundView({ state, manualEntries }: SpecHolderRoundVie
 
   const selectedEntry = entries.find((entry) => entry.manualId === selectedManualId) ?? null;
 
-  const toggleChecklistItem = (manualId: string, idx: number) => {
-    setCheckedItemsByEntry((prev) => ({
-      ...prev,
-      [manualId]: {
-        ...(prev[manualId] ?? {}),
-        [idx]: !prev[manualId]?.[idx],
-      },
-    }));
-  };
-
   return (
     <section
-      className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4"
+      className="altc4-manual w-full max-w-6xl mx-auto px-3 sm:px-6 py-4"
       data-testid="spec-holder-round-view"
     >
       <PauseBanner round={round} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 border-2 border-[#18241f] bg-[#fffaf0] shadow-[3px_3px_#18241f]">
+      <div className="altc4-round-heading flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 border-2 border-[#18241f] bg-[#fffaf0] shadow-[3px_3px_#18241f]">
         <div>
           <h1 className="m-0 text-base sm:text-lg font-bold">Field Manual · {state.config.language.toUpperCase()}</h1>
           <p className="m-0 text-xs sm:text-sm text-[#6e7c70]">
@@ -214,22 +203,16 @@ export function SpecHolderRoundView({ state, manualEntries }: SpecHolderRoundVie
                 {selectedEntry.checklist.length > 0 && (
                   <div className="p-4 bg-[#f5f0e2] border border-[#d7cdb7] space-y-3">
                     <h3 className="m-0 font-mono text-xs uppercase tracking-wider text-[#6e7c70]">
-                      Examples, constraints &amp; checklist
+                      Examples &amp; constraints
                     </h3>
                     <div className="space-y-2.5">
                       {selectedEntry.checklist.map((item, idx) => (
-                        <label
+                        <p
                           key={`${selectedEntry.manualId}-${idx}`}
-                          className="flex items-start gap-2.5 text-sm leading-relaxed text-[#18241f] cursor-pointer break-words"
+                          className="m-0 text-sm leading-relaxed text-[#18241f] break-words"
                         >
-                          <input
-                            type="checkbox"
-                            checked={Boolean(checkedItemsByEntry[selectedEntry.manualId]?.[idx])}
-                            onChange={() => toggleChecklistItem(selectedEntry.manualId, idx)}
-                            className="mt-1 shrink-0 accent-[#184b3a]"
-                          />
-                          <span>{item}</span>
-                        </label>
+                          {item}
+                        </p>
                       ))}
                     </div>
                   </div>

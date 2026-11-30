@@ -17,7 +17,7 @@ export function HostRoundView({ state }: HostRoundViewProps) {
 
   return (
     <section
-      className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-4"
+      className="altc4-host w-full max-w-5xl mx-auto px-3 sm:px-6 py-4"
       data-testid="host-round-view"
       aria-label="Shared bomb display"
     >

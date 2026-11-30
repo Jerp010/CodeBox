@@ -49,6 +49,22 @@ test('shared room runs one private Java round and returns everyone to the same c
   let state = handshake.payload.lobbyState;
   assert.equal(state.roomId, room.roomId);
   assert.equal(state.joinCode, room.roomCode);
+  // A refresh in the waiting lobby must retain the same authenticated seat.
+  const savedA = await wait(a, m => m.type === 'joined');
+  const oldA = a;
+  oldA.ws.close();
+  await new Promise(resolve => oldA.ws.once('close', resolve));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  a = await client(url);
+  const restoredA = await action(a, { roomId: '', round: null }, 'resume', { resumeToken: savedA.payload.resumeToken });
+  assert.equal(restoredA.type, 'resumed', 'lobby reload must restore the saved participant');
+  assert.equal(restoredA.payload.participantId, savedA.payload.participantId);
+  assert.equal(restoredA.payload.roleView.role, ja.role);
+  assert.equal(restoredA.payload.lobbyState.joinCode, room.roomCode);
+  assert.equal(restoredA.payload.lobbyState.participants.length, 3);
+  // Retain the rotated credential for the later mid-round resume check.
+  a.messages.push({ ...restoredA, type: 'joined' });
+
   const settings = { language: 'java', durationMinutes: 5, panels: 3 };
   const applied = await request(host, { type: 'APPLY_ALT_C4_SETTINGS', roomCode: room.roomCode, settings }, 'ALT_C4_SETTINGS_SHARED');
   assert.equal(applied.config.durationSec, 300);
@@ -102,7 +118,9 @@ test('shared room runs one private Java round and returns everyone to the same c
     const lobby = await wait(c, m => m.type === 'lobby_state' && m.payload.phase === 'lobby' && m.payload.snapshotRevision >= back.payload.snapshotRevision);
     assert.equal(lobby.payload.joinCode, room.roomCode);
   }
-  b.ws.close();
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  const departure = await action(b, back.payload, 'leave_room');
+  assert.equal(departure.type, 'left_room', JSON.stringify(departure));
   const left = await wait(host, m => m.type === 'lobby_state' && m.payload.phase === 'lobby' && m.payload.snapshotRevision > back.payload.snapshotRevision && m.payload.participants.length === 2);
   assert.equal(left.payload.participants.some(p => p.displayName === 'Beta'), false);
   const replacement = await client(url);

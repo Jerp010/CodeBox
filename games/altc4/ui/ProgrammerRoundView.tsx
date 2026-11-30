@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { PanelEditor } from './PanelEditor';
 import { BombBoard, BOMB_ASSETS, normalizePanelCount, PANEL_GEO } from './BombBoard';
 import type {
   CheckResult,
@@ -205,12 +206,12 @@ export function ProgrammerRoundView({
 
   return (
     <section
-      className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4"
+      className="altc4-programmer w-full max-w-6xl mx-auto px-3 sm:px-6 py-4"
       data-testid="programmer-round-view"
     >
       <PauseBanner round={round} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 border-2 border-[#18241f] bg-[#fffaf0] shadow-[3px_3px_#18241f]">
+      <div className="altc4-round-heading flex flex-wrap items-center justify-between gap-3 px-4 py-3 mb-4 border-2 border-[#18241f] bg-[#fffaf0] shadow-[3px_3px_#18241f]">
         <div className="flex items-center gap-3 min-w-0">
           {selectedPanel ? (
             <>
@@ -297,7 +298,7 @@ export function ProgrammerRoundView({
                 )}
 
                 <div className="relative z-10 border-2 border-[#18241f] bg-[#fff7df] text-[#18241f] p-3 sm:p-5 overflow-x-auto">
-                  <TemplateEditor
+                  <PanelEditor
                     panel={selectedPanel}
                     edits={currentEdits(selectedPanel)}
                     readOnly={selectedSummary?.state === 'solved' || round.paused || isCheckingNow}
@@ -359,14 +360,6 @@ export function ProgrammerRoundView({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#4b6859]">
-            <h2 className="m-0 mb-2 font-mono text-xs uppercase tracking-wider text-[#b9e45e]">Shared lives</h2>
-            <SharedHearts chancesLeft={round.chancesLeft} size="md" tone="light" />
-            <p className="m-0 mt-2 text-xs text-[#d7cdb7]">
-              Only a checked incorrect patch spends a heart.
-            </p>
-          </div>
-
           <div
             className="pt-4 border-t border-[#4b6859]"
             role="status"
@@ -381,73 +374,6 @@ export function ProgrammerRoundView({
         </aside>
       </div>
     </section>
-  );
-}
-
-function TemplateEditor({
-  panel,
-  edits,
-  readOnly,
-  firstSlotRef,
-  onChangeSlot,
-}: {
-  panel: ProgrammerPanelView;
-  edits: Record<string, string>;
-  readOnly: boolean;
-  firstSlotRef: React.RefObject<HTMLInputElement | null>;
-  onChangeSlot: (slotId: string, value: string) => void;
-}) {
-  const lines = panel.template.split('\n');
-  let seenFirstSlot = false;
-
-  return (
-    <pre className="m-0 font-mono text-[14px] sm:text-[15px] leading-8 min-w-max">
-      {lines.map((line, lineIndex) => {
-        const parts = line.split(/(\[\[[^[\]]+\]\])/g);
-        return (
-          <div key={lineIndex} className="flex items-center whitespace-pre">
-            <span
-              aria-hidden="true"
-              className="inline-block w-7 shrink-0 text-right pr-3 text-[#697252] select-none"
-            >
-              {lineIndex + 1}
-            </span>
-            <span>
-              {parts.map((part, partIndex) => {
-                const match = part.match(/^\[\[([^\]]+)\]\]$/);
-                if (!match) return <Fragment key={partIndex}>{part}</Fragment>;
-                const slotId = match[1];
-                const slot = panel.slots.find((s) => s.slotId === slotId);
-                if (!slot) return <Fragment key={partIndex}>{part}</Fragment>;
-                const isFirst = !seenFirstSlot;
-                seenFirstSlot = true;
-                const value = edits[slotId] ?? slot.initialEdit;
-                const widthCh = Math.max(4, Math.min(28, value.length + 2));
-                return (
-                  <input
-                    key={slotId}
-                    ref={isFirst ? firstSlotRef : undefined}
-                    type="text"
-                    aria-label={`Editable slot ${slotId}`}
-                    data-testid={`slot-input-${slotId}`}
-                    value={value}
-                    readOnly={readOnly}
-                    spellCheck={false}
-                    autoCapitalize="off"
-                    autoComplete="off"
-                    style={{ width: `${widthCh}ch` }}
-                    onChange={(event) => onChangeSlot(slotId, event.target.value)}
-                    className={`inline-block mx-1 px-2 py-0.5 border-2 border-[#18241f] font-mono text-[14px] sm:text-[15px] font-bold text-center text-[#18241f] ${
-                      readOnly ? 'bg-[#d0e7b6]' : 'bg-[#f7c37b] focus:bg-[#fffaf0]'
-                    }`}
-                  />
-                );
-              })}
-            </span>
-          </div>
-        );
-      })}
-    </pre>
   );
 }
 

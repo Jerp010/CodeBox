@@ -116,8 +116,10 @@ function createAltC4Adapter(getRoom, removeRoomByCreator) {
             if (!identity) return false;
             if (!registry.isCurrentSocket(identity.participantId, ws)) return true;
             const state = registry.getState(identity.room.roomId);
-            // During play the engine retains the seat and owns the recovery deadline.
-            if (state?.phase === 'inRound') return true;
+            // The engine retains player seats across reloads in every phase. Its existing
+            // lobby retention and in-round recovery deadlines own eventual cleanup.
+            const participant = state?.participants.find(p => p.participantId === identity.participantId);
+            if (participant?.slot === 'player' || state?.phase === 'inRound') return true;
             try {
                 registry.leaveRoom(identity.participantId);
                 // Shared close cleanup runs first; then publish the surviving engine lobby.

@@ -18,7 +18,7 @@ export function SharedHearts({
 }) {
   const sizeClass = size === 'lg' ? 'w-7 h-7 sm:w-8 sm:h-8' : size === 'sm' ? 'w-5 h-5' : 'w-6 h-6';
   const stroke = tone === 'light' ? '#fffaf0' : '#18241f';
-  const filled = tone === 'light' ? '#e9783f' : '#c84d44';
+  const filled = tone === 'light' ? '#e9783f' : '#ed7225';
 
   return (
     <span

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LobbyHeader, ErrorNotice } from './LobbyScreens';
+import { ErrorNotice } from './LobbyScreens';
 import { LobbyClient } from './lobbyClient';
 import type { LobbyView, ProgrammerPanelView } from './lobbyProtocol';
 import { HostRoundView } from './HostRoundView';
@@ -8,6 +8,7 @@ import { ProgrammerRoundView } from './ProgrammerRoundView';
 import { SpecHolderRoundView } from './SpecHolderRoundView';
 import { RoundResultsView } from './RoundResultsView';
 import './mockup.css';
+import './gameplay.css';
 
 const emptyView: LobbyView = { state: null, roleView: null, participantId: null, status: 'idle', error: null, resumed: false, lastCheckResult: null };
 
@@ -17,9 +18,19 @@ function SharedRound({ client }: { client: LobbyClient }) {
   useEffect(() => client.subscribe(setView), [client]);
   const { state, roleView } = view;
   if (!state || state.phase === 'lobby') return null;
-  return <main className="altc4-shell altc4-lobby-shell">
-    <LobbyHeader title={roleView?.role === 'host' ? 'Host station' : 'Player station'} status={view.status} />
-    <div className="altc4-mockup-banner altc4-live-banner"><span className="altc4-banner-dot" /> {roleView?.role === 'host' ? 'LIVE LOBBY · SERVER CONTROLLED' : 'LIVE LOBBY · ROLE ASSIGNED BY SERVER'}</div>
+  return <main className={`altc4-shell altc4-lobby-shell altc4-gameplay ${roleView?.role === 'specHolder' && state.phase !== 'results' ? 'altc4-manual-shell' : ''}`}>
+    <header className="altc4-topbar"><span className="altc4-brand"><span className="altc4-brand-mark">C4</span><span>CODEBOX <small>ALT+C4 / {roleView?.role === 'host' ? 'HOST STATION' : 'PLAYER STATION'}</small></span></span><div className="altc4-toolbar"><span role="status" className="altc4-game-connection">{view.status === 'connected' ? '' : view.status}</span>{roleView?.role === 'host' && <button
+      type="button"
+      className="altc4-button altc4-return-menu"
+      data-testid="host-return-main-menu"
+      disabled={view.status !== 'connected'}
+      title="End this room and return to the main menu"
+      onClick={() => {
+        if (window.confirm('End this session and return to the main menu? All connected players will be disconnected.')) {
+          document.dispatchEvent(new CustomEvent('codebox:end-room-request', { detail: { roomCode: state.joinCode } }));
+        }
+      }}
+    >Return to main menu</button>}</div></header>
     <ErrorNotice error={view.error} />
     {state.phase === 'results'
       ? <RoundResultsView role={roleView?.role || 'host'} state={state} results={roleView?.results} busy={busy}
@@ -45,7 +56,7 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   const client = new LobbyClient();
   const endpoint = new URL(socket.url);
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
-  client.attachSharedSocket(socket, endpoint.origin, onReplacement);
+  client.attachSharedSocket(socket, endpoint.origin, onReplacement, station === 'player');
   const container = document.createElement('div');
   container.id = 'altc4-shared-round';
   if (station === 'host') container.className = 'altc4-host-overlay';
@@ -56,6 +67,17 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   let current = emptyView;
   const readyButton = document.querySelector<HTMLButtonElement>('#altc4-player-ready');
   const startButton = document.querySelector<HTMLButtonElement>('#altc4-start');
+  const leaveButton = document.querySelector<HTMLButtonElement>('#altc4-player-leave');
+  let leaving = false;
+  leaveButton?.addEventListener('click', () => {
+    if (leaving) return;
+    leaving = true;
+    leaveButton.disabled = true;
+    void client.leaveRoom().then(() => window.location.reload()).catch(() => {
+      leaving = false;
+      leaveButton.disabled = current.status !== 'connected';
+    });
+  });
   const status = document.querySelector<HTMLElement>(station === 'host' ? '#altc4-host-status' : '#altc4-player-status');
   const text = (selector: string, value: string) => {
     const element = document.querySelector(selector);
@@ -98,6 +120,7 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
       readyButton.textContent = me?.ready ? 'Unready' : 'Ready';
       readyButton.disabled = !lobby || !connected;
     }
+    if (leaveButton) leaveButton.disabled = leaving || !lobby || !connected;
     if (startButton) startButton.disabled = !lobby || !connected || !state.canStart;
     if (status) status.textContent = view.error?.message || (!connected ? 'Connection lost.' : `${players.filter(p => p.ready).length}/2 Ready. ${state.canStart ? 'The desktop Host can start.' : 'Waiting for both players to be Ready.'}`);
     if (!lobby) document.querySelector<HTMLDialogElement>('#altc4-settings-dialog')?.close();

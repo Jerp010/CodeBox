@@ -69,6 +69,7 @@ describe('Alt+C4 UI components', () => {
     expect(container.textContent).not.toContain('java-p02-a');
     expect(container.textContent).not.toContain('Twin-cell');
     expect(container.textContent).not.toContain('1 / 3');
+    expect(container.textContent).not.toContain('SEALED');
 
     act(() => root.unmount());
   });
