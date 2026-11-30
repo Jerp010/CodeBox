@@ -4,9 +4,9 @@ CodeBox is a multiplayer programming game in development for a school demonstrat
 
 ## Current status
 
-Alt+C4 now has a small shared Node/WebSocket backend, a replaceable host lobby, and player join screens. The server creates rooms, assigns private player roles, synchronizes host configuration and player readiness, starts a room, and lets a browser tab resume its participant identity. Rooms and resume tokens are held in memory and disappear when the server stops.
+Alt+C4 connects the shared lobby to server-authoritative puzzle rounds with a timer, shared chances, answer checking, role-specific views, pause/reconnect recovery, results, and return to the same lobby. The host plays round music and outcome sounds; players have local button sounds and private Programmer verdict cues. Rooms and resume tokens are held in memory and disappear when the server stops.
 
-The host shows a limited role shell after start. Alt+C4 does not yet include puzzles, a timer, answer checking, chances, outcomes, pause/reconnect recovery, or replay. CodeBlock and TypeByte remain prototypes; empty game folders do not indicate implemented features.
+CodeBlock and TypeByte share the host menu and player join page. See the [Alt+C4 integration handoff](docs/altc4/shared-lobby-integration.md) for current verification and limits.
 
 ## Requirements and install
 

@@ -32,6 +32,7 @@ async function page(viewport = { width: 1280, height: 800 }) {
     HTMLMediaElement.prototype.play = function () {
       const record = { event: 'play', src: this.src, loop: this.loop, volume: this.volume, muted: localStorage.getItem('altc4.audio.muted') === 'true' };
       window.__audioEvents.push(record);
+      if (this.loop) window.__musicMedia = this;
       const playing = play.call(this);
       playing.then(() => window.__audioEvents.push({ event: 'started', src: this.src })).catch(error => window.__audioEvents.push({ event: 'blocked', name: error.name, src: this.src }));
       return playing;
@@ -110,6 +111,10 @@ async function main() {
   if (process.env.ALTC4_QA_AUDIO === '1') for (const p of [host, a, b]) assert.deepEqual(await p.evaluate(() => window.__audioEvents), [], 'lobby must stay silent');
   await host.locator('#altc4-start').click();
   await expect(host.getByTestId('host-round-view')).toBeVisible();
+  if (process.env.ALTC4_QA_AUDIO === '1') {
+    await expect.poll(() => host.evaluate(() => !!window.__musicMedia && !window.__musicMedia.paused)).toBe(true);
+    for (const p of [a, b]) assert.equal(await p.evaluate(() => window.__audioEvents.some(e => e.loop)), false, 'music is host-only');
+  }
   getRoom(code).creatorConnection.close();
   await expect.poll(() => host.framesReceived.some(m => m.type === 'resumed')).toBe(true);
   await expect(host.getByTestId('host-round-view')).toBeVisible();
@@ -234,10 +239,11 @@ async function main() {
     const specSounds = await spec.evaluate(() => window.__audioEvents.filter(e => e.event === 'play'));
     assert.ok(specSounds.every(e => e.src.startsWith('data:audio') || e.src.includes('click')), 'Spec Holder hears only local button clicks');
     const hostSounds = await host.evaluate(() => window.__audioEvents.filter(e => e.event === 'play'));
-    assert.equal(hostSounds.length, 1); assert.equal(hostSounds[0].loop, false);
-    await expect.poll(() => host.evaluate(() => window.__audioEvents.filter(e => e.event === 'started').length)).toBe(1);
-
-    assert.ok(hostSounds[0].src.includes(process.env.ALTC4_QA_OUTCOME === 'loss' ? 'failure' : 'success'));
+    const endSounds = hostSounds.filter(e => !e.loop);
+    assert.equal(endSounds.length, 1);
+    assert.ok(endSounds[0].src.includes(process.env.ALTC4_QA_OUTCOME === 'loss' ? 'failure' : 'success'));
+    assert.ok(hostSounds.some(e => e.loop && e.src.includes('sneak-and-seek-monster')), 'host played the bundled music');
+    await expect.poll(() => host.evaluate(() => window.__musicMedia.paused)).toBe(true);
   }
   assert.equal(host.framesReceived.some(m => m.type === 'check_result'), false);
   assert.equal(spec.framesReceived.some(m => m.type === 'check_result'), false);
@@ -285,7 +291,7 @@ async function main() {
     await expect(p.locator(mode === 'CodeBlock' ? '#codeblock-player-root .cb-p-lobby-viewport' : '#waiting-typbyt')).toBeVisible();
   }
   assert.deepEqual(errors, []);
-  fs.writeFileSync(path.join(artifacts, 'result.json'), JSON.stringify({ passed: true, code, config: applied.config, checks: [...(process.env.ALTC4_QA_AUDIO === '1' ? ['local SFX playback, private verdict counts, mute, pause/resume, pending music silence'] : []), 'both player roles reload with same identity, role and readiness', 'Leave clears credential and permits rejoining', 'real menu', 'two isolated player contexts', 'one Ready blocks Start', `${panelCount} ${language} puzzles checked, wrong costs one heart, private verdicts`, 'all Results', 'same code and Ready reset', 'other mode shared entries'], pageErrors: errors }, null, 2));
+  fs.writeFileSync(path.join(artifacts, 'result.json'), JSON.stringify({ passed: true, code, config: applied.config, checks: [...(process.env.ALTC4_QA_AUDIO === '1' ? ['local SFX playback, private verdict counts, mute, pause/resume, silent lobby, host music starts in round and stops at results'] : []), 'both player roles reload with same identity, role and readiness', 'Leave clears credential and permits rejoining', 'real menu', 'two isolated player contexts', 'one Ready blocks Start', `${panelCount} ${language} puzzles checked, wrong costs one heart, private verdicts`, 'all Results', 'same code and Ready reset', 'other mode shared entries'], pageErrors: errors }, null, 2));
   console.log(`PASS: ${language}/${panelCount}: shared lobby, wrong -1 heart, ${process.env.ALTC4_QA_OUTCOME === 'loss' ? 'chances_exhausted' : 'all_solved'}, same-code return; desktop/mobile screenshots.`);
 }
 main().catch(e => { console.error(e); process.exitCode = 1; }).finally(async () => {

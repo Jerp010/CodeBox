@@ -38,4 +38,3 @@ export interface PuzzleDefinition {
   fixtures: readonly PuzzleFixture[];
   originalBugExplanation: string;
 }
-
