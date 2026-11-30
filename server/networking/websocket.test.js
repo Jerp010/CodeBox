@@ -173,4 +173,63 @@ test("relays Alt+C4 settings from the desktop host to the lobby host", async (t)
         settings
     }, "ALT_C4_SETTINGS_ERROR");
     assert.equal(rejectedSettings.code, "UNAUTHORIZED");
+
+    const hostTransferEvent = waitForMessage(
+        browserHost,
+        "HOST_PRIVILEGE_TRANSFERRED"
+    );
+    desktopHost.close();
+    const hostTransfer = await hostTransferEvent;
+
+    assert.equal(hostTransfer.roomCode, room.roomCode);
+    assert.equal(hostTransfer.newHostId, hostJoin.playerId);
+
+    const typebyteRoom = await sendAndWait(desktopHost, {
+        type: "CREATE_ROOM",
+        gameMode: "TypeByte"
+    }, "ROOM_CREATED");
+
+    const typebyteHostJoinEvent = waitForMessage(desktopHost, "PLAYER_JOINED");
+    const firstTypeBytePlayer = await connectClient(url);
+    await sendAndWait(firstTypeBytePlayer, {
+        type: "JOIN_ROOM",
+        roomCode: typebyteRoom.roomCode,
+        playerName: "TypeByte One"
+    }, "JOIN_SUCCESS");
+    await typebyteHostJoinEvent;
+
+    await sendAndWait(firstTypeBytePlayer, {
+        type: "SELECT_LANGUAGE",
+        roomCode: typebyteRoom.roomCode,
+        language: "python"
+    }, "LANGUAGE_SELECTED");
+
+    await sendAndWait(desktopHost, {
+        type: "START_GAME",
+        roomCode: typebyteRoom.roomCode
+    }, "GAME_STARTED");
+
+    const midgameJoinEvent = waitForMessage(desktopHost, "PLAYER_JOINED");
+    const midgamePlayer = await connectClient(url);
+    const midgameJoin = await sendAndWait(midgamePlayer, {
+        type: "JOIN_ROOM",
+        roomCode: typebyteRoom.roomCode,
+        playerName: "TypeByte Midgame"
+    }, "JOIN_SUCCESS");
+    await midgameJoinEvent;
+
+    assert.equal(midgameJoin.midgame, true);
+    assert.equal(midgameJoin.gameMode, "TypeByte");
+    assert.equal(midgameJoin.playerName, "TypeByte Midgame");
+
+    const midgameRejoin = waitForMessage(midgamePlayer, "TYPEBYTE_REJOIN_SUCCESS");
+    await sendAndWait(midgamePlayer, {
+        type: "SELECT_LANGUAGE",
+        roomCode: typebyteRoom.roomCode,
+        language: "javascript"
+    }, "LANGUAGE_SELECTED");
+    const midgameSnapshot = await midgameRejoin;
+
+    assert.equal(midgameSnapshot.language, "javascript");
+    assert.equal(midgameSnapshot.roomCode, typebyteRoom.roomCode);
 });

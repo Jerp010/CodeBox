@@ -615,6 +615,53 @@ function completeRejoin(room, roomPlayer, ws) {
 }
 
 /**
+ * Registers a brand-new player in an active TypeByte session.
+ *
+ * @param {any} room
+ * @param {any} roomPlayer
+ * @returns {object}
+ */
+function joinActiveMatch(room, roomPlayer) {
+    const snapshot = typebyteSession.addSessionPlayer(room.roomCode, roomPlayer);
+    if (!snapshot) {
+        throw new Error("SESSION_NOT_FOUND");
+    }
+
+    sendJson(room.creatorConnection, {
+        type: "TYPEBYTE_PLAYER_JOINED",
+        roomCode: room.roomCode,
+        playerId: snapshot.playerId,
+        playerName: snapshot.playerName,
+        players: snapshot.players,
+    });
+
+    return snapshot;
+}
+
+/**
+ * Applies the selected language for a player who joined during an active match.
+ *
+ * @param {any} room
+ * @param {any} roomPlayer
+ * @param {string} language
+ * @param {any} ws
+ * @returns {object | null}
+ */
+function updateActiveMatchPlayerLanguage(room, roomPlayer, language, ws) {
+    const snapshot = typebyteSession.updateSessionPlayerLanguage(
+        room.roomCode,
+        roomPlayer.playerId,
+        language
+    );
+    if (!snapshot) {
+        throw new Error("SESSION_NOT_FOUND");
+    }
+
+    completeRejoin(room, roomPlayer, ws);
+    return snapshot;
+}
+
+/**
  * Handles TYPEBYTE_REJOIN (auto-reconnect on refresh via sessionStorage playerId).
  *
  * @param {any} room
@@ -697,6 +744,8 @@ module.exports = {
     handleBossAttackHandoff,
     handlePlayAgain,
     handleRejoin,
+    joinActiveMatch,
+    updateActiveMatchPlayerLanguage,
     tryRejoinByName,
     handlePlayerDisconnect,
     cleanupRoom,

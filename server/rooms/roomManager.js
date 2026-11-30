@@ -93,7 +93,10 @@ function addPlayer(roomCode, connection, playerName) {
       throw new Error("ROOM_NOT_FOUND");
     }
 
-    if (room.status === "waiting") {
+    if (
+      room.status === "waiting" ||
+      (room.gameMode === "TypeByte" && room.status === "playing")
+    ) {
       if (room.players.some(player => player.connection === connection)) {
         throw new Error("ALREADY_JOINED");
       } 
@@ -214,23 +217,32 @@ function removePlayerByConnection(connection) {
     return null;
 }
 
-// [CodeBlock] Close room and notify players if the Desktop Host disconnects unexpectedly
+// Transfer desktop-host ownership to the first remaining browser player.
 function removeRoomByCreator(creatorConnection) {
     for (const [roomCode, room] of rooms.entries()) {
         if (room.creatorConnection !== creatorConnection) continue;
 
-        for (const player of room.players) {
-            if (player.connection && player.connection.readyState === 1) {
-                player.connection.send(JSON.stringify({
-                    type: "ROOM_CLOSED",
-                    message: "The host has ended this session."
-                }));
-                player.connection.close(1000, "Host disconnected");
-            }
+        const connectedPlayers = room.players.filter((player) =>
+            player.connection &&
+            player.connection.readyState === 1
+        );
+
+        if (connectedPlayers.length === 0) {
+            rooms.delete(roomCode);
+            return { room, newHost: null };
         }
 
-        rooms.delete(roomCode);
-        return room;
+        for (const player of room.players) {
+            player.role = "player";
+        }
+
+        const newHost = connectedPlayers[0];
+        newHost.role = "lobby_host";
+        newHost.ready = false;
+        room.lobbyHost = newHost.playerId;
+        room.creatorConnection = newHost.connection;
+
+        return { room, newHost };
     }
 
     return null;

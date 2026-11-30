@@ -855,6 +855,105 @@ function rejoinSessionPlayer(roomCode, playerId) {
 }
 
 /**
+ * Adds a newly joined room player to an already-running TypeByte session.
+ *
+ * @param {string} roomCode
+ * @param {{ playerId: string, playerName: string, role?: string }} roomPlayer
+ * @returns {object | null}
+ */
+function addSessionPlayer(roomCode, roomPlayer) {
+    const session = sessions.get(roomCode);
+    if (!session || session.phase === "FINISHED") {
+        return null;
+    }
+    if (session.players.has(roomPlayer.playerId)) {
+        return rejoinSessionPlayer(roomCode, roomPlayer.playerId);
+    }
+
+    /** @type {SessionPlayer} */
+    const player = {
+        id:                  roomPlayer.playerId,
+        name:                roomPlayer.playerName,
+        role:                roomPlayer.role || "player",
+        language:            "python",
+        maxHealth:           PLAYER_MAX_HEALTH,
+        health:              PLAYER_MAX_HEALTH,
+        defeated:            false,
+        disconnected:        false,
+        waitingForNextTurn:  session.phase === "PLAYING",
+        submittedThisTurn:   false,
+        score:               0,
+        correctCount:        0,
+        incorrectInputCount: 0,
+        syntaxErrorCount:    0,
+        usedChallengeIds:    [],
+        currentChallenge:    null,
+    };
+
+    if (session.phase !== "PLAYING") {
+        assignNextChallenge(player, session.boss.difficulty, session.boss.id);
+    }
+
+    session.players.set(player.id, player);
+    return rejoinSessionPlayer(roomCode, player.id);
+}
+
+/**
+ * Updates a mid-game player's selected language and assigns a matching challenge.
+ *
+ * @param {string} roomCode
+ * @param {string} playerId
+ * @param {string} language
+ * @returns {object | null}
+ */
+function updateSessionPlayerLanguage(roomCode, playerId, language) {
+    const session = sessions.get(roomCode);
+    if (!session) {
+        return null;
+    }
+
+    const player = session.players.get(playerId);
+    if (!player) {
+        return null;
+    }
+
+    const normalized = typeof language === "string" ? language.trim().toLowerCase() : "";
+    player.language = normalized || "python";
+    player.usedChallengeIds = [];
+    player.currentChallenge = null;
+    player.waitingForNextTurn = false;
+
+    if (!player.defeated) {
+        assignNextChallenge(player, session.boss.difficulty, session.boss.id);
+    }
+
+    return rejoinSessionPlayer(roomCode, playerId);
+}
+
+/**
+ * Updates a player's lobby role in the active session.
+ *
+ * @param {string} roomCode
+ * @param {string} playerId
+ * @param {string} role
+ * @returns {object | null}
+ */
+function updateSessionPlayerRole(roomCode, playerId, role) {
+    const session = sessions.get(roomCode);
+    if (!session) {
+        return null;
+    }
+
+    const player = session.players.get(playerId);
+    if (!player) {
+        return null;
+    }
+
+    player.role = role;
+    return rejoinSessionPlayer(roomCode, playerId);
+}
+
+/**
  * Finds a currently disconnected session player by nickname (case-insensitive)
  * for manual JOIN_ROOM reconnection fallback.
  *
@@ -915,6 +1014,9 @@ module.exports = {
     buildMatchResults,
     markPlayerDisconnected,
     rejoinSessionPlayer,
+    addSessionPlayer,
+    updateSessionPlayerLanguage,
+    updateSessionPlayerRole,
     findDisconnectedPlayerByName,
     getSession,
     getPublicBoss,
