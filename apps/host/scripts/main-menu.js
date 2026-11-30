@@ -1,3 +1,4 @@
+import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
 const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
 const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -5,7 +6,7 @@ const protocol = location.protocol === "https:" ? ngrokConnection : `ws://${loca
 const url = isLocal ? `ws://localhost:3000` : protocol;
 
 /* Establish a connection to the CodeBox backend */
-const ws = new WebSocket(url);
+let ws = new WebSocket(url);
 
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
@@ -19,7 +20,7 @@ function initializeMainMenu() {
         console.error("WebSocket connection error:", event);
     });
 
-    ws.addEventListener("message", (event) => {
+    function handleSharedServerMessage(event) {
         try {
             const response = JSON.parse(event.data);
 
@@ -109,7 +110,7 @@ function initializeMainMenu() {
                     })
                 );
             }
-            
+
             if (response.type === "ROOM_END_ERROR") {
                 console.error("Failed to end room:", response.code);
 
@@ -229,43 +230,12 @@ function initializeMainMenu() {
             // Handle non-JSON messages, such as the welcome message
             console.log("Server message:", event.data);
         }
-    });
+    }
 
-    document.addEventListener("codebox:apply-altc4-settings", (event) => {
-        const request = event.detail;
-
-        if (window.codeboxRoom?.gameMode !== "AltC4" ||
-            request.roomCode !== window.codeboxRoom.roomCode) return;
-
-        if (ws.readyState !== WebSocket.OPEN) {
-            document.dispatchEvent(
-                new CustomEvent("codebox:altc4-settings-error", {
-                    detail: {
-                        roomCode: request.roomCode,
-                        code: "HOST_CONNECTION_LOST"
-                    }
-                })
-            );
-            return;
-        }
-
-        try {
-            ws.send(JSON.stringify({
-                type: "APPLY_ALT_C4_SETTINGS",
-                roomCode: request.roomCode,
-                settings: request.settings
-            }));
-        } catch (error) {
-            console.error("Failed to send Alt+C4 settings:", error);
-            document.dispatchEvent(
-                new CustomEvent("codebox:altc4-settings-error", {
-                    detail: {
-                        roomCode: request.roomCode,
-                        code: "HOST_CONNECTION_LOST"
-                    }
-                })
-            );
-        }
+    ws.addEventListener("message", handleSharedServerMessage);
+    mountSharedAltC4(ws, "host", replacement => {
+        ws = replacement;
+        ws.addEventListener("message", handleSharedServerMessage);
     });
 
     // Add event listeners to each button

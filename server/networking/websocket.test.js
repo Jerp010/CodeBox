@@ -55,122 +55,30 @@ function sendAndWait(client, request, responseType) {
     return response;
 }
 
-test("relays Alt+C4 settings from the desktop host to the lobby host", async (t) => {
-    await new Promise((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, resolve);
-    });
-
-    const address = server.address();
-    assert.ok(address && typeof address !== "string");
-    const url = `ws://127.0.0.1:${address.port}`;
-
+test("only desktop Host applies validated Alt+C4 settings while both browsers stay in lobby", async (t) => {
+    await new Promise(resolve => server.listen(0, resolve));
     t.after(async () => {
-        for (const client of wss.clients) {
-            client.terminate();
-        }
-
-        await new Promise(resolve => wss.close(resolve));
-        await new Promise((resolve, reject) => {
-            server.close(error => error ? reject(error) : resolve());
-        });
+        for (const client of wss.clients) client.terminate();
+        await new Promise(resolve => server.close(resolve));
     });
-
-    const desktopHost = await connectClient(url);
-    const room = await sendAndWait(desktopHost, {
-        type: "CREATE_ROOM",
-        gameMode: "AltC4"
-    }, "ROOM_CREATED");
-
-    const browserHost = await connectClient(url);
-    const hostJoinEvent = waitForMessage(desktopHost, "PLAYER_JOINED");
-    const hostJoin = await sendAndWait(browserHost, {
-        type: "JOIN_ROOM",
-        roomCode: room.roomCode,
-        playerName: "Browser Host"
-    }, "JOIN_SUCCESS");
-    await hostJoinEvent;
-
-    const blockedStart = await sendAndWait(browserHost, {
-        type: "OPEN_ALT_C4_CONFIG",
-        roomCode: room.roomCode,
-        playerId: hostJoin.playerId
-    }, "ALT_C4_CONFIG_ERROR");
-    assert.equal(blockedStart.code, "ROOM_NOT_FULL");
-
-    const settings = {
-        durationMinutes: 9,
-        panels: 4,
-        language: "python"
-    };
-    const blockedSettings = await sendAndWait(desktopHost, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings
-    }, "ALT_C4_SETTINGS_ERROR");
-    assert.equal(blockedSettings.code, "ROOM_NOT_FULL");
-
-    const secondPlayer = await connectClient(url);
-    const hostPlayerUpdateEvent = waitForMessage(browserHost, "PLAYER_JOINED");
-    const secondJoin = await sendAndWait(secondPlayer, {
-        type: "JOIN_ROOM",
-        roomCode: room.roomCode,
-        playerName: "Player Two"
-    }, "JOIN_SUCCESS");
-    const hostPlayerUpdate = await hostPlayerUpdateEvent;
-    assert.equal(hostPlayerUpdate.roomCode, room.roomCode);
-    assert.equal(hostPlayerUpdate.playerCount, 2);
-
-    const relayEvent = waitForMessage(desktopHost, "OPEN_ALT_C4_CONFIG");
-    const browserAck = await sendAndWait(browserHost, {
-        type: "OPEN_ALT_C4_CONFIG",
-        roomCode: room.roomCode,
-        playerId: hostJoin.playerId
-    }, "ALT_C4_CONFIG_OPENED");
-    const relay = await relayEvent;
-
-    assert.equal(browserAck.roomCode, room.roomCode);
-    assert.equal(relay.roomCode, room.roomCode);
-    assert.equal(relay.playerId, hostJoin.playerId);
-
-    const settingsEvent = waitForMessage(
-        browserHost,
-        "ALT_C4_SETTINGS_APPLIED"
-    );
-    const settingsAck = await sendAndWait(desktopHost, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings
-    }, "ALT_C4_SETTINGS_SHARED");
-    const appliedSettings = await settingsEvent;
-
-    assert.equal(settingsAck.roomCode, room.roomCode);
-    assert.equal(appliedSettings.roomCode, room.roomCode);
-    assert.deepEqual(appliedSettings.settings, settings);
-
-    const invalidSettings = await sendAndWait(desktopHost, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings: {
-            durationMinutes: 16,
-            panels: 4,
-            language: "python"
-        }
-    }, "ALT_C4_SETTINGS_ERROR");
-    assert.equal(invalidSettings.code, "INVALID_SETTINGS");
-
-    const rejectedRequest = await sendAndWait(secondPlayer, {
-        type: "OPEN_ALT_C4_CONFIG",
-        roomCode: room.roomCode,
-        playerId: secondJoin.playerId
-    }, "ALT_C4_CONFIG_ERROR");
-
-    assert.equal(rejectedRequest.code, "UNAUTHORIZED");
-
-    const rejectedSettings = await sendAndWait(secondPlayer, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings
-    }, "ALT_C4_SETTINGS_ERROR");
-    assert.equal(rejectedSettings.code, "UNAUTHORIZED");
+    const url = `ws://127.0.0.1:${server.address().port}`;
+    const host = await connectClient(url);
+    const room = await sendAndWait(host, { type: "CREATE_ROOM", gameMode: "AltC4" }, "ROOM_CREATED");
+    const a = await connectClient(url), b = await connectClient(url);
+    await sendAndWait(a, { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "Alpha" }, "JOIN_SUCCESS");
+    await sendAndWait(b, { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "Beta" }, "JOIN_SUCCESS");
+    const settings = { durationMinutes: 5, panels: 3, language: "java" };
+    for (const player of [a, b]) {
+        const denied = await sendAndWait(player, { type: "APPLY_ALT_C4_SETTINGS", roomCode: room.roomCode, settings }, "ALT_C4_SETTINGS_ERROR");
+        assert.equal(denied.code, "UNAUTHORIZED");
+        const config = await sendAndWait(player, { type: "OPEN_ALT_C4_CONFIG", roomCode: room.roomCode }, "ALT_C4_CONFIG_ERROR");
+        assert.equal(config.code, "UNAUTHORIZED");
+    }
+    const applied = await sendAndWait(host, { type: "APPLY_ALT_C4_SETTINGS", roomCode: room.roomCode, settings }, "ALT_C4_SETTINGS_SHARED");
+    assert.deepEqual(applied.config, { durationSec: 300, panelCount: 3, language: "java" });
+    assert.equal(applied.phase, "lobby");
+    for (const patch of [{ durationMinutes: 16 }, { panels: 2 }, { language: "javascript" }]) {
+        const invalid = await sendAndWait(host, { type: "APPLY_ALT_C4_SETTINGS", roomCode: room.roomCode, settings: { ...settings, ...patch } }, "ALT_C4_SETTINGS_ERROR");
+        assert.equal(invalid.code, "INVALID_SETTINGS");
+    }
 });

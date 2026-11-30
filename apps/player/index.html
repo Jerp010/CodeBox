@@ -139,40 +139,13 @@
 
         <section id="browser-lobby-altc4"
             class="browser-lobby-screen browser-lobby-screen--altc4" hidden>
-            <h1 class="browser-lobby-heading">
-                YOU ARE IN!<br>
-                WAITING TO START
-            </h1>
-        </section>
-
-
-
-        <section id="browser-lobby-host-altc4"
-            class="browser-lobby-screen browser-lobby-screen--host-altc4" hidden>
-            <h1 class="browser-lobby-heading">YOU ARE THE HOST!</h1>
-            <button id="browser-altc4-start-game"
-                class="browser-lobby-start-game" type="button" disabled>
-                Configure round
-            </button>
-            <p id="browser-altc4-status" class="browser-lobby-status"
-                role="status" aria-live="polite"></p>
-        </section>
-
-        <section id="browser-lobby-altc4-role"
-            class="browser-lobby-screen browser-lobby-screen--host-altc4-role" hidden>
-            <h1 class="browser-lobby-heading">SELECT A ROLE</h1>
-            <p class="browser-lobby-role-instruction">
-                (THE OTHER WILL BE YOUR PARTNER'S)
-            </p>
-            <div class="browser-lobby-role-options" role="group"
-                aria-label="Choose your Alt+C4 role">
-                <button type="button" data-altc4-role="spec-holder"
-                    aria-pressed="false">SPEC HOLDER</button>
-                <button type="button" data-altc4-role="programmer"
-                    aria-pressed="false">PROGRAMMER</button>
-            </div>
-            <p id="browser-altc4-role-status" class="browser-lobby-status"
-                role="status" aria-live="polite"></p>
+            <h1 class="browser-lobby-heading">YOU ARE IN!</h1>
+            <p id="altc4-player-room"></p>
+            <p id="altc4-assigned-role"></p>
+            <p id="altc4-player-config"></p>
+            <button id="altc4-player-ready" class="browser-lobby-start-game" type="button" disabled>Ready</button>
+            <button id="altc4-player-leave" class="browser-lobby-start-game" type="button" disabled>Leave room</button>
+            <p id="altc4-player-status" role="status" aria-live="polite"></p>
         </section>
     </div>
 </body>
