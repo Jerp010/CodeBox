@@ -1,7 +1,7 @@
 // [CodeBlock] Thin host bridge wiring CodeBox room events to games/codeblock/host/index.js
 
 import { mountCodeBlockHost } from "../../../games/codeblock/host/index.js";
-import { setExitModalOpen } from "../../../games/typebyte/host/host-screen.js";
+import { setExitModalOpen } from "./exit-modal.js";
 
 const PREVIEW_PLAYERS = [
     { playerId: "p1", playerName: "Jeff", role: "lobby_host" },
@@ -172,6 +172,7 @@ function initializeCodeBlockLobby() {
 
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (loadingHandle) return;
         if (window.codeboxRoom?.gameMode !== "CodeBlock" || lobbySection.hidden) return;
         if (lobbySection.querySelector(".cb-modal-backdrop")) return;
 

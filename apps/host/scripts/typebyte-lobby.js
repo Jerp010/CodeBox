@@ -10,11 +10,11 @@ import {
     setPlayerDefeated,
     setPlayerDisconnected,
     showResults,
-    setExitModalOpen,
     triggerPlayerAttack,
     triggerBossAttack,
 } from "../../../games/typebyte/host/host-screen.js";
 import { createTypeByteAudio } from "../../../games/typebyte/shared/audio.js";
+import { setExitModalOpen } from "./exit-modal.js";
 import syntaxSlimeUrl from "../../../games/typebyte/assets/syntax-slime.gif";
 import { mountPlayerQr } from "../../../shared/player-qr.js";
 

@@ -362,7 +362,7 @@
   line-height: 0.9;
 }
 
-.altc4-loading-label span {
+.altc4-loading-label .altc4-loading-dots {
   width: 1.5em;
   overflow: hidden;
   animation: altc4-loading-dots 1.2s steps(4, end) infinite;
@@ -378,6 +378,36 @@
   border: clamp(2px, 0.3vw, 4px) solid #263819;
   border-radius: 999px;
   background: #f3eddb;
+}
+
+.altc4-loading-cancel {
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.45rem 1.25rem;
+  border: 3px solid #263819;
+  border-radius: 0.5rem;
+  background: #f3eddb;
+  color: #263819;
+  font-family: "Jersey 10", monospace;
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #263819;
+}
+
+.altc4-loading-cancel[hidden] {
+  display: none;
+}
+
+.altc4-loading-cancel:hover {
+  background: #fff9ec;
+}
+
+.altc4-loading-cancel:focus-visible {
+  outline: 4px solid #d5a91f;
+  outline-offset: 3px;
 }
 
 .altc4-loading-progress {
@@ -422,7 +452,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .altc4-loading-art,
-  .altc4-loading-label span,
+  .altc4-loading-label .altc4-loading-dots,
   .altc4-loading-progress {
     animation: none;
   }

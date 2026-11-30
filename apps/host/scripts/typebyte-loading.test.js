@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ mount: vi.fn(), players: vi.fn(), qr: vi.fn(()
 vi.mock('../../../games/typebyte/host/lobby.js', () => ({ mountLobby: mocks.mount, renderPlayers: mocks.players, playStartingSequence: vi.fn() }));
 vi.mock('../../../games/typebyte/host/host-screen.js', () => ({ mountHostScreen: vi.fn(), fadeInHostScreen: vi.fn(), clearHostTimers: vi.fn(), setBossHealth: vi.fn(), setTimer: vi.fn(), setCooldown: vi.fn(), showPhaseBanner: vi.fn(), setPlayerDefeated: vi.fn(), setPlayerDisconnected: vi.fn(), showResults: vi.fn(), setExitModalOpen: vi.fn(), triggerPlayerAttack: vi.fn(), triggerBossAttack: vi.fn() }));
 vi.mock('../../../games/typebyte/shared/audio.js', () => ({ createTypeByteAudio: () => mocks.audio }));
+vi.mock('./exit-modal.js', () => ({ setExitModalOpen: vi.fn() }));
 vi.mock('../../../shared/player-qr.js', () => ({ mountPlayerQr: mocks.qr }));
 let listeners;
 const emit = (name, detail = {}) => document.dispatchEvent(new CustomEvent(name, { detail }));

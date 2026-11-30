@@ -1,6 +1,6 @@
 import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
 import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
-import folderSoundUrl from "../assets/audio/folder.MP3";
+import folderSoundUrl from "../assets/audio/folder.mp3";
 import { createFolderSoundGate, recordBlocked, attemptRetry, handleTransition, clearBlockedOnClick, clearAll } from "./folderSoundGate.js";
 const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
@@ -93,6 +93,7 @@ function initializeMainMenu() {
     }
 
     function playFolderSound(button) {
+        if (!mainMenu || mainMenu.hidden) return;
         folderSound.currentTime = 0;
         void folderSound.play().then(() => {
             // Success - clear blocked state via gate

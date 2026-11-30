@@ -1,6 +1,6 @@
 import playerOnlineImage from "../assets/images/player-online.png";
 import playerOfflineImage from "../assets/images/player-offline.png";
-import { setExitModalOpen } from "../../../games/typebyte/host/host-screen.js";
+import { setExitModalOpen } from "./exit-modal.js";
 import { mountPlayerQr } from "../../../shared/player-qr.js";
 
 function initializeAltC4Lobby() {
@@ -122,7 +122,7 @@ function initializeAltC4Lobby() {
         else openExitModal();
     });
 
-    document.addEventListener("codebox:altc4-exit-request", event => {
+    document.addEventListener("codebox:altc4-exit-modal-request", event => {
         if (activeRoomCode && event.detail.roomCode === activeRoomCode && window.codeboxRoom?.gameMode === "AltC4") openExitModal();
     });
     document.addEventListener("codebox:room-end-error", event => {

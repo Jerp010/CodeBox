@@ -27,6 +27,7 @@ export class RoundAudio {
   private loading = false;
   private lobbyMusic = false;
   private terminal = false;
+  private lobbyMusicEnabled = false;
   muted = false;
   blocked = false;
   get trackPending() { return !this.sources.music; }
@@ -41,17 +42,20 @@ export class RoundAudio {
   }
   update(view: LobbyView) {
     if (this.terminal) return;
-    const returningToLobby = Boolean(this.key) && view.status === 'connected'
-      && view.roleView?.role === 'host' && view.state?.phase === 'lobby';
     const round = view.state?.round;
     const key = round ? `${view.state?.roomId}/${round.roundNo}` : '';
     if (key && key === this.exitedKey) return;
     if (key !== this.key) {
+      const keepLobbyMusic = this.lobbyMusicEnabled;
       this.exitedKey = null;
       this.stop(); this.key = key; this.seen.clear(); this.observedActive = false; this.ended = false;
+      this.lobbyMusicEnabled = keepLobbyMusic;
+      this.lobbyMusic = keepLobbyMusic && (!view.state || view.state.phase === 'lobby');
     }
     this.view = view;
-    if (returningToLobby) this.lobbyMusic = true;
+    if (round && view.state?.phase === 'inRound' && view.status === 'connected' && view.roleView?.role === 'host') {
+      this.lobbyMusicEnabled = true;
+    }
     if (round && view.state?.phase === 'inRound') this.observedActive = true;
     const terminal = view.state?.phase === 'results' || !!round?.outcome;
     if (terminal && !this.ended) {
@@ -79,11 +83,13 @@ export class RoundAudio {
     this.terminal = false;
     this.loading = true;
     this.lobbyMusic = false;
+    this.lobbyMusicEnabled = false;
     this.startMusic();
   }
   finishLoading() {
     this.loading = false;
-    this.lobbyMusic = true;
+    this.lobbyMusicEnabled = true;
+    this.lobbyMusic = !this.view?.state || this.view.state.phase === 'lobby';
     if (this.wantsMusic()) this.startMusic(); else this.haltMusic();
   }
   setMuted(muted: boolean) {
@@ -146,6 +152,7 @@ export class RoundAudio {
   stop() {
     this.loading = false;
     this.lobbyMusic = false;
+    this.lobbyMusicEnabled = false;
     this.haltMusic();
     if (this.music) this.music.currentTime = 0;
     this.music = null; this.starting = false; this.stopEffects(); this.view = null;

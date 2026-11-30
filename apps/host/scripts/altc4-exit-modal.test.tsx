@@ -18,7 +18,7 @@ const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 
 it.each(['round', 'results'])('opens the shared modal from the %s button, once', phase => {
     document.querySelector<HTMLElement>('#lobby-altc4')!.hidden = true;
     const ended = vi.fn(); document.addEventListener('codebox:end-room-request', ended);
-    emit('codebox:altc4-exit-request', { roomCode: room.roomCode, phase }); emit('codebox:altc4-exit-request', { roomCode: room.roomCode });
+    emit('codebox:altc4-exit-modal-request', { roomCode: room.roomCode, phase }); emit('codebox:altc4-exit-modal-request', { roomCode: room.roomCode });
     expect(document.querySelectorAll('#tb-exit-modal')).toHaveLength(1);
     document.querySelector<HTMLButtonElement>('#tb-exit-resume-btn')!.click(); expect(ended).not.toHaveBeenCalled();
 });
@@ -30,7 +30,7 @@ it('Escape opens and closes during gameplay without a native confirmation or end
 });
 it('confirms once, handles an end error, and allows another usable exit attempt', () => {
     const ended = vi.fn(); document.addEventListener('codebox:end-room-request', ended);
-    emit('codebox:altc4-exit-request', { roomCode: room.roomCode }); document.querySelector<HTMLButtonElement>('#tb-exit-confirm-btn')!.click();
+    emit('codebox:altc4-exit-modal-request', { roomCode: room.roomCode }); document.querySelector<HTMLButtonElement>('#tb-exit-confirm-btn')!.click();
     escape(); expect(document.querySelector('#tb-exit-modal')).toBeNull(); expect(ended).toHaveBeenCalledOnce();
     emit('codebox:room-end-error', { roomCode: room.roomCode, code: 'SERVER_UNAVAILABLE' });
     expect(document.querySelector('#altc4-host-status')!.textContent).toMatch(/unable|connection|could not/i);

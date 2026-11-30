@@ -32,7 +32,7 @@ function SharedRound({ client, audio }: { client: LobbyClient; audio: RoundAudio
       disabled={view.status !== 'connected'}
       title="End this room and return to the main menu"
       onClick={() => {
-        document.dispatchEvent(new CustomEvent('codebox:altc4-exit-request', { detail: { roomCode: state.joinCode } }));
+        document.dispatchEvent(new CustomEvent('codebox:altc4-exit-modal-request', { detail: { roomCode: state.joinCode } }));
       }}
     >Return to main menu</button>}</div></header>
     <ErrorNotice error={view.error} />

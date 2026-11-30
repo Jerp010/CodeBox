@@ -1,76 +1,3 @@
-.typebyte-lobby {
-  background-image: url("../assets/images/typebyte-lobby-bg.png");
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-}
-
-.typebyte-player-list,
-.typebyte-room-code {
-  position: absolute;
-  color: #fff;
-  font-family: monospace;
-}
-
-.typebyte-player-list {
-  top: 20%;
-  left: 8%;
-  width: 19%;
-  font-family: "Jersey 10", monospace;
-  font-size: 2rem;
-}
-
-.typebyte-player-list ul {
-  display: flex;
-  flex-direction: column;
-  gap: 2.75rem;
-  margin: 0;
-  padding: 0;
-  line-height: 1;
-  list-style: none;
-}
-
-.typebyte-player-list li.is-empty {
-  color: rgb(255 255 255 / 45%);
-}
-
-.typebyte-player-list li {
-  display: flex;
-  min-height: 1.5rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.typebyte-player-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.typebyte-player-status {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex: 0 0 auto;
-  border: 1px solid #151515;
-  border-radius: 50%;
-  background-color: #ffe500;
-  box-shadow: 0 0 2px rgb(0 0 0 / 65%);
-}
-
-.typebyte-player-status.is-online {
-  background-color: #18e000;
-}
-
-.typebyte-room-code {
-  top: 80%;
-  left: 30.5%;
-  font-family: "Jersey 10", monospace;
-  font-size: 8rem;
-  line-height: 1;
-  white-space: nowrap;
-}
-
 .typebyte-loading-screen {
   position: fixed;
   inset: 0;
@@ -261,6 +188,32 @@
   background: #4d7cff;
   box-shadow: 0 0 0.8rem rgb(77 124 255 / 65%);
   animation: typebyte-loading-progress 1.5s ease-in-out infinite;
+}
+
+.typebyte-loading-cancel {
+  margin-top: 1.25rem;
+  padding: 0.55rem 1.15rem;
+  border: 1px solid #77727f;
+  border-radius: 0.35rem;
+  background: #1b1b20;
+  color: #f5f5f5;
+  font: 600 0.8rem "Cascadia Code", Consolas, monospace;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.typebyte-loading-cancel[hidden] {
+  display: none;
+}
+
+.typebyte-loading-cancel:hover {
+  border-color: #4d7cff;
+  background: #25252a;
+}
+
+.typebyte-loading-cancel:focus-visible {
+  outline: 2px solid #4d7cff;
+  outline-offset: 2px;
 }
 
 .typebyte-loading-threat {
