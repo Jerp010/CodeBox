@@ -330,4 +330,3 @@ export function playSfx(name, extra = {}) {
             break;
     }
 }
-

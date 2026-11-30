@@ -264,6 +264,43 @@ function initializeTypebyteWaiting() {
         mountActivePlayerScreen(payload);
     });
 
+    document.addEventListener("codebox:host-privilege-transferred", (event) => {
+        const detail = event.detail || {};
+        if (!activeSession || activeSession.gameMode !== "TypeByte") {
+            return;
+        }
+
+        activeSession.role = detail.isNewHost ? "lobby_host" : "player";
+        if (!waitingContainer.hidden && waitingController) {
+            waitingContainer.innerHTML = "";
+            waitingController = mountWaitingScreen(waitingContainer, {
+                playerName: activeSession.playerName,
+                role: activeSession.role,
+                onLanguageSelect(language) {
+                    playerAudio.unlock();
+                    document.dispatchEvent(
+                        new CustomEvent("typebyte:select-language", {
+                            detail: {
+                                roomCode: activeSession.roomCode,
+                                language,
+                            },
+                        })
+                    );
+                },
+                onStartGame(language) {
+                    playerAudio.unlock();
+                    document.dispatchEvent(
+                        new CustomEvent("codebox:start-game-request", {
+                            detail: {
+                                roomCode: activeSession.roomCode,
+                            },
+                        })
+                    );
+                },
+            });
+        }
+    });
+
     document.addEventListener("typebyte:cooldown-start", (event) => {
         if (!playerScreenController || !playerScreenContainer || playerScreenContainer.hidden) {
             return;

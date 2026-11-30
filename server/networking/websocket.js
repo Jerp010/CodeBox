@@ -6,12 +6,14 @@ const {
     startRoom,
     removePlayerByConnection,
     removeRoomByCreator,
+    retireRoom,
     handleDisconnect
 } = require("../rooms/roomManager.js");
 const { createAltC4Adapter } = require("../rooms/altc4Adapter.js");
-const altc4 = createAltC4Adapter(getRoom, removeRoomByCreator);
+const altc4 = createAltC4Adapter(getRoom, removeRoomByCreator, retireRoom);
 const typebyteLobby = require("../../games/typebyte/server/lobby.js");
 const typebyteWs = require("../../games/typebyte/server/wsHandlers.js");
+const typebyteSession = require("../../games/typebyte/server/session.js");
 
 /* Import required modules */
 const { WebSocketServer } = require("ws");
@@ -101,20 +103,43 @@ wss.on("connection", (ws) => {
                   ? roomRequest.roomCode.trim().toUpperCase()
                   : "";
 
-              // [TypeByte] Mid-game nickname rejoin fallback
-              const existingTypeByteRoom = getRoom(roomCode);
-              if (typebyteWs.tryRejoinByName(existingTypeByteRoom, ws, roomRequest.playerName)) {
-                  console.log("TypeByte Player Rejoined via JOIN_ROOM:", roomCode, roomRequest.playerName);
-                  return;
-              }
+               // [TypeByte] Mid-game nickname rejoin fallback
+               const existingTypeByteRoom = getRoom(roomCode);
+               if (typebyteWs.tryRejoinByName(existingTypeByteRoom, ws, roomRequest.playerName)) {
+                   console.log("TypeByte Player Rejoined via JOIN_ROOM:", roomCode, roomRequest.playerName);
+                   return;
+               }
 
-              const player = addPlayer(
-                  roomCode,
-                  ws,
-                  roomRequest.playerName
-              );
+               // [TypeByte] Reject new players joining a finished match before mutating roster
+               if (existingTypeByteRoom && existingTypeByteRoom.gameMode === "TypeByte" && existingTypeByteRoom.status === "playing") {
+                   const session = typebyteSession.getSession(existingTypeByteRoom.roomCode);
+                   if (!session || session.phase === "FINISHED") {
+                       ws.send(JSON.stringify({
+                           type: "JOIN_ERROR",
+                           code: "SESSION_FINISHED",
+                           roomCode: roomCode
+                       }));
+                       return;
+                   }
+               }
 
-              const room = getRoom(roomCode);
+               const player = addPlayer(
+                   roomCode,
+                   ws,
+                   roomRequest.playerName
+               );
+
+               const room = getRoom(roomCode);
+               let activeTypeByteSnapshot = null;
+               if (room.gameMode === "TypeByte" && room.status === "playing") {
+                   try {
+                       activeTypeByteSnapshot = typebyteWs.joinActiveMatch(room, player);
+                   } catch (err) {
+                       // Roll back the newly added player if session registration fails
+                       removePlayerByConnection(ws);
+                       throw err;
+                   }
+               }
 
               if (room.gameMode === "AltC4") altc4.join(room, player);
 
@@ -141,7 +166,18 @@ wss.on("connection", (ws) => {
                   playerId: player.playerId,
                   playerName: player.playerName,
                   role: player.role,
-                  players: players
+                  players: players,
+                  midgame: room.gameMode === "TypeByte" && room.status === "playing",
+                  ...(activeTypeByteSnapshot ? {
+                      phase: activeTypeByteSnapshot.phase,
+                      boss: activeTypeByteSnapshot.boss,
+                      health: activeTypeByteSnapshot.health,
+                      maxHealth: activeTypeByteSnapshot.maxHealth,
+                      challenge: activeTypeByteSnapshot.challenge,
+                      timerRemainingSeconds: activeTypeByteSnapshot.timerRemainingSeconds,
+                      cooldownRemainingSeconds: activeTypeByteSnapshot.cooldownRemainingSeconds,
+                      waitingForNextTurn: activeTypeByteSnapshot.waitingForNextTurn,
+                  } : {}),
               };
 
               ws.send(JSON.stringify(response));
@@ -325,7 +361,9 @@ wss.on("connection", (ws) => {
 
               if(!room)                        throw new Error("ROOM_NOT_FOUND");
               if(room.gameMode !== "TypeByte") throw new Error("INVALID_GAME_MODE");
-              if(room.status !== "waiting")    throw new Error("ROOM_NOT_WAITING");
+              if(room.status !== "waiting" && room.status !== "playing") {
+                 throw new Error("ROOM_NOT_WAITING");
+              }
 
               let player = null;
               for(let i = 0; i < room.players.length; i++) {
@@ -355,6 +393,10 @@ wss.on("connection", (ws) => {
                   playerId: player.playerId,
                   language: lang,
               }));
+
+              if (room.status === "playing") {
+                  typebyteWs.updateActiveMatchPlayerLanguage(room, player, lang, ws);
+              }
 
               // update the desktop host lobby
               if(room.creatorConnection && room.creatorConnection.readyState === 1) {
@@ -517,16 +559,59 @@ wss.on("connection", (ws) => {
   ws.on("close", () => {
     console.log("Client Disconnected");
 
+    // [Alt+C4] The adapter owns seat retention and room retirement. Never hand
+    // an Alt+C4 host seat to a connected browser player.
     if (altc4.disconnect(ws)) return;
 
-    // [CodeBlock] Close room if Desktop Host disconnected
-    const closedRoom = removeRoomByCreator(ws);
-    if (closedRoom) {
-      codeblockEngine.cleanupRoomGame(closedRoom.roomCode);
-      if (closedRoom.gameMode === "TypeByte") {
-        typebyteWs.cleanupRoom(closedRoom.roomCode);
+    // Transfer desktop-host privileges if it disconnects unexpectedly.
+    const hostTransfer = removeRoomByCreator(ws);
+    if (hostTransfer) {
+      const { room, newHost } = hostTransfer;
+
+      if (!newHost) {
+        codeblockEngine.cleanupRoomGame(room.roomCode);
+        if (room.gameMode === "TypeByte") {
+          typebyteWs.cleanupRoom(room.roomCode);
+        }
+        handleDisconnect(ws);
+        return;
       }
-      console.log("Host Disconnected — Room Closed:", closedRoom.roomCode);
+
+      if (room.gameMode === "TypeByte") {
+        for (const player of room.players) {
+          typebyteSession.updateSessionPlayerRole(
+            room.roomCode,
+            player.playerId,
+            player.role
+          );
+        }
+      }
+
+      const safePlayers = room.players.map((player) => ({
+        playerId: player.playerId,
+        playerName: player.playerName,
+        role: player.role,
+        ready: Boolean(player.ready),
+      }));
+      const players = room.gameMode === "TypeByte"
+        ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
+        : safePlayers;
+
+      const transferPayload = JSON.stringify({
+        type: "HOST_PRIVILEGE_TRANSFERRED",
+        roomCode: room.roomCode,
+        newHostId: newHost.playerId,
+        players,
+        message: "The host disconnected. Host privileges were transferred.",
+      });
+
+      for (const player of room.players) {
+        if (player.connection && player.connection.readyState === 1) {
+          player.connection.send(transferPayload);
+        }
+      }
+
+      console.log("Host Disconnected — Privileges Transferred:", room.roomCode, newHost.playerName);
       handleDisconnect(ws);
       return;
     }

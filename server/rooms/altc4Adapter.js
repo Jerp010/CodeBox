@@ -2,8 +2,15 @@ const crypto = require('node:crypto');
 const { LobbyRegistry } = require('../../dist-server/games/altc4/server/lobby');
 const { createServer } = require('../index');
 
+// Optional seat-retention override, used by the shared WebSocket regressions so
+// they do not have to wait out the production five-minute recovery window.
+const seatRetentionOverride = Number(process.env.CODEBOX_ALTC4_SEAT_RETENTION_MS);
+const seatRetentionMs = Number.isInteger(seatRetentionOverride) && seatRetentionOverride > 0
+    ? seatRetentionOverride
+    : undefined;
+
 // The shared room owns admission/code; Alt+C4 alone owns readiness, roles and rounds.
-function createAltC4Adapter(getRoom, removeRoomByCreator) {
+function createAltC4Adapter(getRoom, removeRoomByCreator, retireRoom) {
     let creating;
     const rooms = new Map();
     const identities = new WeakMap();
@@ -15,6 +22,7 @@ function createAltC4Adapter(getRoom, removeRoomByCreator) {
         resumeToken: () => crypto.randomBytes(32).toString('base64url'),
         choosePlayerRoles: () => crypto.randomInt(2) ? ['specHolder', 'programmer'] : ['programmer', 'specHolder'],
         baseUrl: '',
+        ...(seatRetentionMs ? { seatRetentionMs } : {}),
     });
     const engine = createServer({ registry, sharedTransport: true,
         onBound(participant, ws) {
@@ -29,7 +37,9 @@ function createAltC4Adapter(getRoom, removeRoomByCreator) {
         },
         onRoomRetired(roomId) {
             const room = rooms.get(roomId);
-            if (room) removeRoomByCreator(room.creatorConnection);
+            // Expiry retires the shared room/code outright, even if a browser
+            // player is still connected. Do not promote that player to host.
+            if (room) retireRoom(room.roomCode);
             rooms.delete(roomId);
         },
         onState(state) {
@@ -114,18 +124,11 @@ function createAltC4Adapter(getRoom, removeRoomByCreator) {
         disconnect(ws) {
             const identity = identities.get(ws);
             if (!identity) return false;
-            if (!registry.isCurrentSocket(identity.participantId, ws)) return true;
-            const state = registry.getState(identity.room.roomId);
-            // The engine retains player seats across reloads in every phase. Its existing
-            // lobby retention and in-round recovery deadlines own eventual cleanup.
-            const participant = state?.participants.find(p => p.participantId === identity.participantId);
-            if (participant?.slot === 'player' || state?.phase === 'inRound') return true;
-            try {
-                registry.leaveRoom(identity.participantId);
-                // Shared close cleanup runs first; then publish the surviving engine lobby.
-                queueMicrotask(() => engine.publishRoom(identity.room.roomId));
-            } catch {}
-            return false;
+            // Every Alt+C4 seat, including the host, keeps its recovery window and
+            // resume flow. The engine's own close handler marks the seat disconnected
+            // and its retirement sweep calls onRoomRetired on expiry. The shared layer
+            // must not hand an Alt+C4 host seat to a browser player.
+            return true;
         },
         end(room, ws) {
             const identity = identities.get(ws);

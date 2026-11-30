@@ -10,6 +10,7 @@ const joinStatus = document.querySelector("#join-status");
 const pageWrapper = document.querySelector(".page-wrapper");
 const codeblockRoot = document.querySelector("#codeblock-player-root");
 const ACTIVE_MATCH_STORAGE_KEY = "codebox_active_match";
+const LAST_JOIN_STORAGE_KEY = "codebox_last_join";
 let codeblockController = null;
 let pendingCodeBlockPhase = null;
 
@@ -49,6 +50,72 @@ function clearActiveMatchSession() {
         // Ignore storage access errors
     }
 }
+
+function readLastJoinDetails() {
+    try {
+        const raw = window.localStorage?.getItem(LAST_JOIN_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (
+            typeof parsed?.playerName === "string" &&
+            parsed.playerName.trim() &&
+            typeof parsed?.roomCode === "string" &&
+            /^[A-Z0-9]{6}$/.test(parsed.roomCode)
+        ) {
+            return {
+                playerName: parsed.playerName.trim(),
+                roomCode: parsed.roomCode,
+            };
+        }
+    } catch {
+        // Ignore storage access errors
+    }
+    return null;
+}
+
+function saveLastJoinDetails(session) {
+    if (!session?.playerName || !session?.roomCode) return;
+    try {
+        window.localStorage?.setItem(
+            LAST_JOIN_STORAGE_KEY,
+            JSON.stringify({
+                playerName: session.playerName.trim(),
+                roomCode: session.roomCode.trim().toUpperCase(),
+            })
+        );
+    } catch {
+        // Ignore storage access errors
+    }
+}
+
+function clearLastJoinDetails() {
+    try {
+        window.localStorage?.removeItem(LAST_JOIN_STORAGE_KEY);
+    } catch {
+        // Ignore storage access errors
+    }
+}
+
+let rememberedJoin = readLastJoinDetails();
+if (rememberedJoin) {
+    nicknameInput.value = rememberedJoin.playerName;
+    roomCodeInput.value = rememberedJoin.roomCode;
+}
+
+function currentDetailsMatchRememberedJoin() {
+    return rememberedJoin &&
+        nicknameInput.value.trim() === rememberedJoin.playerName &&
+        roomCodeInput.value.trim().toUpperCase() === rememberedJoin.roomCode;
+}
+
+function updateJoinButtonLabel() {
+    joinButton.querySelector("span:first-child").textContent =
+        currentDetailsMatchRememberedJoin() ? "RECONNECT" : "JOIN ROOM";
+}
+
+nicknameInput.addEventListener("input", updateJoinButtonLabel);
+roomCodeInput.addEventListener("input", updateJoinButtonLabel);
+updateJoinButtonLabel();
 
 const browserLobby = document.querySelector("#browser-lobby");
 let sessionEnded = false;
@@ -151,6 +218,7 @@ joinForm.addEventListener("submit", (event) => {
 
     const playerName = nicknameInput.value.trim();
     const roomCode = roomCodeInput.value.trim().toUpperCase();
+    const isReconnect = currentDetailsMatchRememberedJoin();
 
     if (!playerName || !roomCode) {
         updateStatus("Please complete both fields.");
@@ -176,7 +244,8 @@ joinForm.addEventListener("submit", (event) => {
     ws.send(JSON.stringify(joinRequest));
 
     joinButton.disabled = true;
-    joinButton.querySelector("span:first-child").textContent = "JOINING...";
+    joinButton.querySelector("span:first-child").textContent =
+        isReconnect ? "RECONNECTING..." : "JOINING...";
 
     updateStatus("Checking room details...");
 });
@@ -207,6 +276,7 @@ function handleServerResponse(response) {
         case "TYPEBYTE_TIMER_TICK":       dispatchTypeByteEvent("typebyte:timer-tick", response);       break;
         case "TYPEBYTE_GAME_OVER":        dispatchTypeByteEvent("typebyte:game-over", response);        break;
         case "REJOIN_ERROR":            handleRejoinError();                   break;
+        case "HOST_PRIVILEGE_TRANSFERRED": handleHostPrivilegeTransferred(response); break;
         case "PLAYER_JOINED":
         case "PLAYER_LEFT":
         case "PLAYER_READY_UPDATED":    handleLobbyUpdate(response);           break;
@@ -223,7 +293,7 @@ function handleRejoinError() {
     pendingCodeBlockPhase = null;
     updateStatus("Connected! Enter your room details.");
     joinButton.disabled = false;
-    joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
+    updateJoinButtonLabel();
 }
 
 // [CodeBlock] Live-update CodeBlock Player Lobby when another player joins, leaves, or toggles READY
@@ -244,6 +314,44 @@ function handleLobbyUpdate(response) {
         maxPlayers: response.maxPlayers || window.codeboxPlayerSession.maxPlayers || 8,
         players,
     });
+}
+
+function handleHostPrivilegeTransferred(response) {
+    if (!activePlayerSession || response.roomCode !== activePlayerSession.roomCode) {
+        return;
+    }
+
+    const isNewHost = response.newHostId === activePlayerSession.playerId;
+    activePlayerSession.role = isNewHost ? "lobby_host" : "player";
+    window.codeboxPlayerSession.role = activePlayerSession.role;
+
+    if (Array.isArray(response.players)) {
+        activePlayerSession.players = response.players;
+        window.codeboxPlayerSession.players = response.players;
+    }
+
+    if (
+        activePlayerSession.gameMode === "CodeBlock" &&
+        codeblockController &&
+        Array.isArray(activePlayerSession.players)
+    ) {
+        codeblockController.renderLobby({
+            roomCode: activePlayerSession.roomCode,
+            maxPlayers: activePlayerSession.maxPlayers,
+            players: activePlayerSession.players,
+        });
+    }
+
+    document.dispatchEvent(
+        new CustomEvent("codebox:host-privilege-transferred", {
+            detail: {
+                ...response,
+                isNewHost,
+            }
+        })
+    );
+
+    updateStatus(response.message || "Host privileges were transferred.");
 }
 
 // [CodeBlock] Transition Player UI across live game phases (instructions, round_intro, question_active, question_reveal, lobby)
@@ -284,6 +392,12 @@ function handleCodeBlockAnswerLocked(response) {
 function handleJoinSuccess(response) {
 
     console.log("Successfully joined room:", response);
+
+    rememberedJoin = {
+        playerName: response.playerName || nicknameInput.value.trim(),
+        roomCode: response.roomCode,
+    };
+    saveLastJoinDetails(rememberedJoin);
 
     // Store the player's session information for the next screen.
     window.codeboxPlayerSession = response;
@@ -336,7 +450,7 @@ function handleJoinError(response) {
     updateStatus(message);
 
     joinButton.disabled = false;
-    joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
+    updateJoinButtonLabel();
 
 }
 
@@ -396,6 +510,8 @@ function handleRoomClosed(response) {
 
     // [CodeBlock & TypeByte] Clear active match storage, unmount Player UIs, and return to join screen status
     clearActiveMatchSession();
+    clearLastJoinDetails();
+    rememberedJoin = null;
     pendingCodeBlockPhase = null;
     closeCodeBlockPlayerLobby();
     document.dispatchEvent(
