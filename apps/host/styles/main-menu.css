@@ -18,51 +18,74 @@
 }
 
 /* ========================================
+   RESPONSIVE STAGE SCALE (1920x1080 base)
+======================================== */
+
+#main-menu {
+  --mm-s: min(calc(100vw / 1920), calc(100vh / 1080));
+}
+
+#bg {
+  bottom: calc(64 * var(--mm-s));
+  height: calc(550 * var(--mm-s));
+}
+
+#folder-clip {
+  bottom: calc(10 * var(--mm-s));
+  height: calc(1000 * var(--mm-s));
+}
+
+#box-container {
+  bottom: calc(-128 * var(--mm-s));
+  height: calc(550 * var(--mm-s));
+}
+
+/* ========================================
    FOLDER STACK
 ======================================== */
 
 .folder-card {
   position: absolute;
-  width: min(1100px, 95vw);
+  width: calc(1100 * var(--mm-s));
   aspect-ratio: 932 / 836;
   left: 50%;
 }
 
-/* Original folder positions */
+/* Original folder positions (scaled proportionally with viewport) */
 
 .folder-trv {
-  top: 230px;
-  transform: translateX(calc(-40% + 230px));
+  top: calc(230 * var(--mm-s));
+  transform: translateX(calc(-40% + 230 * var(--mm-s)));
   z-index: 1;
 }
 
 .folder-impstr {
-  top: 280px;
-  transform: translateX(calc(-45% + 100px));
+  top: calc(280 * var(--mm-s));
+  transform: translateX(calc(-45% + 100 * var(--mm-s)));
   z-index: 2;
 }
 
 .folder-sqldtctv {
-  top: 330px;
-  transform: translateX(calc(-50% + 50px));
+  top: calc(330 * var(--mm-s));
+  transform: translateX(calc(-50% + 50 * var(--mm-s)));
   z-index: 3;
 }
 
 .folder-altc4 {
-  top: 380px;
-  transform: translateX(calc(-55% - 20px));
+  top: calc(380 * var(--mm-s));
+  transform: translateX(calc(-55% - 20 * var(--mm-s)));
   z-index: 4;
 }
 
 .folder-cdblck {
-  top: 430px;
-  transform: translateX(calc(-60% - 85px));
+  top: calc(430 * var(--mm-s));
+  transform: translateX(calc(-60% - 85 * var(--mm-s)));
   z-index: 5;
 }
 
 .folder-typbyt {
-  top: 480px;
-  transform: translateX(calc(-65% - 160px));
+  top: calc(480 * var(--mm-s));
+  transform: translateX(calc(-65% - 160 * var(--mm-s)));
   z-index: 6;
 }
 
@@ -125,7 +148,7 @@
 
 .folder-card[data-mode]:hover .folder-trigger,
 .folder-card[data-mode]:focus-within .folder-trigger {
-  transform: translateY(-330px);
+  transform: translateY(calc(-330 * var(--mm-s)));
 }
 
 
@@ -162,6 +185,85 @@
       transparent 30%
     ),
     #F3EDDB;
+}
+
+#title {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: calc(1220 * var(--mm-s));
+  transform: translate(-15%, -32%);
+}
+
+#top-area {
+  pointer-events: none;
+}
+
+.main-menu-exit {
+  position: absolute;
+  top: clamp(1rem, 2.5vw, 3rem);
+  right: clamp(1rem, 2.5vw, 3rem);
+  z-index: 20;
+  display: grid;
+  width: clamp(2.5rem, 3.5vw, 4rem);
+  height: clamp(2.5rem, 3.5vw, 4rem);
+  place-items: center;
+  padding: 0;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: rgba(243, 237, 219, 0.9);
+  color: #8A2326;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.main-menu-exit svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.main-menu-exit:hover {
+  background: #8A2326;
+  color: #F3EDDB;
+}
+
+.main-menu-exit:focus-visible {
+  outline: 3px solid #555B9D;
+  outline-offset: 3px;
+}
+
+.title-art-stack {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.title-art-stack img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#codebox-title-icon {
+  transform-origin: 50% 36%;
+  animation: title-sway 5s ease-in-out infinite;
+}
+
+.title-art-stack img + img {
+  inset: 27% auto auto 40%;
+  width: 20%;
+  height: 20%;
+  z-index: 1;
+}
+
+@keyframes title-sway {
+  0%, 100% { transform: rotate(-1.25deg); }
+  50% { transform: rotate(1.25deg); }
 }
 
 #ambient-code {
@@ -363,7 +465,8 @@
   .player-dots,
   .pixel-crosshair,
   .symbol,
-  .pixel-star {
+  .pixel-star,
+  #codebox-title-icon {
     animation: none;
   }
 }

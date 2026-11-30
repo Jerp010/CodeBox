@@ -23,13 +23,13 @@
     >
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CoDecipher Host</title>
+    <title>CodeBox Host</title>
   </head>
 
   <body class="bg-[#F3EDDB] m-0 overflow-x-hidden">
 
     <div id="app" class="relative isolate w-full min-h-screen">
-      <div id="main-menu" class="relative isolate w-full min-h-screen">
+      <div id="main-menu" class="relative isolate w-full h-screen overflow-hidden">
       <!-- AMBIENT GAME BACKGROUND -->
       <div id="scene-background">
 
@@ -95,43 +95,49 @@
 
 
       <!-- TOP AREA -->
-      <div id="top-area" class="relative z-10 w-full h-[37vh]">
+      <div id="top-area" class="relative w-full h-[37vh]">
 
-        <div id="title" class="absolute top-17.5 right-12.5">
-          <img
-            id="codebox-title-icon"
-            src="./assets/icons/codebox title.png"
-            alt="CoDecipher"
-            class="w-175 h-auto"
-          >
+        <div id="title">
+          <div class="title-art-stack">
+            <img
+              id="codebox-title-icon"
+              src="./assets/images/paper-title.png"
+              alt="CodeBox Coding Party Game"
+            >
+            <img
+              src="./assets/images/pin.png"
+              alt=""
+              aria-hidden="true"
+            >
+          </div>
         </div>
 
-        <div
-          id="exit"
-          class="absolute top-5 left-5 flex items-center gap-2"
+        <button
+          id="exit-button"
+          class="main-menu-exit"
+          type="button"
+          aria-label="Exit CodeBox"
+          title="Exit CodeBox"
         >
-          <img
-            id="exit-icon"
-            src="./assets/icons/exit icon.svg"
-            alt=""
-            class="w-10 h-10"
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           >
-
-          <button
-            id="exit-button"
-            type="button"
-            class="bg-transparent font-['Just_Another_Hand'] text-[#8A2326] text-[40px] border-0 cursor-pointer p-0"
-          >
-            Exit Game
-          </button>
-        </div>
+            <path d="m7 7 10 10M17 7 7 17" />
+          </svg>
+        </button>
 
       </div>
 
       <!-- GAME MODES -->
       <div
         id="gamemodes"
-        class="relative z-10 w-full h-[60vh] min-h-107.5 overflow-visible"
+        class="relative z-10 w-full h-[63vh] overflow-visible"
       >
 
         <div
@@ -142,7 +148,7 @@
           <!-- BOX BACKGROUND -->
           <div
             id="bg"
-            class="absolute bottom-8 left-0 w-full h-137.5 z-1"
+            class="absolute left-0 w-full z-1"
           >
             <img
               id="box-bg"
@@ -155,7 +161,7 @@
           <!-- FOLDERS -->
           <div
             id="folder-clip"
-            class="relative overflow-visible w-full h-250 -top-82.5 z-2"
+            class="absolute left-0 overflow-visible w-full z-2"
           >
 
             <!-- TRIVIA: visual placeholder, not yet supported -->
@@ -256,7 +262,7 @@
           <!-- BOX FRAME -->
           <div
             id="box-container"
-            class="absolute -bottom-40 left-0 w-full h-137.5 z-20 pointer-events-none"
+            class="absolute left-0 w-full z-20 pointer-events-none"
           >
             <img
               id="box"
