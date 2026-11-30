@@ -18,7 +18,5 @@ npm ci
 
 ## Alt+C4 documentation
 
-The [Alt+C4 project guide](docs/altc4/README.md) contains the current task status,
-source map, contracts, setup, verification history and remaining phase roadmap.
-Start with the [Phase 3 specification](docs/altc4/README.md#phase-3-specification)
-for T6 Server-Side Checking, or [run the current lobby](docs/altc4/README.md#run-and-verify).
+The [Alt+C4 guide](docs/altc4/README.md) explains the game, roles, audio,
+local setup, source layout, verification commands, and known limits.

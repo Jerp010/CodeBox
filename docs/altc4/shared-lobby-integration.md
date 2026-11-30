@@ -53,9 +53,27 @@ Native Tauri, separate physical devices and public tunnel playback were not
 verified. Headless Chromium media playback was observed; physical audio output
 was not assessed.
 
-## Next action
+## PR and review status
 
-Stop before pushing. After user approval, push `ALTC4-jeff`, create or update its
-PR with base `dev`, verify GitHub mergeability, and request CodeRabbit review if
-it has not started automatically. Report actionable findings before follow-up
-edits. Do not merge the PR.
+[PR #22](https://github.com/Jerp010/CodeBox/pull/22) targets `dev`. The branch
+was pushed at `4ba41ad`, and GitHub reported it mergeable. The PR remains open
+and unmerged.
+
+CodeRabbit CLI completed a review of that head against base
+`9c9871d34b59147fa49e579a8a67904a39482401` and raised two major test-reliability
+issues:
+
+- `tests/altc4/backend.limits.test.cjs:84`: register a bounded WebSocket close
+  wait before sending the oversized frame. Assert the error reply separately.
+- `tests/altc4/lifecycle.network.test.cjs:484,533,572,699`: bound checker-admission
+  waits and fail if the submission settles before the checker is entered.
+
+Both issues were checked against the source and reported to the user. No test
+or runtime fixes have been applied. GitHub has not posted a CodeRabbit review;
+the results above came from the signed-in CLI. CodeRabbit reports that this
+repository is not connected to an accessible CodeRabbit organization.
+
+The subsequent documentation-only cleanup replaces the historical phase guide
+with a current Alt+C4 README and removes the planning and draft documents.
+Next: address the reported test issues only after user authorization. Do not
+merge the PR.
