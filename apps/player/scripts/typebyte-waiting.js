@@ -30,7 +30,6 @@ function initializeTypebyteWaiting() {
         }
         gameOverRevealed = true;
         queuedGameOverOutcome = null;
-        playerAudio.stop("playerLoop");
         playerScreenController.showResults(outcome);
     }
 
@@ -66,7 +65,6 @@ function initializeTypebyteWaiting() {
         clearPendingPlayerTimers();
         queuedGameOverOutcome = null;
         gameOverRevealed = false;
-        playerAudio.stop("playerLoop");
         playerAudio.stop("countdown");
         playerAudio.stop("defeat");
 
@@ -140,7 +138,6 @@ function initializeTypebyteWaiting() {
                 playerAudio.playSfx("hpLoss", { volume: 0.9 });
             },
             onDefeated() {
-                playerAudio.stop("playerLoop");
                 playerAudio.playSfx("defeat", { volume: 0.9 });
                 if (queuedGameOverOutcome && !gameOverRevealed) {
                     const outcome = queuedGameOverOutcome;
@@ -172,9 +169,6 @@ function initializeTypebyteWaiting() {
             playerScreenController.setWaitingForNextTurn(true);
         } else {
             playerScreenController.focusInput();
-            if (!isDefeated) {
-                playerAudio.playLoop("playerLoop", 0.5);
-            }
         }
     }
 
@@ -336,9 +330,6 @@ function initializeTypebyteWaiting() {
         if (typeof detail.timerRemainingSeconds === "number") {
             playerScreenController.setTimer(detail.timerRemainingSeconds);
         }
-        if (!playerScreenController.isDefeated()) {
-            playerAudio.playLoop("playerLoop", 0.5);
-        }
     });
 
     document.addEventListener("typebyte:timer-tick", (event) => {
@@ -384,9 +375,6 @@ function initializeTypebyteWaiting() {
             currentChallengeId = null;
         }
         playerScreenController.focusInput();
-        if (!playerScreenController.isDefeated()) {
-            playerAudio.playLoop("playerLoop", 0.5);
-        }
     });
 
     document.addEventListener("typebyte:player-attack", (event) => {
