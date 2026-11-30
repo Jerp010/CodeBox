@@ -276,6 +276,24 @@ async function main() {
   await host.getByTestId('host-return-main-menu').click();
   await expect(host.locator('#altc4-shared-round')).toBeHidden();
   await expect(host.locator('#main-menu')).toBeVisible();
+  // Lobby exit uses the shared room lifecycle and supports cancelling.
+  await host.locator('.folder-trigger[data-mode="AltC4"]').click({ position: { x: 150, y: 20 } });
+  await expect(host.locator('#lobby-altc4')).toBeVisible();
+  await expect(host.locator('#altc4-room-code')).not.toHaveText('------');
+  const exitCode = await host.locator('#altc4-room-code').textContent();
+  const exitingPlayer = await page({ width: 412, height: 917 });
+  await join(exitingPlayer, exitCode, 'Lobby exit');
+  await expect(exitingPlayer.locator('#altc4-player-ready')).toBeEnabled();
+  host.once('dialog', dialog => dialog.dismiss());
+  await host.locator('#altc4-return-menu').click();
+  await expect(host.locator('#lobby-altc4')).toBeVisible();
+  assert.ok(getRoom(exitCode), 'cancel keeps the room open');
+  host.once('dialog', dialog => dialog.accept());
+  await host.locator('#altc4-return-menu').click();
+  await expect(host.locator('#main-menu')).toBeVisible();
+  await expect(host.locator('#lobby-altc4')).toBeHidden();
+  await expect.poll(() => exitingPlayer.framesReceived.some(m => m.type === 'ROOM_CLOSED')).toBe(true);
+  assert.equal(getRoom(exitCode), null, 'confirmed exit removes the room');
   for (const mode of ['CodeBlock', 'TypeByte']) {
     const h = mode === 'TypeByte' ? host : await page();
     if (mode !== 'TypeByte') await h.goto(hostUrl);

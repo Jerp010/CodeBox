@@ -22,6 +22,15 @@ function initializeAltC4Lobby() {
     let displayTimer = null;
     let pendingSettings = null;
 
+    document.querySelector("#altc4-return-menu").addEventListener("click", () => {
+        if (!activeRoomCode) return;
+        if (window.confirm("End this session and return to the main menu? All connected players will be disconnected.")) {
+            document.dispatchEvent(new CustomEvent("codebox:end-room-request", {
+                detail: { roomCode: activeRoomCode }
+            }));
+        }
+    });
+
     closeSettingsButton.addEventListener("click", () => {
         settingsDialog.close();
     });
