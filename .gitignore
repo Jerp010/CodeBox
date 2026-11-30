@@ -8,6 +8,9 @@ node_modules/
 # AI/agent tool workspace state 
 .kilo/
 .freebuff/
+.agents/
+.superpowers/
+.specs/
 
 # OS artifacts
 .DS_Store
@@ -17,4 +20,8 @@ Thumbs.db
 *.log
 npm-debug.log*
 
+# Alt+C4 generated output
+/apps/player/dist/
+/dist-server/
+/artifacts/altc4/
 agent-memory

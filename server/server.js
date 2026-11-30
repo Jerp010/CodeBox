@@ -11,6 +11,8 @@ const ngrok = require('@ngrok/ngrok');
 server.listen(port, () => {
     console.log("CodeBox server is running on port 3000");
 
+    if (process.argv.includes("--local")) return;
+
     (async function startNgrokTunnel() {
         try {
         const listener = await ngrok.forward({

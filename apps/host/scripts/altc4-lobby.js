@@ -22,6 +22,15 @@ function initializeAltC4Lobby() {
     let displayTimer = null;
     let pendingSettings = null;
 
+    document.querySelector("#altc4-return-menu").addEventListener("click", () => {
+        if (!activeRoomCode) return;
+        if (window.confirm("End this session and return to the main menu? All connected players will be disconnected.")) {
+            document.dispatchEvent(new CustomEvent("codebox:end-room-request", {
+                detail: { roomCode: activeRoomCode }
+            }));
+        }
+    });
+
     closeSettingsButton.addEventListener("click", () => {
         settingsDialog.close();
     });
@@ -65,7 +74,7 @@ function initializeAltC4Lobby() {
 
         applySettingsButton.disabled = true;
         closeSettingsButton.disabled = true;
-        settingsStatus.textContent = "Sending settings to the browser host...";
+        settingsStatus.textContent = "Applying round settings...";
         document.dispatchEvent(new CustomEvent("codebox:apply-altc4-settings", {
             detail: {
                 roomCode: activeRoomCode,

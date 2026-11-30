@@ -6,8 +6,11 @@ const {
     startRoom,
     removePlayerByConnection,
     removeRoomByCreator,
+    retireRoom,
     handleDisconnect
 } = require("../rooms/roomManager.js");
+const { createAltC4Adapter } = require("../rooms/altc4Adapter.js");
+const altc4 = createAltC4Adapter(getRoom, removeRoomByCreator, retireRoom);
 const typebyteLobby = require("../../games/typebyte/server/lobby.js");
 const typebyteWs = require("../../games/typebyte/server/wsHandlers.js");
 const typebyteSession = require("../../games/typebyte/server/session.js");
@@ -19,27 +22,22 @@ const http = require("http");
 const express = require("express");
 const path = require("path");
 
-function hasFullAltC4Room(room) {
-    const connectedPlayerCount = room.players.filter(player =>
-        player.connection && player.connection.readyState === 1
-    ).length;
-
-    return connectedPlayerCount === room.maxPlayers;
-}
-
 /* Creates the HTTP server */
 
 /* Initialize Express */
 const app = express();
 
 /* Locate the Player PWA directory */
-const playerDirectory = path.join(__dirname, "../../apps/player");
+const playerDirectory = path.join(__dirname, "../../apps/player/dist");
 
 /* Serve the Player PWA's static files */
 app.use(express.static(playerDirectory));
 
 const gamesDirectory = path.join(__dirname, "../../games");
-app.use("/games", express.static(gamesDirectory));
+// Alt+C4 browser code is bundled; its source tree contains private puzzle answers.
+for (const mode of ["codeblock", "typebyte"]) {
+    app.use(`/games/${mode}`, express.static(path.join(gamesDirectory, mode)));
+}
 
 /* Create the HTTP server */
 const server = http.createServer(app);
@@ -82,6 +80,7 @@ wss.on("connection", (ws) => {
 
       try {
           roomRequest = JSON.parse(data.toString());
+          if (altc4.handle(ws, roomRequest)) return;
 
           if (roomRequest.type === "CREATE_ROOM") {
               const generatedRoom = createRoom(roomRequest.gameMode, ws);
@@ -95,6 +94,7 @@ wss.on("connection", (ws) => {
               };
 
               ws.send(JSON.stringify(response));
+              if (generatedRoom.gameMode === "AltC4") altc4.create(generatedRoom, ws);
               console.log("Room Sent:", response);
           }
 
@@ -121,6 +121,8 @@ wss.on("connection", (ws) => {
               if (room.gameMode === "TypeByte" && room.status === "playing") {
                   activeTypeByteSnapshot = typebyteWs.joinActiveMatch(room, player);
               }
+
+              if (room.gameMode === "AltC4") altc4.join(room, player);
 
               // Create a safe player list without WebSocket connections
               const safePlayers = room.players.map(player => ({
@@ -481,123 +483,9 @@ wss.on("connection", (ws) => {
               console.log("TypeByte Player Rejoined:", code, roomRequest.playerId);
           }
 
-          else if (roomRequest.type === "OPEN_ALT_C4_CONFIG") {
-              const roomCode = typeof roomRequest.roomCode === "string"
-                  ? roomRequest.roomCode.trim().toUpperCase()
-                  : "";
-              const room = getRoom(roomCode);
-
-              if (!room) {
-                  throw new Error("ROOM_NOT_FOUND");
-              }
-              if (room.gameMode !== "AltC4") {
-                  throw new Error("INVALID_GAME_MODE");
-              }
-              if (room.status !== "waiting") {
-                  throw new Error("ROOM_NOT_WAITING");
-              }
-
-              const player = room.players.find(candidate =>
-                  candidate.connection === ws &&
-                  candidate.playerId === roomRequest.playerId
-              );
-
-              if (!player) {
-                  throw new Error("PLAYER_NOT_IN_ROOM");
-              }
-              if (player.role !== "lobby_host") {
-                  throw new Error("UNAUTHORIZED");
-              }
-              if (!hasFullAltC4Room(room)) {
-                  throw new Error("ROOM_NOT_FULL");
-              }
-              if (
-                  !room.creatorConnection ||
-                  room.creatorConnection.readyState !== 1
-              ) {
-                  throw new Error("HOST_UNAVAILABLE");
-              }
-
-              room.creatorConnection.send(JSON.stringify({
-                  type: "OPEN_ALT_C4_CONFIG",
-                  roomCode: room.roomCode,
-                  playerId: player.playerId
-              }));
-
-              ws.send(JSON.stringify({
-                  type: "ALT_C4_CONFIG_OPENED",
-                  roomCode: room.roomCode
-              }));
-          }
-
-          else if (roomRequest.type === "APPLY_ALT_C4_SETTINGS") {
-              const roomCode = typeof roomRequest.roomCode === "string"
-                  ? roomRequest.roomCode.trim().toUpperCase()
-                  : "";
-              const room = getRoom(roomCode);
-
-              if (!room) {
-                  throw new Error("ROOM_NOT_FOUND");
-              }
-              if (room.creatorConnection !== ws) {
-                  throw new Error("UNAUTHORIZED");
-              }
-              if (room.gameMode !== "AltC4") {
-                  throw new Error("INVALID_GAME_MODE");
-              }
-              if (room.status !== "waiting") {
-                  throw new Error("ROOM_NOT_WAITING");
-              }
-              if (!hasFullAltC4Room(room)) {
-                  throw new Error("ROOM_NOT_FULL");
-              }
-
-              const settings = roomRequest.settings;
-              if (
-                  !settings ||
-                  typeof settings !== "object" ||
-                  Array.isArray(settings) ||
-                  !Number.isInteger(settings.durationMinutes) ||
-                  settings.durationMinutes < 2 ||
-                  settings.durationMinutes > 15 ||
-                  !Number.isInteger(settings.panels) ||
-                  settings.panels < 3 ||
-                  settings.panels > 5 ||
-                  !["cpp", "java", "python"].includes(settings.language)
-              ) {
-                  throw new Error("INVALID_SETTINGS");
-              }
-
-              const browserHost = room.players.find(player =>
-                  player.role === "lobby_host"
-              );
-              if (
-                  !browserHost ||
-                  !browserHost.connection ||
-                  browserHost.connection.readyState !== 1
-              ) {
-                  throw new Error("BROWSER_HOST_UNAVAILABLE");
-              }
-
-              const validatedSettings = {
-                  durationMinutes: settings.durationMinutes,
-                  panels: settings.panels,
-                  language: settings.language
-              };
-
-              browserHost.connection.send(JSON.stringify({
-                  type: "ALT_C4_SETTINGS_APPLIED",
-                  roomCode: room.roomCode,
-                  settings: validatedSettings
-              }));
-
-              ws.send(JSON.stringify({
-                  type: "ALT_C4_SETTINGS_SHARED",
-                  roomCode: room.roomCode
-              }));
-          }
-
           else if (roomRequest.type === "END_ROOM") {
+              const room = getRoom(roomRequest.roomCode);
+              if (room?.creatorConnection === ws) altc4.end(room, ws);
               const endedRoom = endRoom(roomRequest.roomCode, ws);
               // [CodeBlock] Clean up any active CodeBlock game timers when room ends
               codeblockEngine.cleanupRoomGame(endedRoom.roomCode);
@@ -642,7 +530,8 @@ wss.on("connection", (ws) => {
 
           ws.send(JSON.stringify({
               type: responseType,
-              code: error.message
+              code: error.message,
+              roomCode: roomRequest?.roomCode
           }));
       }
   });
@@ -650,6 +539,10 @@ wss.on("connection", (ws) => {
   /* Detect when the client disconnects */
   ws.on("close", () => {
     console.log("Client Disconnected");
+
+    // [Alt+C4] The adapter owns seat retention and room retirement. Never hand
+    // an Alt+C4 host seat to a connected browser player.
+    if (altc4.disconnect(ws)) return;
 
     // Transfer desktop-host privileges if it disconnects unexpectedly.
     const hostTransfer = removeRoomByCreator(ws);
@@ -772,4 +665,5 @@ wss.on("connection", (ws) => {
   });
 });
 
+server.on("close", () => altc4.close());
 module.exports = { server, wss };

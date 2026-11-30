@@ -101,9 +101,17 @@ function fitCodeFontSize(line) {
     return 17;
 }
 
-function startQuestionTimer(secondsEl, barFillEl, durationMs, startedAt, isReveal) {
+function startQuestionTimer(
+    secondsEl,
+    barFillEl,
+    durationMs,
+    startedAt,
+    isReveal,
+    onCountdownTick = null
+) {
     if (!barFillEl || !durationMs || durationMs <= 0) return () => {};
     let rafId = null;
+    let lastTickSec = null;
     const startTime = typeof startedAt === "number" ? startedAt : Date.now();
 
     function tick() {
@@ -115,6 +123,12 @@ function startQuestionTimer(secondsEl, barFillEl, durationMs, startedAt, isRevea
             const secs = Math.ceil(remainingMs / 1000);
             secondsEl.textContent = String(secs);
             secondsEl.classList.toggle("is-urgent", secs <= 5 && secs > 0);
+            if (secs <= 5 && secs > 0 && secs !== lastTickSec) {
+                lastTickSec = secs;
+                if (typeof onCountdownTick === "function") {
+                    onCountdownTick(secs);
+                }
+            }
         }
         if (remainingMs > 0) {
             rafId = window.requestAnimationFrame(tick);
@@ -299,7 +313,8 @@ export function renderQuestionScreen(container, view, handlers = {}) {
         container.querySelector("[data-q-progress-fill]"),
         durationMs,
         startedAt,
-        isReveal
+        isReveal,
+        handlers.onCountdownTick
     );
 
     container

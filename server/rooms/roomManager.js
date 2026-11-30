@@ -217,6 +217,20 @@ function removePlayerByConnection(connection) {
     return null;
 }
 
+// Remove a room and free its code without promoting anyone. Used when a mode
+// owns session retirement itself (e.g. an Alt+C4 recovery window expiring) and a
+// browser player must not inherit the desktop-host seat.
+function retireRoom(roomCode) {
+    const code = typeof roomCode === "string"
+        ? roomCode.trim().toUpperCase()
+        : "";
+    const room = getRoom(code);
+    if (!room) return null;
+
+    rooms.delete(room.roomCode);
+    return room;
+}
+
 // Transfer desktop-host ownership to the first remaining browser player.
 function removeRoomByCreator(creatorConnection) {
     for (const [roomCode, room] of rooms.entries()) {
@@ -315,6 +329,7 @@ module.exports = {
     endRoom,
     removePlayerByConnection,
     removeRoomByCreator,
+    retireRoom,
     registerDisconnectHandler,
     handleDisconnect,
     startRoom,

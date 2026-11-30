@@ -1,235 +1,341 @@
-const { test } = require("node:test");
+const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const WebSocket = require("ws");
+
+// Shorten the Alt+C4 recovery window for the expiry regression. The adapter
+// reads this once at module load, before the engine registry is created.
+process.env.CODEBOX_ALTC4_SEAT_RETENTION_MS = "3000";
+
 const { server, wss } = require("./websocket");
 
-function connectClient(url) {
+let url;
+
+function client(target) {
+    const ws = new WebSocket(target);
+    const messages = [];
+    ws.on("message", (data) => {
+        try {
+            messages.push(JSON.parse(data.toString()));
+        } catch {
+            // The shared server still sends a plain-text welcome frame.
+        }
+    });
     return new Promise((resolve, reject) => {
-        const client = new WebSocket(url);
-        client.once("open", () => resolve(client));
-        client.once("error", reject);
+        ws.once("open", () => resolve({ ws, messages }));
+        ws.once("error", reject);
     });
 }
 
-function waitForMessage(client, type) {
+async function wait(c, predicate, timeoutMs = 6000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        const index = c.messages.findIndex(predicate);
+        if (index !== -1) return c.messages.splice(index, 1)[0];
+        await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(
+        `Timed out waiting for message; received ${c.messages.map((m) => m.type).join(", ")}`
+    );
+}
+
+async function request(c, data, type) {
+    c.ws.send(JSON.stringify(data));
+    return wait(c, (m) => m.type === type);
+}
+
+let sequence = 0;
+
+async function action(c, state, type, payload = {}) {
+    const id = `shared-${++sequence}`;
+    c.ws.send(
+        JSON.stringify({
+            v: 1,
+            id,
+            type,
+            roomId: state.roomId,
+            roundNo: state.round?.roundNo || 0,
+            payload,
+        })
+    );
+    return wait(c, (m) => m.id === id);
+}
+
+function waitClose(c, timeoutMs = 10000) {
     return new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => {
-            cleanup();
-            reject(new Error(`Timed out waiting for ${type}`));
-        }, 5000);
-
-        function cleanup() {
-            clearTimeout(timeout);
-            client.off("message", onMessage);
-            client.off("error", onError);
+        if (c.ws.readyState === WebSocket.CLOSED) {
+            resolve(1005);
+            return;
         }
-
-        function onMessage(data) {
-            let response;
-
-            try {
-                response = JSON.parse(data.toString());
-            } catch {
-                return;
-            }
-
-            if (response.type === type) {
-                cleanup();
-                resolve(response);
-            }
-        }
-
-        function onError(error) {
-            cleanup();
-            reject(error);
-        }
-
-        client.on("message", onMessage);
-        client.on("error", onError);
-    });
-}
-
-function sendAndWait(client, request, responseType) {
-    const response = waitForMessage(client, responseType);
-    client.send(JSON.stringify(request));
-    return response;
-}
-
-test("relays Alt+C4 settings from the desktop host to the lobby host", async (t) => {
-    await new Promise((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, resolve);
-    });
-
-    const address = server.address();
-    assert.ok(address && typeof address !== "string");
-    const url = `ws://127.0.0.1:${address.port}`;
-
-    t.after(async () => {
-        for (const client of wss.clients) {
-            client.terminate();
-        }
-
-        await new Promise(resolve => wss.close(resolve));
-        await new Promise((resolve, reject) => {
-            server.close(error => error ? reject(error) : resolve());
+        const timer = setTimeout(() => {
+            reject(new Error("Timed out waiting for the socket to close"));
+        }, timeoutMs);
+        c.ws.once("close", (code) => {
+            clearTimeout(timer);
+            resolve(code);
         });
     });
+}
 
-    const desktopHost = await connectClient(url);
-    const room = await sendAndWait(desktopHost, {
-        type: "CREATE_ROOM",
-        gameMode: "AltC4"
-    }, "ROOM_CREATED");
+before(async () => {
+    await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+    });
+    url = `ws://127.0.0.1:${server.address().port}`;
+});
 
-    const browserHost = await connectClient(url);
-    const hostJoinEvent = waitForMessage(desktopHost, "PLAYER_JOINED");
-    const hostJoin = await sendAndWait(browserHost, {
-        type: "JOIN_ROOM",
-        roomCode: room.roomCode,
-        playerName: "Browser Host"
-    }, "JOIN_SUCCESS");
-    await hostJoinEvent;
+after(async () => {
+    for (const ws of wss.clients) ws.terminate();
+    await new Promise((resolve) => wss.close(resolve));
+    await new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+    });
+});
 
-    const blockedStart = await sendAndWait(browserHost, {
-        type: "OPEN_ALT_C4_CONFIG",
-        roomCode: room.roomCode,
-        playerId: hostJoin.playerId
-    }, "ALT_C4_CONFIG_ERROR");
-    assert.equal(blockedStart.code, "ROOM_NOT_FULL");
-
-    const settings = {
-        durationMinutes: 9,
-        panels: 4,
-        language: "python"
-    };
-    const blockedSettings = await sendAndWait(desktopHost, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings
-    }, "ALT_C4_SETTINGS_ERROR");
-    assert.equal(blockedSettings.code, "ROOM_NOT_FULL");
-
-    const secondPlayer = await connectClient(url);
-    const hostPlayerUpdateEvent = waitForMessage(browserHost, "PLAYER_JOINED");
-    const secondJoin = await sendAndWait(secondPlayer, {
-        type: "JOIN_ROOM",
-        roomCode: room.roomCode,
-        playerName: "Player Two"
-    }, "JOIN_SUCCESS");
-    const hostPlayerUpdate = await hostPlayerUpdateEvent;
-    assert.equal(hostPlayerUpdate.roomCode, room.roomCode);
-    assert.equal(hostPlayerUpdate.playerCount, 2);
-
-    const relayEvent = waitForMessage(desktopHost, "OPEN_ALT_C4_CONFIG");
-    const browserAck = await sendAndWait(browserHost, {
-        type: "OPEN_ALT_C4_CONFIG",
-        roomCode: room.roomCode,
-        playerId: hostJoin.playerId
-    }, "ALT_C4_CONFIG_OPENED");
-    const relay = await relayEvent;
-
-    assert.equal(browserAck.roomCode, room.roomCode);
-    assert.equal(relay.roomCode, room.roomCode);
-    assert.equal(relay.playerId, hostJoin.playerId);
-
-    const settingsEvent = waitForMessage(
-        browserHost,
-        "ALT_C4_SETTINGS_APPLIED"
+test("only the desktop Host applies validated Alt+C4 settings while both browsers stay in lobby", async () => {
+    const host = await client(url);
+    const room = await request(
+        host,
+        { type: "CREATE_ROOM", gameMode: "AltC4" },
+        "ROOM_CREATED"
     );
-    const settingsAck = await sendAndWait(desktopHost, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings
-    }, "ALT_C4_SETTINGS_SHARED");
-    const appliedSettings = await settingsEvent;
 
-    assert.equal(settingsAck.roomCode, room.roomCode);
-    assert.equal(appliedSettings.roomCode, room.roomCode);
-    assert.deepEqual(appliedSettings.settings, settings);
-
-    const invalidSettings = await sendAndWait(desktopHost, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings: {
-            durationMinutes: 16,
-            panels: 4,
-            language: "python"
-        }
-    }, "ALT_C4_SETTINGS_ERROR");
-    assert.equal(invalidSettings.code, "INVALID_SETTINGS");
-
-    const rejectedRequest = await sendAndWait(secondPlayer, {
-        type: "OPEN_ALT_C4_CONFIG",
-        roomCode: room.roomCode,
-        playerId: secondJoin.playerId
-    }, "ALT_C4_CONFIG_ERROR");
-
-    assert.equal(rejectedRequest.code, "UNAUTHORIZED");
-
-    const rejectedSettings = await sendAndWait(secondPlayer, {
-        type: "APPLY_ALT_C4_SETTINGS",
-        roomCode: room.roomCode,
-        settings
-    }, "ALT_C4_SETTINGS_ERROR");
-    assert.equal(rejectedSettings.code, "UNAUTHORIZED");
-
-    const hostTransferEvent = waitForMessage(
-        browserHost,
-        "HOST_PRIVILEGE_TRANSFERRED"
+    const a = await client(url);
+    const b = await client(url);
+    await request(
+        a,
+        { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "Alpha" },
+        "JOIN_SUCCESS"
     );
-    desktopHost.close();
-    const hostTransfer = await hostTransferEvent;
+    await request(
+        b,
+        { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "Beta" },
+        "JOIN_SUCCESS"
+    );
 
-    assert.equal(hostTransfer.roomCode, room.roomCode);
-    assert.equal(hostTransfer.newHostId, hostJoin.playerId);
+    const settings = { durationMinutes: 5, panels: 3, language: "java" };
 
-    const typebyteRoom = await sendAndWait(desktopHost, {
-        type: "CREATE_ROOM",
-        gameMode: "TypeByte"
-    }, "ROOM_CREATED");
+    // Browser players may neither open the host config nor apply settings.
+    for (const player of [a, b]) {
+        const denied = await request(
+            player,
+            { type: "APPLY_ALT_C4_SETTINGS", roomCode: room.roomCode, settings },
+            "ALT_C4_SETTINGS_ERROR"
+        );
+        assert.equal(denied.code, "UNAUTHORIZED");
 
-    const typebyteHostJoinEvent = waitForMessage(desktopHost, "PLAYER_JOINED");
-    const firstTypeBytePlayer = await connectClient(url);
-    await sendAndWait(firstTypeBytePlayer, {
-        type: "JOIN_ROOM",
-        roomCode: typebyteRoom.roomCode,
-        playerName: "TypeByte One"
-    }, "JOIN_SUCCESS");
-    await typebyteHostJoinEvent;
+        const config = await request(
+            player,
+            { type: "OPEN_ALT_C4_CONFIG", roomCode: room.roomCode },
+            "ALT_C4_CONFIG_ERROR"
+        );
+        assert.equal(config.code, "UNAUTHORIZED");
+    }
 
-    await sendAndWait(firstTypeBytePlayer, {
-        type: "SELECT_LANGUAGE",
-        roomCode: typebyteRoom.roomCode,
-        language: "python"
-    }, "LANGUAGE_SELECTED");
+    const applied = await request(
+        host,
+        { type: "APPLY_ALT_C4_SETTINGS", roomCode: room.roomCode, settings },
+        "ALT_C4_SETTINGS_SHARED"
+    );
+    assert.deepEqual(applied.config, {
+        durationSec: 300,
+        panelCount: 3,
+        language: "java",
+    });
+    assert.equal(applied.phase, "lobby");
 
-    await sendAndWait(desktopHost, {
-        type: "START_GAME",
-        roomCode: typebyteRoom.roomCode
-    }, "GAME_STARTED");
+    for (const patch of [
+        { durationMinutes: 16 },
+        { panels: 2 },
+        { language: "javascript" },
+    ]) {
+        const invalid = await request(
+            host,
+            {
+                type: "APPLY_ALT_C4_SETTINGS",
+                roomCode: room.roomCode,
+                settings: { ...settings, ...patch },
+            },
+            "ALT_C4_SETTINGS_ERROR"
+        );
+        assert.equal(invalid.code, "INVALID_SETTINGS");
+    }
+});
 
-    const midgameJoinEvent = waitForMessage(desktopHost, "PLAYER_JOINED");
-    const midgamePlayer = await connectClient(url);
-    const midgameJoin = await sendAndWait(midgamePlayer, {
-        type: "JOIN_ROOM",
-        roomCode: typebyteRoom.roomCode,
-        playerName: "TypeByte Midgame"
-    }, "JOIN_SUCCESS");
-    await midgameJoinEvent;
+test("TypeByte accepts a mid-match join, applies a late language, and transfers host on disconnect", async () => {
+    const host = await client(url);
+    const room = await request(
+        host,
+        { type: "CREATE_ROOM", gameMode: "TypeByte" },
+        "ROOM_CREATED"
+    );
 
+    const player = await client(url);
+    const joined = await request(
+        player,
+        { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "TypeByte One" },
+        "JOIN_SUCCESS"
+    );
+    assert.equal(joined.role, "lobby_host");
+
+    await request(
+        player,
+        { type: "SELECT_LANGUAGE", roomCode: room.roomCode, language: "python" },
+        "LANGUAGE_SELECTED"
+    );
+    await request(
+        host,
+        { type: "START_GAME", roomCode: room.roomCode },
+        "GAME_STARTED"
+    );
+
+    const midgame = await client(url);
+    const midgameJoin = await request(
+        midgame,
+        { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "TypeByte Midgame" },
+        "JOIN_SUCCESS"
+    );
     assert.equal(midgameJoin.midgame, true);
     assert.equal(midgameJoin.gameMode, "TypeByte");
-    assert.equal(midgameJoin.playerName, "TypeByte Midgame");
 
-    const midgameRejoin = waitForMessage(midgamePlayer, "TYPEBYTE_REJOIN_SUCCESS");
-    await sendAndWait(midgamePlayer, {
-        type: "SELECT_LANGUAGE",
-        roomCode: typebyteRoom.roomCode,
-        language: "javascript"
-    }, "LANGUAGE_SELECTED");
-    const midgameSnapshot = await midgameRejoin;
+    const rejoinSnapshot = wait(midgame, (m) => m.type === "TYPEBYTE_REJOIN_SUCCESS");
+    await request(
+        midgame,
+        { type: "SELECT_LANGUAGE", roomCode: room.roomCode, language: "javascript" },
+        "LANGUAGE_SELECTED"
+    );
+    const snapshot = await rejoinSnapshot;
+    assert.equal(snapshot.language, "javascript");
+    assert.equal(snapshot.roomCode, room.roomCode);
 
-    assert.equal(midgameSnapshot.language, "javascript");
-    assert.equal(midgameSnapshot.roomCode, typebyteRoom.roomCode);
+    // PR #23's intended takeover: the remaining connected player inherits the host seat.
+    const transferEvent = wait(player, (m) => m.type === "HOST_PRIVILEGE_TRANSFERRED");
+    host.ws.close();
+    const transfer = await transferEvent;
+    assert.equal(transfer.roomCode, room.roomCode);
+    assert.equal(transfer.newHostId, joined.playerId);
+});
+
+test("a normal CodeBlock lobby still accepts players and live-ready updates", async () => {
+    const host = await client(url);
+    const room = await request(
+        host,
+        { type: "CREATE_ROOM", gameMode: "CodeBlock" },
+        "ROOM_CREATED"
+    );
+
+    const leader = await client(url);
+    const leaderJoin = await request(
+        leader,
+        { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "Leader" },
+        "JOIN_SUCCESS"
+    );
+    assert.equal(leaderJoin.role, "lobby_host");
+
+    const second = await client(url);
+    const joined = await request(
+        second,
+        { type: "JOIN_ROOM", roomCode: room.roomCode, playerName: "Second" },
+        "JOIN_SUCCESS"
+    );
+    assert.equal(joined.gameMode, "CodeBlock");
+
+    const ready = await request(
+        second,
+        { type: "PLAYER_READY", roomCode: room.roomCode, ready: true },
+        "PLAYER_READY_UPDATED"
+    );
+    assert.equal(ready.readyCount, 1);
+    assert.equal(ready.readyTotal, 1);
+    assert.equal(ready.players.find((p) => p.playerId === joined.playerId).ready, true);
+});
+
+test("an Alt+C4 Host can resume inside the recovery window", async () => {
+    const host = await client(url);
+    const created = await request(
+        host,
+        { type: "CREATE_ROOM", gameMode: "AltC4" },
+        "ROOM_CREATED"
+    );
+    const hostHandshake = await wait(host, (m) => m.type === "joined");
+    assert.equal(hostHandshake.payload.joinCode, created.roomCode);
+
+    const a = await client(url);
+    const b = await client(url);
+    await request(a, { type: "JOIN_ROOM", roomCode: created.roomCode, playerName: "Alpha" }, "JOIN_SUCCESS");
+    await request(b, { type: "JOIN_ROOM", roomCode: created.roomCode, playerName: "Beta" }, "JOIN_SUCCESS");
+    const state = hostHandshake.payload.lobbyState;
+
+    await request(
+        host,
+        {
+            type: "APPLY_ALT_C4_SETTINGS",
+            roomCode: created.roomCode,
+            settings: { durationMinutes: 5, panels: 3, language: "java" },
+        },
+        "ALT_C4_SETTINGS_SHARED"
+    );
+    await action(a, state, "set_ready", { ready: true });
+    await action(b, state, "set_ready", { ready: true });
+    const started = await action(host, state, "start_round");
+    assert.equal(started.type, "round_started");
+
+    // The host drops mid-round. The adapter must keep the seat rather than
+    // promoting Alpha or Beta, so the host can still resume.
+    await new Promise((resolve) => {
+        host.ws.once("close", resolve);
+        host.ws.close();
+    });
+
+    const returning = await client(url);
+    const resumed = await action(
+        returning,
+        { roomId: "", round: null },
+        "resume",
+        { resumeToken: hostHandshake.payload.resumeToken }
+    );
+    assert.equal(resumed.type, "resumed", JSON.stringify(resumed.payload));
+    assert.equal(resumed.payload.joinCode, created.roomCode);
+    assert.equal(resumed.payload.participantId, hostHandshake.payload.participantId);
+
+    const ended = await request(
+        returning,
+        { type: "END_ROOM", roomCode: created.roomCode },
+        "ROOM_ENDED"
+    );
+    assert.equal(ended.roomCode, created.roomCode);
+});
+
+test("an expired Alt+C4 Host retires the room and code even with a player connected", async () => {
+    const host = await client(url);
+    const created = await request(
+        host,
+        { type: "CREATE_ROOM", gameMode: "AltC4" },
+        "ROOM_CREATED"
+    );
+
+    const player = await client(url);
+    await request(
+        player,
+        { type: "JOIN_ROOM", roomCode: created.roomCode, playerName: "Still Here" },
+        "JOIN_SUCCESS"
+    );
+
+    const playerClosed = waitClose(player);
+    await new Promise((resolve) => {
+        host.ws.once("close", resolve);
+        host.ws.close();
+    });
+
+    // No promotion: the browser player's session expires with the host's window.
+    const closeCode = await playerClosed;
+    assert.equal(closeCode, 4002);
+
+    const rejoin = await client(url);
+    const denied = await request(
+        rejoin,
+        { type: "JOIN_ROOM", roomCode: created.roomCode, playerName: "Too Late" },
+        "JOIN_ERROR"
+    );
+    assert.equal(denied.code, "ROOM_NOT_FOUND");
 });
