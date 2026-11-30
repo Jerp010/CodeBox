@@ -1,13 +1,13 @@
 {
   "language": "python",
-  "version": 1,
+  "version": 2,
   "questions": [
     {
       "id": "py-e01",
       "difficulty": "easy",
       "lines": [
         "def add_bonus(score, bonus):",
-        "    total = 0",
+        "    total = score",
         "    if bonus > 0:",
         "        {{blank}}",
         "    return total"
@@ -15,7 +15,7 @@
       "options": [
         "total = score + bonus",
         "total == score + bonus",
-        "total += score - bonus",
+        "total = score - bonus",
         "total = \"score + bonus\""
       ],
       "correctIndex": 0,
@@ -38,7 +38,7 @@
         "if n == 2:"
       ],
       "correctIndex": 0,
-      "explanation": "An even number has remainder 0 when divided by 2 (n % 2 == 0)."
+      "explanation": "An even number has remainder 0 when divided by 2."
     },
     {
       "id": "py-e03",
@@ -57,7 +57,7 @@
         "msg = name * prefix"
       ],
       "correctIndex": 0,
-      "explanation": "The + operator concatenates two strings in Python."
+      "explanation": "The + operator joins two strings in Python."
     },
     {
       "id": "py-e04",
@@ -76,14 +76,14 @@
         "ans = x + factor"
       ],
       "correctIndex": 0,
-      "explanation": "Multiplying by 2 uses the * operator (** raises to a power)."
+      "explanation": "Use * to multiply (** raises to a power)."
     },
     {
       "id": "py-e05",
       "difficulty": "easy",
       "lines": [
-        "def get_first(items):",
-        "    if len(items) == 0:",
+        "def first_item(items):",
+        "    if not items:",
         "        return None",
         "    {{blank}}",
         "    return first"
@@ -95,26 +95,26 @@
         "first = items(0)"
       ],
       "correctIndex": 0,
-      "explanation": "Python lists are 0-indexed, so items[0] accesses the first item."
+      "explanation": "Python lists are 0-indexed, so items[0] is the first item."
     },
     {
       "id": "py-e06",
       "difficulty": "easy",
       "lines": [
-        "def add_item(cart, item):",
+        "def add_to_cart(cart, item):",
         "    if item:",
         "        {{blank}}",
-        "    count = len(cart)",
-        "    return count"
+        "    print(len(cart))",
+        "    return cart"
       ],
       "options": [
         "cart.append(item)",
         "cart.push(item)",
         "cart.add(item)",
-        "cart.insert(item)"
+        "cart.pop(item)"
       ],
       "correctIndex": 0,
-      "explanation": "Lists use .append(item) to add an element to the end."
+      "explanation": "Python lists add an item to the end with .append()."
     },
     {
       "id": "py-e07",
@@ -123,17 +123,17 @@
         "def shout(word):",
         "    clean = word.strip()",
         "    {{blank}}",
-        "    out = loud + \"!\"",
-        "    return out"
+        "    print(loud)",
+        "    return loud"
       ],
       "options": [
         "loud = clean.upper()",
-        "loud = clean.uppercase()",
-        "loud = upper(clean)",
-        "loud = clean.caps()"
+        "loud = clean.toUpper()",
+        "loud = clean.lower()",
+        "loud = upper(clean)"
       ],
       "correctIndex": 0,
-      "explanation": "str.upper() converts a string to all uppercase letters."
+      "explanation": "Strings convert to uppercase with .upper() in Python."
     },
     {
       "id": "py-e08",
@@ -149,35 +149,35 @@
         "total += n",
         "total = n",
         "total -= n",
-        "total == total + n"
+        "total =+ 1"
       ],
       "correctIndex": 0,
-      "explanation": "total += n adds each element n to the running total."
+      "explanation": "total += n adds each number to the running sum."
     },
     {
       "id": "py-e09",
       "difficulty": "easy",
       "lines": [
         "def count_chars(text):",
-        "    trimmed = text.strip()",
+        "    clean = text.strip()",
         "    {{blank}}",
         "    print(size)",
         "    return size"
       ],
       "options": [
-        "size = len(trimmed)",
-        "size = trimmed.length",
-        "size = trimmed.size()",
-        "size = count(trimmed)"
+        "size = len(clean)",
+        "size = clean.length",
+        "size = clean.size()",
+        "size = count(clean)"
       ],
       "correctIndex": 0,
-      "explanation": "The built-in len() function returns the length of a string."
+      "explanation": "Use the built-in len() function to get string length."
     },
     {
       "id": "py-e10",
       "difficulty": "easy",
       "lines": [
-        "def get_last(items):",
+        "def last_item(items):",
         "    if not items:",
         "        return None",
         "    {{blank}}",
@@ -186,93 +186,74 @@
       "options": [
         "last = items[-1]",
         "last = items[0]",
-        "last = items[len(items)]",
-        "last = items.last()"
+        "last = items.last()",
+        "last = items[len(items)]"
       ],
       "correctIndex": 0,
-      "explanation": "Negative index -1 returns the last element of a Python list."
+      "explanation": "Index -1 accesses the last element of a Python list."
     },
     {
       "id": "py-m01",
       "difficulty": "medium",
       "lines": [
-        "def get_score(scores, name):",
-        "    default = 0",
+        "def best_score(nums):",
+        "    if not nums:",
+        "        return 0",
         "    {{blank}}",
-        "    print(val)",
-        "    return val"
+        "    return best"
       ],
       "options": [
-        "val = scores.get(name, default)",
-        "val = scores.find(name, default)",
-        "val = scores[name, default]",
-        "val = get(scores, name)"
+        "best = max(nums)",
+        "best = min(nums)",
+        "best = nums.max()",
+        "best = top(nums)"
       ],
       "correctIndex": 0,
-      "explanation": "dict.get(key, default) safely returns a fallback if the key is missing."
+      "explanation": "The built-in max() returns the largest value in a list."
     },
     {
       "id": "py-m02",
       "difficulty": "medium",
       "lines": [
-        "def reverse_text(s):",
-        "    clean = s.strip()",
+        "def reverse_text(word):",
+        "    clean = word.strip()",
         "    {{blank}}",
         "    print(rev)",
         "    return rev"
       ],
       "options": [
         "rev = clean[::-1]",
-        "rev = clean[-1::]",
         "rev = clean[::1]",
+        "rev = clean[-1]",
         "rev = clean.reverse()"
       ],
       "correctIndex": 0,
-      "explanation": "Slicing with step -1 ([::-1]) returns a reversed copy of a string."
+      "explanation": "Slice [::-1] reverses a string in Python."
     },
     {
       "id": "py-m03",
       "difficulty": "medium",
       "lines": [
-        "def square_all(nums):",
-        "    result = []",
+        "def remove_dupes(items):",
+        "    if not items:",
+        "        return set()",
         "    {{blank}}",
-        "    print(result)",
-        "    return result"
+        "    return unique"
       ],
       "options": [
-        "result = [x * x for x in nums]",
-        "result = [x * 2 for x in nums]",
-        "result = (x * x for x in nums)",
-        "result = {x * x for x in nums}"
+        "unique = set(items)",
+        "unique = list(items)",
+        "unique = dict(items)",
+        "unique = items.unique()"
       ],
       "correctIndex": 0,
-      "explanation": "Square brackets build a list comprehension computing x * x."
+      "explanation": "set(items) keeps only unique values."
     },
     {
       "id": "py-m04",
       "difficulty": "medium",
       "lines": [
-        "def unique_count(items):",
-        "    {{blank}}",
-        "    total = len(unique)",
-        "    print(total)",
-        "    return total"
-      ],
-      "options": [
-        "unique = set(items)",
-        "unique = list(items)",
-        "unique = tuple(items)",
-        "unique = dict(items)"
-      ],
-      "correctIndex": 0,
-      "explanation": "Converting to a set removes duplicate elements automatically."
-    },
-    {
-      "id": "py-m05",
-      "difficulty": "medium",
-      "lines": [
-        "def join_words(words):",
+        "def make_slug(words):",
         "    sep = \"-\"",
         "    {{blank}}",
         "    print(slug)",
@@ -281,33 +262,14 @@
       "options": [
         "slug = sep.join(words)",
         "slug = words.join(sep)",
-        "slug = join(words, sep)",
-        "slug = words + sep"
+        "slug = sep.split(words)",
+        "slug = sep + words"
       ],
       "correctIndex": 0,
-      "explanation": "In Python, .join() is called on the separator string: sep.join(words)."
+      "explanation": "In Python, the separator calls .join(list)."
     },
     {
-      "id": "py-m06",
-      "difficulty": "medium",
-      "lines": [
-        "def find_max(nums):",
-        "    if not nums:",
-        "        return 0",
-        "    {{blank}}",
-        "    return best"
-      ],
-      "options": [
-        "best = max(nums)",
-        "best = nums.max()",
-        "best = top(nums)",
-        "best = sum(nums)"
-      ],
-      "correctIndex": 0,
-      "explanation": "The built-in max(nums) returns the largest element in an iterable."
-    },
-    {
-      "id": "py-m07",
+      "id": "py-m05",
       "difficulty": "medium",
       "lines": [
         "def split_csv(line):",
@@ -318,15 +280,15 @@
       ],
       "options": [
         "parts = clean.split(\",\")",
-        "parts = clean.slice(\",\")",
-        "parts = split(clean, \",\")",
+        "parts = clean.join(\",\")",
+        "parts = split(clean)",
         "parts = clean.cut(\",\")"
       ],
       "correctIndex": 0,
-      "explanation": "str.split(\",\") splits a comma-separated string into a list."
+      "explanation": ".split(\",\") breaks a string into a list at commas."
     },
     {
-      "id": "py-m08",
+      "id": "py-m06",
       "difficulty": "medium",
       "lines": [
         "def has_key(data, key):",
@@ -337,18 +299,18 @@
       ],
       "options": [
         "if key in data:",
+        "if data in key:",
         "if data.has(key):",
-        "if key == data:",
-        "if data.contains(key):"
+        "if key == data:"
       ],
       "correctIndex": 0,
-      "explanation": "Use the in operator to check if a key exists in a dictionary."
+      "explanation": "Use 'in' to check if a key exists in a dict."
     },
     {
-      "id": "py-m09",
+      "id": "py-m07",
       "difficulty": "medium",
       "lines": [
-        "def floor_half(n):",
+        "def whole_half(n):",
         "    divisor = 2",
         "    {{blank}}",
         "    print(half)",
@@ -361,216 +323,254 @@
         "half = n ** divisor"
       ],
       "correctIndex": 0,
-      "explanation": "The // operator performs integer (floor) division in Python."
+      "explanation": "Floor division // drops the remainder and returns an int."
+    },
+    {
+      "id": "py-m08",
+      "difficulty": "medium",
+      "lines": [
+        "def distance(a, b):",
+        "    diff = a - b",
+        "    {{blank}}",
+        "    print(dist)",
+        "    return dist"
+      ],
+      "options": [
+        "dist = abs(diff)",
+        "dist = diff.abs()",
+        "dist = neg(diff)",
+        "dist = int(diff)"
+      ],
+      "correctIndex": 0,
+      "explanation": "abs() returns the positive distance regardless of sign."
+    },
+    {
+      "id": "py-m09",
+      "difficulty": "medium",
+      "lines": [
+        "def swap_dash(text):",
+        "    if not text:",
+        "        return \"\"",
+        "    {{blank}}",
+        "    return out"
+      ],
+      "options": [
+        "out = text.replace(\" \", \"-\")",
+        "out = text.swap(\" \", \"-\")",
+        "out = text.split(\" \", \"-\")",
+        "out = text.join(\"-\")"
+      ],
+      "correctIndex": 0,
+      "explanation": ".replace(old, new) swaps matching substrings."
     },
     {
       "id": "py-m10",
       "difficulty": "medium",
       "lines": [
-        "def only_positive(nums):",
-        "    out = []",
+        "def starts_hi(text):",
+        "    if not text:",
+        "        return False",
         "    {{blank}}",
-        "    print(out)",
-        "    return out"
+        "    return ok"
       ],
       "options": [
-        "out = [n for n in nums if n > 0]",
-        "out = [n if n > 0 for n in nums]",
-        "out = [for n in nums if n > 0]",
-        "out = nums.filter(n > 0)"
+        "ok = text.startswith(\"Hi\")",
+        "ok = text.starts(\"Hi\")",
+        "ok = text.endswith(\"Hi\")",
+        "ok = text.begin(\"Hi\")"
       ],
       "correctIndex": 0,
-      "explanation": "Filter clauses go at the end of a list comprehension: [n for n in nums if n > 0]."
+      "explanation": "Strings check their prefix using .startswith()."
     },
     {
       "id": "py-h01",
       "difficulty": "hard",
       "lines": [
-        "def sort_by_score(players):",
+        "def high_to_low(nums):",
+        "    out = list(nums)",
         "    {{blank}}",
-        "    leader = ranked[0]",
-        "    print(leader)",
-        "    return ranked"
+        "    print(out)",
+        "    return out"
       ],
       "options": [
-        "ranked = sorted(players, key=lambda p: p[1], reverse=True)",
-        "ranked = players.sort(key=p[1])",
-        "ranked = sorted(players, reverse=False)",
-        "ranked = sort(players, key=lambda p: p[1])"
+        "out.sort(reverse=True)",
+        "out.sort()",
+        "out.sort(desc=True)",
+        "out.reverse()"
       ],
       "correctIndex": 0,
-      "explanation": "sorted() with key=lambda and reverse=True returns a new descending list."
+      "explanation": "out.sort(reverse=True) sorts the list from highest to lowest."
     },
     {
       "id": "py-h02",
       "difficulty": "hard",
       "lines": [
-        "def pair_lists(names, scores):",
-        "    table = {}",
+        "def get_score(scores, name):",
+        "    if not scores:",
+        "        return 0",
         "    {{blank}}",
-        "    print(table)",
-        "    return table"
+        "    return val"
       ],
       "options": [
-        "table = dict(zip(names, scores))",
-        "table = dict(names, scores)",
-        "table = zip(dict(names, scores))",
-        "table = {names: scores}"
+        "val = scores.get(name, 0)",
+        "val = scores[name, 0]",
+        "val = scores.find(name, 0)",
+        "val = scores.pop(name)"
       ],
       "correctIndex": 0,
-      "explanation": "zip() pairs matching items, and dict() converts those pairs into a dictionary."
+      "explanation": "dict.get(key, 0) safely returns 0 when key is missing."
     },
     {
       "id": "py-h03",
       "difficulty": "hard",
       "lines": [
-        "def all_passed(scores):",
-        "    limit = 60",
+        "def double_all(nums):",
+        "    if not nums:",
+        "        return []",
         "    {{blank}}",
-        "    print(ok)",
-        "    return ok"
+        "    return out"
       ],
       "options": [
-        "ok = all(s >= limit for s in scores)",
-        "ok = any(s >= limit for s in scores)",
-        "ok = scores >= limit",
-        "ok = every(s >= limit for s in scores)"
+        "out = [x * 2 for x in nums]",
+        "out = [x * 2 in nums]",
+        "out = (x * 2 for x in nums)",
+        "out = nums * 2"
       ],
       "correctIndex": 0,
-      "explanation": "all() returns True only if every element satisfies the condition."
+      "explanation": "List comprehension [x * 2 for x in nums] builds a doubled list."
     },
     {
       "id": "py-h04",
       "difficulty": "hard",
       "lines": [
-        "def index_items(items):",
-        "    pairs = []",
-        "    for i, val in {{blank}}:",
-        "        pairs.append((i, val))",
-        "    return pairs"
+        "def pair_scores(keys, vals):",
+        "    if not keys:",
+        "        return {}",
+        "    {{blank}}",
+        "    return res"
       ],
       "options": [
-        "enumerate(items)",
-        "range(items)",
-        "items.entries()",
-        "index(items)"
+        "res = dict(zip(keys, vals))",
+        "res = list(zip(keys, vals))",
+        "res = dict(keys, vals)",
+        "res = keys + vals"
       ],
       "correctIndex": 0,
-      "explanation": "enumerate(items) yields (index, value) pairs while iterating."
+      "explanation": "zip() pairs elements and dict() turns pairs into a dictionary."
     },
     {
       "id": "py-h05",
       "difficulty": "hard",
       "lines": [
-        "def flatten(grid):",
-        "    flat = []",
+        "def number_items(items):",
+        "    out = []",
         "    {{blank}}",
-        "    print(flat)",
-        "    return flat"
+        "        out.append((i, val))",
+        "    return out"
       ],
       "options": [
-        "flat = [x for r in grid for x in r]",
-        "flat = [x for x in r for r in grid]",
-        "flat = grid.flat()",
-        "flat = list(grid)"
+        "for i, val in enumerate(items):",
+        "for i, val in range(items):",
+        "for i, val in items.index():",
+        "for i, val in zip(items):"
       ],
       "correctIndex": 0,
-      "explanation": "Nested comprehensions list the outer loop first: for r in grid for x in r."
+      "explanation": "enumerate(items) yields (index, value) pairs in a loop."
     },
     {
       "id": "py-h06",
       "difficulty": "hard",
       "lines": [
-        "def safe_div(a, b):",
+        "def safe_int(text):",
         "    try:",
-        "        return a / b",
+        "        return int(text)",
         "    {{blank}}",
         "        return 0"
       ],
       "options": [
-        "except ZeroDivisionError:",
-        "catch ZeroDivisionError:",
-        "except DivideError:",
-        "finally ZeroDivisionError:"
+        "except ValueError:",
+        "catch ValueError:",
+        "except IntError:",
+        "else ValueError:"
       ],
       "correctIndex": 0,
-      "explanation": "Python catches division by zero using except ZeroDivisionError:."
+      "explanation": "Python catches failed int() conversions with except ValueError:."
     },
     {
       "id": "py-h07",
       "difficulty": "hard",
       "lines": [
         "def merge_dicts(a, b):",
-        "    combined = {}",
+        "    if not a:",
+        "        return dict(b)",
         "    {{blank}}",
-        "    print(combined)",
-        "    return combined"
+        "    return merged"
       ],
       "options": [
-        "combined = {**a, **b}",
-        "combined = a + b",
-        "combined = [*a, *b]",
-        "combined = a.concat(b)"
+        "merged = {**a, **b}",
+        "merged = a + b",
+        "merged = [*a, *b]",
+        "merged = a.append(b)"
       ],
       "correctIndex": 0,
-      "explanation": "Dictionary unpacking {**a, **b} creates a new merged dictionary."
+      "explanation": "{**a, **b} unpacks both dicts into a new merged dict."
     },
     {
       "id": "py-h08",
       "difficulty": "hard",
       "lines": [
-        "def swap_keys(d):",
-        "    inv = {}",
+        "def round_price(val):",
+        "    if val < 0:",
+        "        return 0.0",
         "    {{blank}}",
-        "    print(inv)",
-        "    return inv"
+        "    return out"
       ],
       "options": [
-        "inv = {v: k for k, v in d.items()}",
-        "inv = {k: v for k, v in d.items()}",
-        "inv = {v: k for k, v in d}",
-        "inv = dict.swap(d)"
+        "out = round(val, 2)",
+        "out = val.round(2)",
+        "out = floor(val, 2)",
+        "out = int(val, 2)"
       ],
       "correctIndex": 0,
-      "explanation": "d.items() yields (key, value) tuples which can be inverted as {v: k ...}."
+      "explanation": "round(val, 2) rounds a float to 2 decimal places."
     },
     {
       "id": "py-h09",
       "difficulty": "hard",
       "lines": [
-        "def count_hits(flags):",
-        "    total = 0",
+        "def total_points(nums):",
+        "    if not nums:",
+        "        return 0",
         "    {{blank}}",
-        "    print(total)",
         "    return total"
       ],
       "options": [
-        "total = sum(1 for f in flags if f)",
-        "total = count(1 for f in flags if f)",
-        "total = len(f for f in flags if f)",
-        "total = sum(flags, if f)"
+        "total = sum(nums)",
+        "total = nums.sum()",
+        "total = add(nums)",
+        "total = len(nums)"
       ],
       "correctIndex": 0,
-      "explanation": "sum() over a generator expression counts truthy flags concisely."
+      "explanation": "The built-in sum() totals all numbers in a list."
     },
     {
       "id": "py-h10",
       "difficulty": "hard",
       "lines": [
-        "def first_even(nums):",
-        "    hit = None",
+        "def all_positive(a):",
+        "    if not a:",
+        "        return False",
         "    {{blank}}",
-        "    print(hit)",
-        "    return hit"
+        "    return ok"
       ],
       "options": [
-        "hit = next((n for n in nums if n % 2 == 0), None)",
-        "hit = first((n for n in nums if n % 2 == 0))",
-        "hit = next([n for n in nums if n % 2 == 0])",
-        "hit = find(nums, n % 2 == 0)"
+        "ok = all(n > 0 for n in a)",
+        "ok = any(n > 0 for n in a)",
+        "ok = all(a > 0)",
+        "ok = sum(n > 0 for n in a)"
       ],
       "correctIndex": 0,
-      "explanation": "next(gen, None) returns the first matching item or None if none exist."
+      "explanation": "all() returns True only if every number is greater than 0."
     }
   ]
 }
