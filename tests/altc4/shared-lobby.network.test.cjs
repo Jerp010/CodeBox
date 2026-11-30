@@ -37,7 +37,7 @@ test('shared room runs one private Java round and returns everyone to the same c
     await new Promise(resolve => server.close(resolve));
   });
   const url = `ws://127.0.0.1:${server.address().port}`;
-  const privateSource = await fetch(`http://127.0.0.1:${server.address().port}/games/altc4/data/java.ts`);
+  const privateSource = await fetch(`http://127.0.0.1:${server.address().port}/games/altc4/data/java-catalog.ts`);
   assert.equal(privateSource.status, 404, 'puzzle answers must not be served as static source');
   const host = await client(url);
   const room = await request(host, { type: 'CREATE_ROOM', gameMode: 'AltC4' }, 'ROOM_CREATED');

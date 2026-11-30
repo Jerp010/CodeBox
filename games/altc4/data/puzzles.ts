@@ -1,7 +1,7 @@
 import type { PuzzleDefinition } from "./types";
 import { pythonPuzzles } from "./python-catalog";
-import { javaPuzzles } from "./java";
-import { cppPuzzles } from "./cpp";
+import { javaPuzzles } from "./java-catalog";
+import { cppPuzzles } from "./cpp-catalog";
 
 // Keep existing imports working while definitions live in their focused modules.
 export type {
@@ -12,8 +12,8 @@ export type {
 } from "./types";
 
 export { pythonPuzzles } from "./python-catalog";
-export { javaPuzzles } from "./java";
-export { cppPuzzles } from "./cpp";
+export { javaPuzzles } from "./java-catalog";
+export { cppPuzzles } from "./cpp-catalog";
 
 // Server-only catalog: one collection for selection and validation.
 // Each language contributes 20 concepts with their A and B variants.

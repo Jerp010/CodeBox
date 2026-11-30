@@ -104,7 +104,7 @@ start the catalog, projections or Node rule tests.
 Implemented on `altc4-server-side-checking`; see the evidence section below for
 commands and results.
 
-- **Content.** `java.ts` and `cpp.ts` now contain the same 20 concepts as the
+- **Content.** `java-catalog.ts` and `cpp-catalog.ts` now contain the same 20 concepts as the
   Python catalog, each with A/B variants (15 easy, five moderate). Java templates
   are complete methods with Java declarations and `&&`; C++ templates use
   `std::vector<int>`, `bool`, and one explicit `size_t`→`int` conversion. Every
@@ -369,7 +369,7 @@ Spec Holder's instructions; `template` and `slot` describe the Programmer's view
 the part the Programmer can change. The checker and role projections enforce
 those boundaries; comments alone do not filter a network payload.
 
-This exercise is complete: `java.ts` and `cpp.ts` now hold the full 20-concept
+This exercise is complete: `java-catalog.ts` and `cpp-catalog.ts` now hold the full 20-concept
 catalogs with both variants, language-specific templates, known correct edits
 and private examples covering zero, negatives, empty arrays and boundaries. They
 are included in the combined catalog. Treat `P01` as the smallest reading
