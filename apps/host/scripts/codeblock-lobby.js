@@ -1,6 +1,7 @@
 // [CodeBlock] Thin host bridge wiring CodeBox room events to games/codeblock/host/index.js
 
 import { mountCodeBlockHost } from "../../../games/codeblock/host/index.js";
+import { setExitModalOpen } from "./exit-modal.js";
 
 const PREVIEW_PLAYERS = [
     { playerId: "p1", playerName: "Jeff", role: "lobby_host" },
@@ -23,12 +24,50 @@ function initializeCodeBlockLobby() {
     let controller = null;
     let loadingHandle = null;
     let pendingRoomReady = false;
+    let exitModalOpen = false;
+
+    // Audio lifecycle: suspend tears down the controller, resume is no-op (room-ended already tears down)
+    document.addEventListener("codebox:audio-suspend", () => {
+        if (controller) {
+            closeLobby();
+        }
+    });
+    document.addEventListener("codebox:audio-resume", () => { /* no-op */ });
+
+    function closeExitModal() {
+        exitModalOpen = false;
+        setExitModalOpen(false);
+    }
+
+    function openExitModal(roomCode = window.codeboxRoom?.roomCode) {
+        if (exitModalOpen) return;
+        exitModalOpen = true;
+        setExitModalOpen(true, {
+            onResume() {
+                exitModalOpen = false;
+            },
+            onExit() {
+                exitModalOpen = false;
+                if (!roomCode) {
+                    window.codeboxRoom = null;
+                    closeLobby();
+                    return;
+                }
+                document.dispatchEvent(
+                    new CustomEvent("codebox:end-room-request", {
+                        detail: { roomCode },
+                    })
+                );
+            },
+        }, "CodeBlock");
+    }
 
     function ensureMounted() {
         if (controller) return controller;
         controller = mountCodeBlockHost(lobbySection, {
             onCancelLoading: () => {
                 // [CodeBlock] Allow host to return to Main Menu if server connection stalls during loading
+                document.dispatchEvent(new CustomEvent("codebox:loading-cancel-request", { detail: { gameMode: "CodeBlock" } }));
                 const activeCode = window.codeboxRoom?.roomCode;
                 loadingHandle = null;
                 pendingRoomReady = false;
@@ -44,16 +83,7 @@ function initializeCodeBlockLobby() {
             },
             onEndSession: (roomCode) => {
                 if (!roomCode) return;
-                const confirmed = window.confirm(
-                    "End this session? All connected players will be kicked out."
-                );
-                if (!confirmed) return;
-
-                document.dispatchEvent(
-                    new CustomEvent("codebox:end-room-request", {
-                        detail: { roomCode },
-                    })
-                );
+                openExitModal(roomCode);
             },
             onSettingsChange: (settings) => {
                 if (!window.codeboxRoom) return;
@@ -105,6 +135,7 @@ function initializeCodeBlockLobby() {
         lobbySection.hidden = false;
         loadingHandle = null;
         pendingRoomReady = false;
+        document.dispatchEvent(new CustomEvent("codebox:codeblock-loading-complete"));
         ensureMounted().renderLobby({
             ...state,
             playerUrl: window.codeboxRoom?.playerUrl,
@@ -122,6 +153,7 @@ function initializeCodeBlockLobby() {
     }
 
     function closeLobby() {
+        if (exitModalOpen) closeExitModal();
         loadingHandle = null;
         pendingRoomReady = false;
         if (controller) {
@@ -136,6 +168,17 @@ function initializeCodeBlockLobby() {
     document.addEventListener("codebox:codeblock-loading", () => {
         if (loadingHandle) return;
         openLoading({ minDurationMs: 2200 });
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (loadingHandle) return;
+        if (window.codeboxRoom?.gameMode !== "CodeBlock" || lobbySection.hidden) return;
+        if (lobbySection.querySelector(".cb-modal-backdrop")) return;
+
+        event.preventDefault();
+        if (exitModalOpen) closeExitModal();
+        else openExitModal();
     });
 
     document.addEventListener("codebox:room-created", (event) => {
@@ -246,6 +289,10 @@ function initializeCodeBlockLobby() {
             window.codeboxRoom = null;
             closeLobby();
         }
+    });
+
+    document.addEventListener("codebox:loading-cancelled", event => {
+        if (event.detail.gameMode === "CodeBlock") closeLobby();
     });
 
     // [CodeBlock] Offline visual previews:

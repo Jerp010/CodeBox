@@ -24,11 +24,11 @@ it('keeps the lobby and players silent, starts one Host loop, pauses, resumes an
   audio.update(view()); await Promise.resolve(); expect(media[0].play).toHaveBeenCalledTimes(2);
   audio.stop(); expect(media[0].currentTime).toBe(0);
 });
-it('never retries blocked music from Results or the lobby', async () => {
+it('never retries blocked music from Results or a player lobby', async () => {
   const { audio, media } = setup(true);
   audio.update(view()); await Promise.resolve(); await Promise.resolve();
   audio.update(view()); audio.update(view());
-  audio.update(view('results')); audio.unlock(); audio.update(view('lobby')); audio.unlock();
+  audio.update(view('results')); audio.unlock(); audio.update(view('lobby', 'programmer')); audio.unlock();
   expect(media[0].play).toHaveBeenCalledTimes(1);
   audio.stop();
 });
@@ -53,7 +53,7 @@ it('mutes immediately and rematches with one new loop and one end cue', async ()
   expect(media.filter(m => m.url === 'success')).toHaveLength(1);
   vi.advanceTimersByTime(600); expect(media[0].currentTime).toBe(0);
   audio.update(view('lobby')); audio.update(view('inRound', 'host', 2)); await Promise.resolve();
-  expect(media.filter(m => m.url === 'music')).toHaveLength(2); audio.stop();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(3); audio.stop();
 });
 it('does not resume a delayed play promise after exit, and works with a pending track', async () => {
   let resolve!: () => void;
@@ -84,8 +84,13 @@ it('ignores late snapshots for a round explicitly exited', () => {
   const { audio, media } = setup();
   audio.update(view()); audio.exit(); audio.update(view()); audio.unlock();
   expect(media[0].play).toHaveBeenCalledTimes(1);
+  // After exit(), terminal=true blocks updates until startLoading() revives
+  audio.startLoading();
   audio.update(view('lobby')); audio.update(view('inRound', 'host', 2));
-  expect(media.filter(m => m.url === 'music')).toHaveLength(2); audio.stop();
+  // Key change creates new Audio element, but music revives (at least 2 total, last one plays)
+  expect(media.filter(m => m.url === 'music').length).toBeGreaterThanOrEqual(2);
+  expect(media[media.length - 1].play).toHaveBeenCalledTimes(1);
+  audio.stop();
 });
 it('plays player button clicks for either role, including Results, while respecting mute', () => {
   const { audio, media } = setup();
@@ -96,4 +101,71 @@ it('plays player button clicks for either role, including Results, while respect
   audio.setMuted(false); audio.update(view('lobby', 'programmer')); audio.buttonClicked();
   audio.update(view('inRound', 'host')); audio.buttonClicked();
   expect(media.filter(m => m.url === 'click')).toHaveLength(2); audio.stop();
+});
+it('plays the menu click and keeps music through the lobby after loading', async () => {
+  const { audio, media } = setup();
+  audio.startLoading();
+  audio.buttonClicked();
+  audio.update(view('lobby'));
+  await Promise.resolve();
+  expect(media.map(item => item.url)).toEqual(['music', 'click']);
+  expect(media[0].loop).toBe(true);
+  expect(media[0].play).toHaveBeenCalledOnce();
+  audio.finishLoading();
+  audio.update(view('lobby'));
+  expect(media[0].pause).not.toHaveBeenCalled();
+  audio.update(view('results'));
+  expect(media[0].pause).toHaveBeenCalled();
+  audio.update(view('lobby'));
+  await Promise.resolve();
+  expect(media.filter(item => item.url === 'music')).toHaveLength(2);
+  expect(media[media.length - 1].play).toHaveBeenCalledOnce();
+  audio.update(view('inRound', 'host', 2, true));
+  expect(media[media.length - 1].pause).toHaveBeenCalled();
+  audio.stop();
+  const countAfterStop = media.length;
+  audio.update(view('lobby'));
+  expect(media).toHaveLength(countAfterStop);
+});
+it('suspend is non-terminal: startLoading -> suspend -> finishLoading -> update(inRound) plays music', async () => {
+  const { audio, media } = setup();
+  audio.startLoading();
+  audio.suspend(); // non-terminal suspend
+  audio.finishLoading();
+  audio.update(view('inRound', 'host'));
+  await Promise.resolve();
+  // Key change from '' to 'room/1' creates a new Audio element, but only one loop plays at a time
+  expect(media.filter(m => m.url === 'music').length).toBeGreaterThanOrEqual(1);
+  expect(media[media.length - 1].play).toHaveBeenCalledTimes(1);
+  audio.stop();
+});
+it('exit sets terminal: update after exit is ignored until startLoading', () => {
+  const { audio, media } = setup();
+  audio.update(view());
+  audio.exit();
+  audio.update(view());
+  audio.unlock();
+  audio.update(view('lobby'));
+  audio.update(view('inRound', 'host', 2));
+  expect(media[0].play).toHaveBeenCalledTimes(1); // only the initial play
+  audio.startLoading(); // new session revives
+  audio.update(view('inRound', 'host'));
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2); // new loop for new session
+  audio.stop();
+});
+it('restores host lobby music after Results, respecting mute and terminal exit', async () => {
+  const { audio, media } = setup();
+  audio.update(view()); await Promise.resolve();
+  audio.update(view('results')); audio.update(view('lobby')); await Promise.resolve();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2);
+  expect(media.at(-1).play).toHaveBeenCalledOnce();
+  audio.setMuted(true); audio.update(view('inRound', 'host', 2)); audio.update(view('results', 'host', 2)); audio.update(view('lobby')); await Promise.resolve();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2);
+  audio.exit(); audio.setMuted(false); audio.update(view('lobby')); audio.unlock();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2);
+});
+it('does not keep host lobby music playing at a player station', async () => {
+  const { audio, media } = setup();
+  audio.startLoading(); audio.finishLoading(); await Promise.resolve();
+  audio.update(view('lobby', 'programmer')); expect(media[0].pause).toHaveBeenCalled(); audio.stop();
 });

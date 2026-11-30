@@ -46,7 +46,9 @@ export function createTypeByteAudio() {
     const loops = new Map();
     /** @type {Map<string, number>} */
     const pendingLoops = new Map();
-    /** @type {Map<string, Set<{ audio: HTMLAudioElement, cancelled: boolean }>>} */
+    /** @type {Map<string, number>} */
+    const loopGenerations = new Map();
+    /** @type {Map<string, Set<{ audio: HTMLAudioElement, cancelled: boolean, settled: boolean }>>} */
     const activeSfx = new Map();
 
     let unlockBound = false;
@@ -118,6 +120,12 @@ export function createTypeByteAudio() {
             return;
         }
 
+        // Initialize generation for this key on first play
+        if (!loopGenerations.has(key)) {
+            loopGenerations.set(key, 0);
+        }
+        const gen = loopGenerations.get(key);
+
         try {
             audio.currentTime = 0;
         } catch {
@@ -128,6 +136,10 @@ export function createTypeByteAudio() {
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === "function") {
             playPromise.catch(() => {
+                // Late-rejection safety: only re-queue if generation hasn't changed
+                if (gen !== (loopGenerations.get(key) ?? 0)) {
+                    return;
+                }
                 pendingLoops.set(key, safeVolume);
                 unlock();
             });
@@ -138,7 +150,7 @@ export function createTypeByteAudio() {
      * Plays a one-shot sound effect (supports overlapping plays and safe cancellation).
      *
      * @param {TypeByteAudioKey} key
-     * @param {{ volume?: number, onEnded?: () => void }} [options]
+     * @param {{ volume?: number, onEnded?: () => void, onBlocked?: () => void }} [options]
      */
     function playSfx(key, options = {}) {
         const url = TYPEBYTE_AUDIO_URLS[key];
@@ -153,7 +165,7 @@ export function createTypeByteAudio() {
         audio.preload = "auto";
         audio.volume = clampVolume(options.volume, 0.85);
 
-        const entry = { audio, cancelled: false };
+        const entry = { audio, cancelled: false, settled: false };
         let set = activeSfx.get(key);
         if (!set) {
             set = new Set();
@@ -161,23 +173,33 @@ export function createTypeByteAudio() {
         }
         set.add(entry);
 
-        const finish = (fireCallback) => {
+        const finish = (fireEnded, fireBlocked) => {
+            if (entry.settled) return;
+            entry.settled = true;
             const group = activeSfx.get(key);
             if (group) {
                 group.delete(entry);
             }
-            if (fireCallback && !entry.cancelled && typeof options.onEnded === "function") {
-                options.onEnded();
+            if (!entry.cancelled) {
+                if (fireBlocked && typeof options.onBlocked === "function") {
+                    options.onBlocked();
+                } else if (fireEnded && typeof options.onEnded === "function") {
+                    options.onEnded();
+                }
             }
         };
 
-        audio.addEventListener("ended", () => finish(true), { once: true });
-        audio.addEventListener("error", () => finish(true), { once: true });
+        audio.addEventListener("ended", () => finish(true, false), { once: true });
+        audio.addEventListener("error", () => finish(true, false), { once: true });
 
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === "function") {
-            playPromise.catch(() => {
-                finish(true);
+            playPromise.catch((error) => {
+                if (error?.name === "NotAllowedError") {
+                    finish(false, true);
+                } else {
+                    finish(true, false);
+                }
             });
         }
     }
@@ -189,6 +211,10 @@ export function createTypeByteAudio() {
      */
     function stop(key) {
         pendingLoops.delete(key);
+
+        // Increment generation to invalidate any late playLoop rejections
+        const gen = loopGenerations.get(key) ?? 0;
+        loopGenerations.set(key, gen + 1);
 
         const loopAudio = loops.get(key);
         if (loopAudio) {
@@ -221,6 +247,13 @@ export function createTypeByteAudio() {
     function stopAll() {
         pendingLoops.clear();
 
+        // Increment generation for all keys to invalidate any late playLoop rejections
+        for (const key of loops.keys()) {
+            const gen = loopGenerations.get(key) ?? 0;
+            loopGenerations.set(key, gen + 1);
+        }
+        loopGenerations.clear();
+
         for (const audio of loops.values()) {
             audio.pause();
             try {
@@ -233,6 +266,7 @@ export function createTypeByteAudio() {
         for (const group of activeSfx.values()) {
             for (const entry of group) {
                 entry.cancelled = true;
+                entry.settled = true;
                 entry.audio.pause();
                 try {
                     entry.audio.currentTime = 0;

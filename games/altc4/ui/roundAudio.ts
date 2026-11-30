@@ -24,6 +24,10 @@ export class RoundAudio {
   private fadeTimer: ReturnType<typeof setInterval> | undefined;
   private effects = new Set<Media>();
   private listeners = new Set<() => void>();
+  private loading = false;
+  private lobbyMusic = false;
+  private terminal = false;
+  private lobbyMusicEnabled = false;
   muted = false;
   blocked = false;
   get trackPending() { return !this.sources.music; }
@@ -32,18 +36,26 @@ export class RoundAudio {
   subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   private notify() { for (const listener of this.listeners) listener(); }
   private wantsMusic() {
-    return !this.muted && this.view?.status === 'connected' && this.view.roleView?.role === 'host' &&
-      this.view.state?.phase === 'inRound' && !!this.view.state.round && !this.view.state.round.paused && !this.view.state.round?.outcome;
+    return !this.muted && (((this.loading || (this.lobbyMusic && (!this.view || (this.view.status === 'connected' && this.view.roleView?.role === 'host' && this.view.state?.phase === 'lobby')))) && !!this.sources.music) ||
+      (this.view?.status === 'connected' && this.view.roleView?.role === 'host' &&
+      this.view.state?.phase === 'inRound' && !!this.view.state.round && !this.view.state.round.paused && !this.view.state.round?.outcome));
   }
   update(view: LobbyView) {
+    if (this.terminal) return;
     const round = view.state?.round;
     const key = round ? `${view.state?.roomId}/${round.roundNo}` : '';
     if (key && key === this.exitedKey) return;
     if (key !== this.key) {
+      const keepLobbyMusic = this.lobbyMusicEnabled;
       this.exitedKey = null;
       this.stop(); this.key = key; this.seen.clear(); this.observedActive = false; this.ended = false;
+      this.lobbyMusicEnabled = keepLobbyMusic;
+      this.lobbyMusic = keepLobbyMusic && (!view.state || view.state.phase === 'lobby');
     }
     this.view = view;
+    if (round && view.state?.phase === 'inRound' && view.status === 'connected' && view.roleView?.role === 'host') {
+      this.lobbyMusicEnabled = true;
+    }
     if (round && view.state?.phase === 'inRound') this.observedActive = true;
     const terminal = view.state?.phase === 'results' || !!round?.outcome;
     if (terminal && !this.ended) {
@@ -65,7 +77,20 @@ export class RoundAudio {
   buttonClicked() {
     const role = this.view?.roleView?.role;
     const phase = this.view?.state?.phase;
-    if ((role === 'programmer' || role === 'specHolder') && (phase === 'inRound' || phase === 'results') && this.view?.status === 'connected') this.effect('click');
+    if (this.loading || ((role === 'programmer' || role === 'specHolder') && (phase === 'inRound' || phase === 'results') && this.view?.status === 'connected')) this.effect('click');
+  }
+  startLoading() {
+    this.terminal = false;
+    this.loading = true;
+    this.lobbyMusic = false;
+    this.lobbyMusicEnabled = false;
+    this.startMusic();
+  }
+  finishLoading() {
+    this.loading = false;
+    this.lobbyMusicEnabled = true;
+    this.lobbyMusic = !this.view?.state || this.view.state.phase === 'lobby';
+    if (this.wantsMusic()) this.startMusic(); else this.haltMusic();
   }
   setMuted(muted: boolean) {
     this.muted = muted;
@@ -73,8 +98,12 @@ export class RoundAudio {
     else if (this.wantsMusic()) this.startMusic();
     this.notify();
   }
-  /** Called only from a real user gesture; it never queues effects or expired music. */
+/** Called only from a real user gesture; it never queues effects or expired music. */
   unlock() { if (this.wantsMusic()) { this.blocked = false; this.startMusic(); } }
+
+  /** Non-terminal suspend: stops current audio but preserves loading/lobbyMusic/view/terminal. */
+  suspend() { this.haltMusic(); this.stopEffects(); }
+
   private startMusic() {
     if (!this.sources.music || this.blocked || this.playing || this.starting || !this.wantsMusic()) return;
     let media: Media;
@@ -119,8 +148,11 @@ export class RoundAudio {
     } catch { /* Missing audio or autoplay restrictions must never interrupt gameplay. */ }
   }
   private stopEffects() { for (const media of this.effects) media.pause(); this.effects.clear(); }
-  exit() { this.exitedKey = this.key; this.stop(); }
+  exit() { this.terminal = true; this.exitedKey = this.key; this.stop(); }
   stop() {
+    this.loading = false;
+    this.lobbyMusic = false;
+    this.lobbyMusicEnabled = false;
     this.haltMusic();
     if (this.music) this.music.currentTime = 0;
     this.music = null; this.starting = false; this.stopEffects(); this.view = null;

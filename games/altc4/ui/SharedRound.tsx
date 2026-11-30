@@ -32,9 +32,7 @@ function SharedRound({ client, audio }: { client: LobbyClient; audio: RoundAudio
       disabled={view.status !== 'connected'}
       title="End this room and return to the main menu"
       onClick={() => {
-        if (window.confirm('End this session and return to the main menu? All connected players will be disconnected.')) {
-          document.dispatchEvent(new CustomEvent('codebox:end-room-request', { detail: { roomCode: state.joinCode } }));
-        }
+        document.dispatchEvent(new CustomEvent('codebox:altc4-exit-modal-request', { detail: { roomCode: state.joinCode } }));
       }}
     >Return to main menu</button>}</div></header>
     <ErrorNotice error={view.error} />
@@ -62,15 +60,37 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   const client = new LobbyClient();
   const audio = new RoundAudio(audioSources);
   try { audio.setMuted(localStorage.getItem('altc4.audio.muted') === 'true'); } catch { /* Storage is optional. */ }
-  client.subscribe(view => audio.update(view));
+  const cleanup: Array<() => void> = [];
+  const listen = (target: EventTarget | null, type: string, listener: EventListener) => {
+    target?.addEventListener(type, listener);
+    cleanup.push(() => target?.removeEventListener(type, listener));
+  };
+  cleanup.push(client.subscribe(view => audio.update(view)));
   const unlockAudio = () => audio.unlock();
-  document.addEventListener('pointerdown', unlockAudio);
-  document.addEventListener('keydown', unlockAudio);
-  window.addEventListener('pagehide', () => {
-    audio.exit();
-    document.removeEventListener('pointerdown', unlockAudio);
-    document.removeEventListener('keydown', unlockAudio);
+  const startLoadingAudio = () => { audio.startLoading(); audio.buttonClicked(); };
+  const finishLoadingAudio = () => audio.finishLoading();
+  const suspendAudio = () => audio.suspend();
+  const endAudio = () => { audio.exit(); client.forgetSharedRoom(); container.hidden = true; };
+  listen(document, 'pointerdown', unlockAudio);
+  listen(document, 'keydown', unlockAudio);
+  listen(document, 'codebox:altc4-loading', startLoadingAudio);
+  listen(document, 'codebox:altc4-loading-complete', finishLoadingAudio);
+  listen(document, 'codebox:loading-cancelled', event => {
+    if ((event as CustomEvent).detail.gameMode === 'AltC4') endAudio();
   });
+  listen(document, 'codebox:audio-suspend', suspendAudio);
+  listen(document, 'codebox:room-ended', endAudio);
+  let disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    for (const remove of cleanup) remove();
+    audio.exit();
+    client.stop();
+    root.unmount();
+    container.remove();
+  };
+  listen(window, 'pagehide', dispose);
   const endpoint = new URL(socket.url);
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
   client.attachSharedSocket(socket, endpoint.origin, onReplacement, station === 'player');
@@ -86,8 +106,8 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   const startButton = document.querySelector<HTMLButtonElement>('#altc4-start');
   const leaveButton = document.querySelector<HTMLButtonElement>('#altc4-player-leave');
   let leaving = false;
-  leaveButton?.addEventListener('click', () => {
-    if (leaving) return;
+  listen(leaveButton, 'click', () => {
+    if (leaving || !leaveButton) return;
     leaving = true;
     leaveButton.disabled = true;
     void client.leaveRoom().then(() => window.location.reload()).catch(() => {
@@ -101,19 +121,19 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
     if (element) element.textContent = value;
   };
   const run = (action: () => Promise<void>) => { void action().catch(() => undefined); };
-  readyButton?.addEventListener('click', () => run(() => client.setReady(!current.state?.participants.find(p => p.participantId === current.participantId)?.ready)));
-  startButton?.addEventListener('click', () => run(() => client.startRound()));
-  document.addEventListener('codebox:apply-altc4-settings', event => {
+  listen(readyButton, 'click', () => run(() => client.setReady(!current.state?.participants.find(p => p.participantId === current.participantId)?.ready)));
+  listen(startButton, 'click', () => run(() => client.startRound()));
+  listen(document, 'codebox:apply-altc4-settings', event => {
     const { roomCode, settings } = (event as CustomEvent).detail;
     if (station !== 'host' || roomCode !== current.state?.joinCode) return;
     void client.setConfig({ durationSec: settings.durationMinutes * 60, panelCount: settings.panels, language: settings.language })
       .then(() => document.dispatchEvent(new CustomEvent('codebox:altc4-settings-shared', { detail: { roomCode } })))
       .catch(error => document.dispatchEvent(new CustomEvent('codebox:altc4-settings-error', { detail: { roomCode, code: error.code } })));
   });
-  document.querySelector('#altc4-configure')?.addEventListener('click', () => {
+  listen(document.querySelector('#altc4-configure'), 'click', () => {
     document.querySelector<HTMLDialogElement>('#altc4-settings-dialog')?.showModal();
   });
-  client.subscribe(view => {
+  cleanup.push(client.subscribe(view => {
     current = view;
     const state = view.state;
     if (!state) return;
@@ -141,9 +161,6 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
     if (startButton) startButton.disabled = !lobby || !connected || !state.canStart;
     if (status) status.textContent = view.error?.message || (!connected ? 'Connection lost.' : `${players.filter(p => p.ready).length}/2 Ready. ${state.canStart ? 'The desktop Host can start.' : 'Waiting for both players to be Ready.'}`);
     if (!lobby) document.querySelector<HTMLDialogElement>('#altc4-settings-dialog')?.close();
-  });
-  document.addEventListener('codebox:room-ended', () => {
-    audio.exit();
-    container.hidden = true;
-  });
+  }));
+  return dispose;
 }

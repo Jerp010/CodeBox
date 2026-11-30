@@ -1,10 +1,30 @@
 import playerOnlineImage from "../assets/images/player-online.png";
 import playerOfflineImage from "../assets/images/player-offline.png";
+import { setExitModalOpen } from "./exit-modal.js";
 import { mountPlayerQr } from "../../../shared/player-qr.js";
 
 function initializeAltC4Lobby() {
     const mainMenu = document.querySelector("#main-menu");
     const lobby = document.querySelector("#lobby-altc4");
+    const loadingScreen = document.createElement("section");
+    loadingScreen.className = "altc4-loading-screen";
+    loadingScreen.hidden = true;
+    loadingScreen.setAttribute("role", "status");
+    loadingScreen.setAttribute("aria-live", "polite");
+    loadingScreen.innerHTML = `
+        <div class="altc4-loading-content">
+            <div class="altc4-loading-art">
+                <img src="${playerOnlineImage}" alt="" class="altc4-loading-player">
+                <h1 class="altc4-loading-title">ALT+C4</h1>
+                <p class="altc4-loading-label">LOADING ROOM<span aria-hidden="true">...</span></p>
+                <div class="altc4-loading-track" aria-hidden="true">
+                    <span class="altc4-loading-progress"></span>
+                </div>
+            </div>
+        </div>
+    `;
+    lobby.append(loadingScreen);
+
     const roomTitle = document.querySelector("#altc4-room-title");
     const roomCodePanel = document.querySelector("#altc4-room-code-panel");
     const roomCodeDisplay = document.querySelector("#altc4-room-code");
@@ -19,18 +39,97 @@ function initializeAltC4Lobby() {
     const applySettingsButton = document.querySelector(".altc4-settings-apply");
     const settingsStatus = document.querySelector("#altc4-settings-status");
 
+    const cancelLoadingButton = document.createElement("button");
+    cancelLoadingButton.type = "button";
+    cancelLoadingButton.className = "altc4-loading-cancel";
+    cancelLoadingButton.textContent = "Back to menu";
+    loadingScreen.append(cancelLoadingButton);
+    const cancelLoading = () => document.dispatchEvent(new CustomEvent("codebox:loading-cancel-request", { detail: { gameMode: "AltC4" } }));
+    cancelLoadingButton.addEventListener("click", cancelLoading);
+    document.addEventListener("codebox:loading-cancelled", event => {
+        if (event.detail.gameMode !== "AltC4") return;
+        window.clearTimeout(loadingTransitionTimer);
+        loadingTransitionTimer = null;
+        loadingStartedAt = null;
+        loadingScreen.hidden = true;
+        lobby.hidden = true;
+        activeRoomCode = null;
+        cleanupPlayerQr();
+        cleanupPlayerQr = () => {};
+        document.dispatchEvent(new CustomEvent("codebox:audio-suspend"));
+    });
+
     let activeRoomCode = null;
     let displayTimer = null;
     let pendingSettings = null;
     let cleanupPlayerQr = () => {};
+    let loadingStartedAt = null;
+    let loadingTransitionTimer = null;
+    let exitModalOpen = false;
+    let endingRoom = false;
+
+    function closeExitModal() {
+        exitModalOpen = false;
+        setExitModalOpen(false);
+    }
+
+    function openExitModal() {
+        if (exitModalOpen || endingRoom || !loadingScreen.hidden) return;
+        exitModalOpen = true;
+        setExitModalOpen(true, {
+            onResume() {
+                exitModalOpen = false;
+            },
+            onExit() {
+                exitModalOpen = false;
+                endingRoom = true;
+                document.dispatchEvent(new CustomEvent("codebox:end-room-request", {
+                    detail: { roomCode: activeRoomCode }
+                }));
+            },
+        }, "Alt+C4");
+    }
+
+    document.addEventListener("codebox:altc4-loading", () => {
+        const mainMenu = document.querySelector("#main-menu");
+        const placeholderLobby = document.querySelector("#lobby-placeholder");
+
+        if (mainMenu) mainMenu.hidden = true;
+        if (placeholderLobby) placeholderLobby.hidden = true;
+        document.querySelector("#lobby-typbyt").hidden = true;
+        document.querySelector("#lobby-cdblck").hidden = true;
+        lobby.hidden = false;
+        loadingScreen.hidden = false;
+        loadingStartedAt = performance.now();
+    });
 
     document.querySelector("#altc4-return-menu").addEventListener("click", () => {
         if (!activeRoomCode) return;
-        if (window.confirm("End this session and return to the main menu? All connected players will be disconnected.")) {
-            document.dispatchEvent(new CustomEvent("codebox:end-room-request", {
-                detail: { roomCode: activeRoomCode }
-            }));
+        openExitModal();
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !loadingScreen.hidden) {
+            event.preventDefault();
+            cancelLoading();
+            return;
         }
+        if (event.key !== "Escape" || event.defaultPrevented || settingsDialog.open) return;
+        if (!activeRoomCode || endingRoom || window.codeboxRoom?.gameMode !== "AltC4") return;
+
+        event.preventDefault();
+        if (exitModalOpen) closeExitModal();
+        else openExitModal();
+    });
+
+    document.addEventListener("codebox:altc4-exit-modal-request", event => {
+        if (activeRoomCode && event.detail.roomCode === activeRoomCode && window.codeboxRoom?.gameMode === "AltC4") openExitModal();
+    });
+    document.addEventListener("codebox:room-end-error", event => {
+        if (!endingRoom || (event.detail.roomCode && event.detail.roomCode !== activeRoomCode)) return;
+        endingRoom = false;
+        const status = document.querySelector("#altc4-host-status");
+        if (status) status.textContent = "Unable to end the room. Check the connection and try again.";
     });
 
     closeSettingsButton.addEventListener("click", () => {
@@ -154,6 +253,7 @@ function initializeAltC4Lobby() {
         }
 
         activeRoomCode = room.roomCode;
+        endingRoom = false;
         window.codeboxRoom = { ...room, players: [] };
         roomCodeDisplay.textContent = room.roomCode;
         cleanupPlayerQr();
@@ -164,13 +264,30 @@ function initializeAltC4Lobby() {
             "altc4"
         );
         renderPlayers([]);
-        startDisplayCycle();
 
-        mainMenu.hidden = true;
-        document.querySelector("#lobby-placeholder").hidden = true;
-        document.querySelector("#lobby-typbyt").hidden = true;
-        document.querySelector("#lobby-cdblck").hidden = true;
-        lobby.hidden = false;
+        const showLobby = () => {
+            loadingScreen.hidden = true;
+            loadingStartedAt = null;
+            loadingTransitionTimer = null;
+            document.dispatchEvent(new CustomEvent("codebox:altc4-loading-complete"));
+            startDisplayCycle();
+        };
+
+        if (loadingStartedAt !== null) {
+            const remainingDuration = Math.max(
+                0,
+                2200 - (performance.now() - loadingStartedAt)
+            );
+            loadingTransitionTimer = window.setTimeout(showLobby, remainingDuration);
+        } else {
+            const mainMenu = document.querySelector("#main-menu");
+            if (mainMenu) mainMenu.hidden = true;
+            document.querySelector("#lobby-placeholder").hidden = true;
+            document.querySelector("#lobby-typbyt").hidden = true;
+            document.querySelector("#lobby-cdblck").hidden = true;
+            lobby.hidden = false;
+            showLobby();
+        }
     });
 
     function handlePlayerUpdate(event) {
@@ -257,8 +374,14 @@ function initializeAltC4Lobby() {
         }
 
         activeRoomCode = null;
+        endingRoom = false;
+        if (exitModalOpen) closeExitModal();
         window.clearTimeout(displayTimer);
         displayTimer = null;
+        window.clearTimeout(loadingTransitionTimer);
+        loadingTransitionTimer = null;
+        loadingStartedAt = null;
+        loadingScreen.hidden = true;
         cleanupPlayerQr();
         cleanupPlayerQr = () => {};
         pendingSettings = null;

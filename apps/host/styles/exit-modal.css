@@ -1,0 +1,70 @@
+/* Shared Host Escape / Return-to-Menu confirmation modal (independent of root rem scaling) */
+.tb-exit-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(3px);
+  font-family: "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.tb-exit-modal-card {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px 26px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: #232325;
+  color: #ffffff;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+}
+
+.tb-exit-modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.tb-exit-modal-body {
+  margin: 10px 0 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.tb-exit-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.tb-exit-btn {
+  padding: 9px 16px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.tb-exit-btn--secondary {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.tb-exit-btn--secondary:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.tb-exit-btn--danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.tb-exit-btn--danger:hover {
+  background-color: #ef4444;
+}

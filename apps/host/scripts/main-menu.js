@@ -1,4 +1,7 @@
 import { mountSharedAltC4 } from "../../../games/altc4/ui/SharedRound.tsx";
+import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
+import folderSoundUrl from "../assets/audio/folder.mp3";
+import { createFolderSoundGate, recordBlocked, attemptRetry, handleTransition, clearBlockedOnClick, clearAll } from "./folderSoundGate.js";
 const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
 const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -10,7 +13,140 @@ let ws = new WebSocket(url);
 
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
-    let mode = ""
+    const mainMenu = document.querySelector("#main-menu");
+    const menuMusic = new Audio(elevatorMusicUrl);
+    menuMusic.loop = true;
+    menuMusic.volume = 0.18;
+    menuMusic.preload = "auto";
+    const folderSound = new Audio(folderSoundUrl);
+    folderSound.volume = 0.3;
+    folderSound.preload = "auto";
+    const folderSoundGate = createFolderSoundGate();
+    let pendingCreation = null;
+    const cancelledRoomCodes = new Set();
+    const cancelledRoomIds = new Set();
+    const creationStatus = document.querySelector("#room-creation-status");
+
+    function showCreationStatus(message) {
+        if (!creationStatus) return;
+        creationStatus.textContent = message;
+        creationStatus.hidden = !message;
+    }
+
+    function clearCreation(attempt) {
+        clearTimeout(attempt.timer);
+        attempt.socket.removeEventListener("open", attempt.onOpen);
+        if (pendingCreation === attempt) pendingCreation = null;
+    }
+
+    function retireCreatedRoom(attempt) {
+        const room = attempt.room;
+        cancelledRoomCodes.add(room.roomCode);
+        if (room.roomId) cancelledRoomIds.add(room.roomId);
+        if (attempt.socket.readyState === WebSocket.OPEN) {
+            attempt.socket.send(JSON.stringify({ type: "END_ROOM", roomCode: room.roomCode }));
+        }
+        clearCreation(attempt);
+    }
+
+    function cancelCreation(reason = "Room creation cancelled.") {
+        const attempt = pendingCreation;
+        if (!attempt || attempt.cancelled) return;
+        attempt.cancelled = true;
+        clearTimeout(attempt.timer);
+        attempt.socket.removeEventListener("open", attempt.onOpen);
+        document.dispatchEvent(new CustomEvent("codebox:loading-cancelled", {
+            detail: { gameMode: attempt.mode, reason },
+        }));
+        if (window.codeboxRoom?.roomCode === attempt.room?.roomCode) window.codeboxRoom = null;
+        mainMenu.hidden = false;
+        showCreationStatus(reason);
+        if (attempt.room) retireCreatedRoom(attempt);
+        else if (!attempt.sent) clearCreation(attempt);
+    }
+
+    function watchCreationSocket(socket) {
+        for (const type of ["error", "close"]) socket.addEventListener(type, () => {
+            if (pendingCreation?.socket !== socket) return;
+            const attempt = pendingCreation;
+            cancelCreation("Connection lost. Return to the menu and refresh to reconnect.");
+            clearCreation(attempt);
+        });
+    }
+    watchCreationSocket(ws);
+    document.addEventListener("codebox:loading-cancel-request", event => {
+        if (event.detail.gameMode === pendingCreation?.mode) cancelCreation();
+    });
+    for (const name of ["codebox:altc4-loading-complete", "codebox:typebyte-loading-complete", "codebox:codeblock-loading-complete"]) {
+        document.addEventListener(name, () => {
+            if (pendingCreation?.room && !pendingCreation.cancelled) clearCreation(pendingCreation);
+        });
+    }
+
+    function playMenuMusic() {
+        if (!mainMenu || mainMenu.hidden || !menuMusic.paused) return;
+        void menuMusic.play().catch(error => {
+            if (error.name !== "NotAllowedError" && error.name !== "AbortError") {
+                console.error("Could not play main menu music:", error);
+            }
+        });
+    }
+
+    function playFolderSound(button) {
+        if (!mainMenu || mainMenu.hidden) return;
+        folderSound.currentTime = 0;
+        void folderSound.play().then(() => {
+            // Success - clear blocked state via gate
+            clearBlockedOnClick(folderSoundGate);
+        }).catch(error => {
+            if (error.name === "NotAllowedError") {
+                recordBlocked(folderSoundGate, button);
+                return;
+            }
+            if (error.name !== "AbortError") console.error("Could not play the folder sound:", error);
+        });
+    }
+
+    if (mainMenu) {
+        const menuVisibilityObserver = new MutationObserver(() => {
+            if (mainMenu.hidden) menuMusic.pause();
+            else playMenuMusic();
+        });
+        menuVisibilityObserver.observe(mainMenu, { attributes: true, attributeFilter: ["hidden"] });
+        playMenuMusic();
+    }
+
+    // Audio lifecycle: suspend stops current audio, resume restarts menu music
+    document.addEventListener("codebox:audio-suspend", () => {
+        menuMusic.pause();
+    });
+    document.addEventListener("codebox:audio-resume", () => {
+        playMenuMusic();
+    });
+
+    // Clear folder sound state on room transitions
+    document.addEventListener("codebox:room-created", () => {
+        clearAll(folderSoundGate);
+    });
+    document.addEventListener("codebox:room-ended", () => {
+        clearAll(folderSoundGate);
+    });
+
+    function resumeMenuAudio(event) {
+        if (!mainMenu || mainMenu.hidden) return;
+        playMenuMusic();
+        attemptRetry(folderSoundGate, event, playFolderSound);
+    }
+
+    document.addEventListener("pointerdown", resumeMenuAudio);
+    document.addEventListener("keydown", resumeMenuAudio);
+
+    mainMenuButtons.forEach(button => {
+        button.addEventListener("transitionrun", event => {
+            if (event.target !== button || event.propertyName !== "transform") return;
+            handleTransition(folderSoundGate, button, playFolderSound);
+        });
+    });
 
     ws.addEventListener("open", () => {
         console.log("Connected to CodeBox Server");
@@ -25,6 +161,25 @@ function initializeMainMenu() {
             const response = JSON.parse(event.data);
 
             console.log("Server response:", response);
+            if (cancelledRoomIds.has(response.roomId) ||
+                (["ROOM_ENDED", "ROOM_END_ERROR"].includes(response.type) && cancelledRoomCodes.has(response.roomCode))) {
+                event.stopImmediatePropagation();
+                return;
+            }
+            if (["CREATE_ROOM_ERROR", "REQUEST_ERROR"].includes(response.type) && pendingCreation && !pendingCreation.room) {
+                const attempt = pendingCreation;
+                cancelCreation("Could not create the room. Please try again.");
+                clearCreation(attempt);
+                return;
+            }
+            if (response.type === "ROOM_CREATED" && pendingCreation) {
+                pendingCreation.room = response;
+                if (pendingCreation.cancelled) {
+                    retireCreatedRoom(pendingCreation);
+                    event.stopImmediatePropagation();
+                    return;
+                }
+            }
 
             // Announces that a room has been created
             if (response.type === "ROOM_CREATED") {
@@ -104,11 +259,15 @@ function initializeMainMenu() {
             }
 
             if (response.type === "ROOM_ENDED") {
+                // Dispatch audio-suspend before room-ended so lobbies can stop audio non-terminally
+                document.dispatchEvent(new CustomEvent("codebox:audio-suspend"));
                 document.dispatchEvent(
                     new CustomEvent("codebox:room-ended", {
                         detail: response
                     })
                 );
+                // Dispatch audio-resume after room-ended teardown completes
+                document.dispatchEvent(new CustomEvent("codebox:audio-resume"));
             }
 
             if (response.type === "ROOM_END_ERROR") {
@@ -234,42 +393,43 @@ function initializeMainMenu() {
 
     ws.addEventListener("message", handleSharedServerMessage);
     mountSharedAltC4(ws, "host", replacement => {
+        if (pendingCreation) {
+            const attempt = pendingCreation;
+            cancelCreation("Connection changed. Please try again.");
+            clearCreation(attempt);
+        }
         ws = replacement;
+        watchCreationSocket(ws);
         ws.addEventListener("message", handleSharedServerMessage);
     });
 
     // Add event listeners to each button
     mainMenuButtons.forEach(button => { 
         button.addEventListener('click', function() {
-            // Get the data-mode and data-info attributes of the clicked button
-            // No value or function is being returned, just logging to the console
-            mode = button.getAttribute('data-mode');
-            console.log(`Button clicked: Mode = ${mode}`);
-
-            // [CodeBlock] Show CodeBlock loading screen immediately instead of transferring straight to Lobby
-            if (mode === "CodeBlock") {
-                document.dispatchEvent(
-                    new CustomEvent("codebox:codeblock-loading", {
-                        detail: { gameMode: mode }
-                    })
-                );
+            const mode = button.getAttribute('data-mode');
+            if (pendingCreation) {
+                if (pendingCreation.cancelled) showCreationStatus("Waiting for the previous request to finish. Refresh if the connection is unavailable.");
+                return;
             }
-
-            // must be inside the button listener so it responds with all the buttons
-            if (ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: "CREATE_ROOM",
-                    gameMode: mode
-                }));
-            } else if (mode === "CodeBlock" && ws.readyState === WebSocket.CONNECTING) {
-                // [CodeBlock] Queue CREATE_ROOM if socket finishes opening while loading screen is visible
-                ws.addEventListener("open", () => {
-                    ws.send(JSON.stringify({
-                        type: "CREATE_ROOM",
-                        gameMode: "CodeBlock"
-                    }));
-                }, { once: true });
+            if (!ws || ![WebSocket.OPEN, WebSocket.CONNECTING].includes(ws.readyState)) {
+                showCreationStatus("Not connected. Please refresh to reconnect.");
+                return;
             }
+            showCreationStatus("");
+            clearBlockedOnClick(folderSoundGate);
+            const attempt = { mode, socket: ws, sent: false, cancelled: false, room: null, timer: null, onOpen: null };
+            pendingCreation = attempt;
+            attempt.onOpen = () => {
+                if (pendingCreation !== attempt || attempt.cancelled) return;
+                attempt.sent = true;
+                try { attempt.socket.send(JSON.stringify({ type: "CREATE_ROOM", gameMode: mode })); }
+                catch { cancelCreation("Connection lost. Please refresh to reconnect."); clearCreation(attempt); }
+            };
+            attempt.timer = window.setTimeout(() => cancelCreation("Room creation timed out. Please try again or refresh to reconnect."), 10000);
+            const loadingEvent = { CodeBlock: "codeblock", AltC4: "altc4", TypeByte: "typebyte" }[mode];
+            document.dispatchEvent(new CustomEvent(`codebox:${loadingEvent}-loading`, { detail: { gameMode: mode } }));
+            if (ws.readyState === WebSocket.OPEN) attempt.onOpen();
+            else ws.addEventListener("open", attempt.onOpen, { once: true });
         });
     })
     
