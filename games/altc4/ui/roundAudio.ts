@@ -35,12 +35,14 @@ export class RoundAudio {
   subscribe(listener: () => void) { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; }
   private notify() { for (const listener of this.listeners) listener(); }
   private wantsMusic() {
-    return !this.muted && (((this.loading || this.lobbyMusic) && !!this.sources.music) ||
+    return !this.muted && (((this.loading || (this.lobbyMusic && (!this.view || (this.view.status === 'connected' && this.view.roleView?.role === 'host' && this.view.state?.phase === 'lobby')))) && !!this.sources.music) ||
       (this.view?.status === 'connected' && this.view.roleView?.role === 'host' &&
       this.view.state?.phase === 'inRound' && !!this.view.state.round && !this.view.state.round.paused && !this.view.state.round?.outcome));
   }
   update(view: LobbyView) {
     if (this.terminal) return;
+    const returningToLobby = Boolean(this.key) && view.status === 'connected'
+      && view.roleView?.role === 'host' && view.state?.phase === 'lobby';
     const round = view.state?.round;
     const key = round ? `${view.state?.roomId}/${round.roundNo}` : '';
     if (key && key === this.exitedKey) return;
@@ -49,6 +51,7 @@ export class RoundAudio {
       this.stop(); this.key = key; this.seen.clear(); this.observedActive = false; this.ended = false;
     }
     this.view = view;
+    if (returningToLobby) this.lobbyMusic = true;
     if (round && view.state?.phase === 'inRound') this.observedActive = true;
     const terminal = view.state?.phase === 'results' || !!round?.outcome;
     if (terminal && !this.ended) {

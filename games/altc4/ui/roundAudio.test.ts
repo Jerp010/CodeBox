@@ -24,11 +24,11 @@ it('keeps the lobby and players silent, starts one Host loop, pauses, resumes an
   audio.update(view()); await Promise.resolve(); expect(media[0].play).toHaveBeenCalledTimes(2);
   audio.stop(); expect(media[0].currentTime).toBe(0);
 });
-it('never retries blocked music from Results or the lobby', async () => {
+it('never retries blocked music from Results or a player lobby', async () => {
   const { audio, media } = setup(true);
   audio.update(view()); await Promise.resolve(); await Promise.resolve();
   audio.update(view()); audio.update(view());
-  audio.update(view('results')); audio.unlock(); audio.update(view('lobby')); audio.unlock();
+  audio.update(view('results')); audio.unlock(); audio.update(view('lobby', 'programmer')); audio.unlock();
   expect(media[0].play).toHaveBeenCalledTimes(1);
   audio.stop();
 });
@@ -53,7 +53,7 @@ it('mutes immediately and rematches with one new loop and one end cue', async ()
   expect(media.filter(m => m.url === 'success')).toHaveLength(1);
   vi.advanceTimersByTime(600); expect(media[0].currentTime).toBe(0);
   audio.update(view('lobby')); audio.update(view('inRound', 'host', 2)); await Promise.resolve();
-  expect(media.filter(m => m.url === 'music')).toHaveLength(2); audio.stop();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(3); audio.stop();
 });
 it('does not resume a delayed play promise after exit, and works with a pending track', async () => {
   let resolve!: () => void;
@@ -143,4 +143,20 @@ it('exit sets terminal: update after exit is ignored until startLoading', () => 
   audio.update(view('inRound', 'host'));
   expect(media.filter(m => m.url === 'music')).toHaveLength(2); // new loop for new session
   audio.stop();
+});
+it('restores host lobby music after Results, respecting mute and terminal exit', async () => {
+  const { audio, media } = setup();
+  audio.update(view()); await Promise.resolve();
+  audio.update(view('results')); audio.update(view('lobby')); await Promise.resolve();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2);
+  expect(media.at(-1).play).toHaveBeenCalledOnce();
+  audio.setMuted(true); audio.update(view('inRound', 'host', 2)); audio.update(view('results', 'host', 2)); audio.update(view('lobby')); await Promise.resolve();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2);
+  audio.exit(); audio.setMuted(false); audio.update(view('lobby')); audio.unlock();
+  expect(media.filter(m => m.url === 'music')).toHaveLength(2);
+});
+it('does not keep host lobby music playing at a player station', async () => {
+  const { audio, media } = setup();
+  audio.startLoading(); audio.finishLoading(); await Promise.resolve();
+  audio.update(view('lobby', 'programmer')); expect(media[0].pause).toHaveBeenCalled(); audio.stop();
 });
