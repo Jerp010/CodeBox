@@ -39,6 +39,25 @@ function initializeAltC4Lobby() {
     const applySettingsButton = document.querySelector(".altc4-settings-apply");
     const settingsStatus = document.querySelector("#altc4-settings-status");
 
+    const cancelLoadingButton = document.createElement("button");
+    cancelLoadingButton.type = "button";
+    cancelLoadingButton.className = "loading-back-button";
+    cancelLoadingButton.textContent = "Back to menu";
+    loadingScreen.append(cancelLoadingButton);
+    const cancelLoading = () => document.dispatchEvent(new CustomEvent("codebox:loading-cancel-request", { detail: { gameMode: "AltC4" } }));
+    cancelLoadingButton.addEventListener("click", cancelLoading);
+    document.addEventListener("codebox:loading-cancelled", event => {
+        if (event.detail.gameMode !== "AltC4") return;
+        window.clearTimeout(loadingTransitionTimer);
+        loadingTransitionTimer = null;
+        loadingStartedAt = null;
+        loadingScreen.hidden = true;
+        lobby.hidden = true;
+        cleanupPlayerQr();
+        cleanupPlayerQr = () => {};
+        document.dispatchEvent(new CustomEvent("codebox:audio-suspend"));
+    });
+
     let activeRoomCode = null;
     let displayTimer = null;
     let pendingSettings = null;
@@ -87,6 +106,11 @@ function initializeAltC4Lobby() {
     });
 
     document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !loadingScreen.hidden) {
+            event.preventDefault();
+            cancelLoading();
+            return;
+        }
         if (event.key !== "Escape" || event.defaultPrevented || settingsDialog.open) return;
         if (!activeRoomCode || lobby.hidden || window.codeboxRoom?.gameMode !== "AltC4") return;
 

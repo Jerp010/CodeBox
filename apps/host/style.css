@@ -30,3 +30,17 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+.loading-back-button {
+  position: absolute;
+  bottom: 5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 12px 22px;
+  border: 2px solid #fff;
+  background: #303030;
+  color: #fff;
+  font: 20px monospace;
+  cursor: pointer;
+}

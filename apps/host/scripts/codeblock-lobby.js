@@ -67,6 +67,7 @@ function initializeCodeBlockLobby() {
         controller = mountCodeBlockHost(lobbySection, {
             onCancelLoading: () => {
                 // [CodeBlock] Allow host to return to Main Menu if server connection stalls during loading
+                document.dispatchEvent(new CustomEvent("codebox:loading-cancel-request", { detail: { gameMode: "CodeBlock" } }));
                 const activeCode = window.codeboxRoom?.roomCode;
                 loadingHandle = null;
                 pendingRoomReady = false;
@@ -134,6 +135,7 @@ function initializeCodeBlockLobby() {
         lobbySection.hidden = false;
         loadingHandle = null;
         pendingRoomReady = false;
+        document.dispatchEvent(new CustomEvent("codebox:codeblock-loading-complete"));
         ensureMounted().renderLobby({
             ...state,
             playerUrl: window.codeboxRoom?.playerUrl,
@@ -286,6 +288,10 @@ function initializeCodeBlockLobby() {
             window.codeboxRoom = null;
             closeLobby();
         }
+    });
+
+    document.addEventListener("codebox:loading-cancelled", event => {
+        if (event.detail.gameMode === "CodeBlock") closeLobby();
     });
 
     // [CodeBlock] Offline visual previews:

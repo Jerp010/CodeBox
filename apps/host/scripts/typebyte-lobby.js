@@ -76,6 +76,27 @@ function initializeTypeByteLobby() {
     `;
     document.body.append(loadingScreen);
 
+    const cancelLoadingButton = document.createElement("button");
+    cancelLoadingButton.type = "button";
+    cancelLoadingButton.className = "loading-back-button";
+    cancelLoadingButton.textContent = "Back to menu";
+    loadingScreen.append(cancelLoadingButton);
+    const cancelLoading = () => document.dispatchEvent(new CustomEvent("codebox:loading-cancel-request", { detail: { gameMode: "TypeByte" } }));
+    cancelLoadingButton.addEventListener("click", cancelLoading);
+    document.addEventListener("codebox:loading-cancelled", event => {
+        if (event.detail.gameMode !== "TypeByte") return;
+        window.clearTimeout(loadingTransitionTimer);
+        loadingTransitionTimer = null;
+        loadingStartedAt = null;
+        loadingScreen.hidden = true;
+        lobby.hidden = true;
+        cleanupPlayerQr();
+        cleanupPlayerQr = () => {};
+        document.dispatchEvent(new CustomEvent("codebox:audio-suspend"));
+    });
+
+
+
     /** @type {Set<number>} */
     const activeHostTimers = new Set();
     /** @type {(() => void) | null} */
@@ -358,6 +379,11 @@ function initializeTypeByteLobby() {
     }
 
     document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !loadingScreen.hidden) {
+            event.preventDefault();
+            cancelLoading();
+            return;
+        }
         if (event.key !== "Escape") {
             return;
         }
