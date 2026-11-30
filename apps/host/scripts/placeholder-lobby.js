@@ -68,7 +68,7 @@ function initializePlaceholderLobby() {
         const room = event.detail;
 
         // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
-        if (room?.gameMode === "CodeBlock") {
+        if (room?.gameMode === "CodeBlock" || room?.gameMode === "TypeByte" || room?.gameMode === "AltC4") {
             return;
         }
 
@@ -102,12 +102,15 @@ function initializePlaceholderLobby() {
         window.codeboxRoom = room;
     });
 
-        document.addEventListener("codebox:player-joined", (event) => {
+    document.addEventListener("codebox:player-joined", (event) => {
         // [CodeBlock] Handled by scripts/codeblock-lobby.js instead of placeholder lobby
-        if (window.codeboxRoom?.gameMode === "CodeBlock") {
+        if (["CodeBlock", "TypeByte", "AltC4"].includes(window.codeboxRoom?.gameMode)) {
             return;
         }
 
+        if(lobby.hidden) {
+            return;
+        }
         const update = event.detail;
 
         console.log("Player joined:", update);
@@ -126,7 +129,7 @@ function initializePlaceholderLobby() {
 
     // [CodeBlock] Keep non-CodeBlock placeholder lobby in sync when a player disconnects
     document.addEventListener("codebox:player-left", (event) => {
-        if (!window.codeboxRoom || window.codeboxRoom.gameMode === "CodeBlock") {
+        if (!window.codeboxRoom || ["CodeBlock", "TypeByte", "AltC4"].includes(window.codeboxRoom.gameMode)) {
             return;
         }
 
@@ -187,6 +190,9 @@ function initializePlaceholderLobby() {
     });
 
     document.addEventListener("codebox:room-ended", () => {
+        if(lobby.hidden) {
+            return;
+        }
         console.log("Session successfully ended.");
 
         // Return to the main menu
@@ -201,6 +207,9 @@ function initializePlaceholderLobby() {
     });
 
     document.addEventListener("codebox:room-end-error", (event) => {
+        if(lobby.hidden) {
+            return;
+        }
         console.error("Room ending failed:", event.detail);
 
         endSessionButton.disabled = false;

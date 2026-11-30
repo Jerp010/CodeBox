@@ -1,14 +1,11 @@
-const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev";
-const localConnection = "ws://localhost:3000";
+const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
 
-// [CodeBlock] Default to shared ngrok server; pass ?local=1 for local ws://localhost:3000 testing
-const useLocal = new URLSearchParams(window.location.search).get("local") === "1";
-const wsUrl =
-    import.meta.env.VITE_WS_URL ||
-    (useLocal ? localConnection : ngrokConnection);
+const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
+const protocol = location.protocol === "https:" ? ngrokConnection : `ws://${location.hostname}:3000`;
+const url = isLocal ? `ws://localhost:3000` : protocol;
 
 /* Establish a connection to the CodeBox backend */
-const ws = new WebSocket(wsUrl);
+const ws = new WebSocket(url);
 
 function initializeMainMenu() {
     let mainMenuButtons = document.querySelectorAll('.folder-trigger[data-mode]'); //gets all the data mode values for buttons
@@ -81,6 +78,30 @@ function initializeMainMenu() {
                 );
             }
 
+            if (response.type === "OPEN_ALT_C4_CONFIG") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:open-altc4-config", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ALT_C4_SETTINGS_SHARED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:altc4-settings-shared", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "ALT_C4_SETTINGS_ERROR") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:altc4-settings-error", {
+                        detail: response
+                    })
+                );
+            }
+
             if (response.type === "ROOM_ENDED") {
                 document.dispatchEvent(
                     new CustomEvent("codebox:room-ended", {
@@ -99,9 +120,151 @@ function initializeMainMenu() {
                 );
             }
 
+            if (response.type === "PLAYER_LANGUAGE_UPDATED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-language-updated", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "GAME_STARTED") {
+                document.dispatchEvent(
+                    new CustomEvent("codebox:game-started", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "START_GAME_ERROR") {
+                console.error("Failed to start game:", response.code);
+                document.dispatchEvent(
+                    new CustomEvent("codebox:start-game-error", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_PLAYER_ATTACK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-attack", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_BOSS_ATTACK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:boss-attack", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_NEXT_BOSS") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:next-boss", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_TIMER_TICK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:timer-tick", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_COOLDOWN_START") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:cooldown-start", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_COOLDOWN_TICK") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:cooldown-tick", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_ROUND_START") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:round-start", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_PLAYER_DISCONNECTED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-disconnected", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_PLAYER_REJOINED") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:player-rejoined", {
+                        detail: response
+                    })
+                );
+            }
+
+            if (response.type === "TYPEBYTE_GAME_OVER") {
+                document.dispatchEvent(
+                    new CustomEvent("typebyte:game-over", {
+                        detail: response
+                    })
+                );
+            }
+
         } catch (error) {
             // Handle non-JSON messages, such as the welcome message
             console.log("Server message:", event.data);
+        }
+    });
+
+    document.addEventListener("codebox:apply-altc4-settings", (event) => {
+        const request = event.detail;
+
+        if (window.codeboxRoom?.gameMode !== "AltC4" ||
+            request.roomCode !== window.codeboxRoom.roomCode) return;
+
+        if (ws.readyState !== WebSocket.OPEN) {
+            document.dispatchEvent(
+                new CustomEvent("codebox:altc4-settings-error", {
+                    detail: {
+                        roomCode: request.roomCode,
+                        code: "HOST_CONNECTION_LOST"
+                    }
+                })
+            );
+            return;
+        }
+
+        try {
+            ws.send(JSON.stringify({
+                type: "APPLY_ALT_C4_SETTINGS",
+                roomCode: request.roomCode,
+                settings: request.settings
+            }));
+        } catch (error) {
+            console.error("Failed to send Alt+C4 settings:", error);
+            document.dispatchEvent(
+                new CustomEvent("codebox:altc4-settings-error", {
+                    detail: {
+                        roomCode: request.roomCode,
+                        code: "HOST_CONNECTION_LOST"
+                    }
+                })
+            );
         }
     });
 
@@ -236,6 +399,54 @@ function initializeMainMenu() {
         }));
     });
 
+    document.addEventListener("codebox:start-game-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            console.error("Cannot start game: server connection unavailable.");
+            return;
+        }
+
+        ws.send(JSON.stringify({
+            type: "START_GAME",
+            roomCode: event.detail.roomCode
+        }));
+    });
+
+    // [TypeByte] Notify server once Host finishes Starting animation + instructions + fade-in
+    document.addEventListener("typebyte:intro-complete", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode } = event.detail || {};
+        if (!roomCode) return;
+
+        ws.send(JSON.stringify({
+            type: "TYPEBYTE_INTRO_COMPLETE",
+            roomCode
+        }));
+    });
+
+    // [TypeByte] Notify server when Host lane boss attack hits the player icon
+    document.addEventListener("typebyte:boss-attack-handoff", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode, attackId } = event.detail || {};
+        if (!roomCode || !attackId) return;
+
+        ws.send(JSON.stringify({
+            type: "TYPEBYTE_BOSS_ATTACK_HANDOFF",
+            roomCode,
+            attackId
+        }));
+    });
+
+    // [TypeByte] Host requests a fresh boss rematch from the Results screen
+    document.addEventListener("typebyte:play-again-request", (event) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        const { roomCode } = event.detail || {};
+        if (!roomCode) return;
+
+        ws.send(JSON.stringify({
+            type: "TYPEBYTE_PLAY_AGAIN",
+            roomCode
+        }));
+    });
 }
 
 initializeMainMenu();
