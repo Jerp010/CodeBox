@@ -326,3 +326,35 @@ test("consecutive boss attack impacts apply in order and ignore out-of-order sta
         env.restore();
     }
 });
+
+test("player terminal shows a dimmed startup instruction above the first challenge", async () => {
+    const env = installMockDom();
+    try {
+        const { mountPlayerScreen } = await import(playerScreenUrl);
+        const container = createMockElement("section");
+
+        const controller = mountPlayerScreen(container, {
+            playerName: "Lars",
+            language: "python",
+            health: 20,
+            maxHealth: 20,
+            challenge: "for i in range(5):",
+        });
+
+        const terminal = container.querySelectorById("tb-play-terminal");
+        const linesContainer = terminal.children[0];
+        assert.equal(linesContainer.children.length, 2);
+
+        const instructionLine = linesContainer.children[0];
+        const challengeLine = linesContainer.children[1];
+
+        assert.equal(instructionLine.className, "tb-term-line tb-term-line--history");
+        assert.equal(collectText(instructionLine), "> Type the code below and press Enter");
+        assert.equal(challengeLine.className, "tb-term-line tb-term-line--active");
+        assert.equal(collectText(challengeLine), "> for i in range(5):");
+
+        controller.destroy();
+    } finally {
+        env.restore();
+    }
+});
