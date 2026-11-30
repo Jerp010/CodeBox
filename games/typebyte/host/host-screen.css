@@ -1,0 +1,255 @@
+/* Scale the TypeByte Host Screen smoothly across desktop viewports.
+   Figma Host Screen frame is 1444 x 1024 px = 90.25 x 64 rem (at 16px per rem).
+   The stage itself fills 100vw x 100vh (min 1024x640) while HUD elements stay proportional. */
+html:has(#typebyte-host-screen) {
+  font-size: clamp(10px, min(calc(100vw / 90.25), calc(100vh / 64)), 28px);
+}
+
+.tb-host-font-code {
+  font-family: "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.tb-host-font-player {
+  font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+.tb-host-font-jersey25 {
+  font-family: "Jersey 25", monospace;
+}
+
+/* Layered boss arena background: solid Figma base color + translucent background image */
+#tb-host-stage {
+  background-color: var(--tb-boss-bg-base, #303030);
+}
+
+#tb-boss-bg {
+  opacity: var(--tb-boss-bg-opacity, 1);
+  transition: opacity 250ms ease;
+}
+
+/* 1-second slow fade-in from pure black transition */
+#tb-host-stage.tb-host-stage--fade-init {
+  opacity: 0;
+}
+
+#tb-host-stage.tb-host-stage--fade-in {
+  opacity: 1;
+  transition: opacity 1000ms ease;
+}
+
+/* Unified rotated Boss HUD wrapper so Boss Name and 10-bar HP Gauge stay strictly parallel */
+.tb-boss-hud-slanted {
+  transform: rotate(-6deg);
+  transform-origin: left center;
+}
+
+.tb-boss-name-slanted {
+  transform: skewX(-14deg);
+  transform-origin: center bottom;
+}
+
+.tb-hp-shell {
+  transform: skewX(-19.26deg);
+  transform-origin: center center;
+}
+
+.tb-hp-bar {
+  background-color: #ffffff;
+  transition: opacity 250ms ease;
+}
+
+.tb-boss-sprite {
+  image-rendering: pixelated;
+  transform: scale(var(--tb-boss-sprite-scale, 1));
+  transform-origin: center center;
+}
+
+/* Top-center turn timer HUD pill */
+.tb-host-timer-pill.is-low {
+  border-color: rgba(239, 68, 68, 0.85);
+}
+
+.tb-host-timer-pill.is-low .tb-host-timer-value {
+  color: #ef4444;
+}
+
+/* Phase escalation callout banner */
+@keyframes tb-phase-pop {
+  0%   { opacity: 0; transform: translate(-50%, -0.5rem) scale(0.95); }
+  12%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  85%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -0.25rem) scale(0.98); }
+}
+
+.tb-phase-banner.is-visible {
+  animation: tb-phase-pop 2400ms ease forwards;
+}
+
+/* Attack lanes (SVG lines) */
+.tb-attack-lane {
+  stroke: rgba(255, 255, 255, 0.65);
+  stroke-width: 2;
+  transition: stroke 160ms ease, stroke-width 160ms ease;
+}
+
+.tb-attack-lane--player {
+  stroke: #4ade80;
+  stroke-width: 3.5;
+}
+
+.tb-attack-lane--boss {
+  stroke: #ff4d6d;
+  stroke-width: 3.5;
+}
+
+/* Per-character SVG text chipping along diagonal attack lanes */
+.tb-host-lane-char {
+  font-family: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  user-select: none;
+}
+
+.tb-host-lane-char--player {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.75)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
+}
+
+.tb-host-lane-char--boss {
+  fill: #ef4444;
+  filter: drop-shadow(0 0 7px rgba(239, 68, 68, 0.85)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95));
+}
+
+/* Impact animations & defeated / disconnected player states */
+@keyframes tb-hit-shake {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-0.4rem, -0.15rem); }
+  40%  { transform: translate(0.4rem, 0.15rem); }
+  60%  { transform: translate(-0.25rem, 0.1rem); }
+  80%  { transform: translate(0.25rem, -0.1rem); }
+  100% { transform: translate(0, 0); }
+}
+
+.tb-boss-hit {
+  animation: tb-hit-shake 320ms ease-out;
+  filter: brightness(1.25) drop-shadow(0 0 1.25rem rgba(74, 222, 128, 0.75));
+}
+
+.tb-player-hit {
+  animation: tb-hit-shake 340ms ease-out;
+  filter: drop-shadow(0 0 0.9rem rgba(255, 77, 109, 0.9));
+}
+
+.tb-player-defeated {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.tb-player-disconnected {
+  opacity: 0.55;
+}
+
+/* Boss-themed Host Results UI (Figma 179:361 / 183:697 / 183:792) */
+.tb-results-row-card {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: var(--tb-boss-color, #4E1A6D);
+  border: 2px solid rgba(0, 0, 0, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.tb-results-row-card.is-first {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px #facc15, 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.tb-results-action-btn {
+  background-color: rgba(255, 255, 255, 0.96);
+  color: var(--tb-boss-color, #4E1A6D);
+  border: 2px solid #000000;
+  box-shadow: -0.25rem 0.25rem 0 rgba(0, 0, 0, 0.85);
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.tb-results-action-btn:hover {
+  filter: brightness(0.95);
+  transform: translateY(-1px);
+}
+
+.tb-results-action-btn--secondary {
+  background-color: rgba(20, 20, 24, 0.88);
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+}
+
+/* Host Escape confirmation modal (independent of rem scaling so it works in Lobby & Host Screen) */
+.tb-exit-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(3px);
+  font-family: "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+}
+
+.tb-exit-modal-card {
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px 26px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: #232325;
+  color: #ffffff;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+}
+
+.tb-exit-modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.tb-exit-modal-body {
+  margin: 10px 0 22px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.tb-exit-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.tb-exit-btn {
+  padding: 9px 16px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.tb-exit-btn--secondary {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.tb-exit-btn--secondary:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.tb-exit-btn--danger {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.tb-exit-btn--danger:hover {
+  background-color: #ef4444;
+}

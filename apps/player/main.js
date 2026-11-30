@@ -49,7 +49,14 @@ function clearActiveMatchSession() {
     }
 }
 
+const browserLobby = document.querySelector("#browser-lobby");
+const altc4StartButton = document.querySelector("#browser-altc4-start-game");
+const altc4Status = document.querySelector("#browser-altc4-status");
+const altc4RoleStatus = document.querySelector("#browser-altc4-role-status");
+const altc4RoleButtons = document.querySelectorAll("[data-altc4-role]");
+
 let sessionEnded = false;
+let activePlayerSession = null;
 
 /*WEBSOCKET CONNECTION*/
 
@@ -72,6 +79,28 @@ const wsUrl = isLocalhost
 
 let ws;
 
+altc4StartButton.addEventListener("click", () => {
+    if (
+        !activePlayerSession ||
+        activePlayerSession.gameMode !== "AltC4" ||
+        activePlayerSession.role !== "lobby_host"
+    ) {
+        return;
+    }
+
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+        altc4Status.textContent = "Connection lost. Please refresh the page.";
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type: "OPEN_ALT_C4_CONFIG",
+        roomCode: activePlayerSession.roomCode,
+        playerId: activePlayerSession.playerId
+    }));
+    altc4Status.textContent = "Opening settings in the host app...";
+});
+
 function connectToServer() {
     updateStatus("Connecting to CodeBox server...");
 
@@ -82,14 +111,17 @@ function connectToServer() {
     ws.addEventListener("open", () => {
         console.log("Connected to CodeBox server.");
 
-        // [CodeBlock] Hybrid auto-rejoin: resume active match if player accidentally refreshed mid-game
+        // [CodeBlock & TypeByte] Hybrid auto-rejoin: resume active match if player accidentally refreshed mid-game
         const savedMatch = readActiveMatchSession();
         if (savedMatch) {
             updateStatus("Reconnecting to your match...");
             joinButton.disabled = true;
+            const rejoinType = savedMatch.gameMode === "TypeByte"
+                ? "TYPEBYTE_REJOIN"
+                : "CODEBLOCK_REJOIN";
             ws.send(
                 JSON.stringify({
-                    type: "CODEBLOCK_REJOIN",
+                    type: rejoinType,
                     roomCode: savedMatch.roomCode,
                     playerId: savedMatch.playerId,
                 })
@@ -176,92 +208,145 @@ joinForm.addEventListener("submit", (event) => {
 
 /* SERVER RESPONSE HANDLER */
 
+function handleAltC4Response(response) {
+    if (activePlayerSession?.gameMode !== "AltC4" ||
+        (response.roomCode && response.roomCode !== activePlayerSession.roomCode)) return;
+    if (response.type === "ALT_C4_CONFIG_OPENED") {
+        if (response.roomCode === activePlayerSession?.roomCode) {
+            altc4Status.textContent = "Settings opened in the host app.";
+        }
+    }
+
+    else if (response.type === "ALT_C4_CONFIG_ERROR") {
+        const errorMessages = {
+            ROOM_NOT_FOUND: "This room is no longer available.",
+            ROOM_NOT_WAITING: "The game has already started.",
+            ROOM_NOT_FULL: "Waiting for a second player to join.",
+            PLAYER_NOT_IN_ROOM: "Your player session could not be verified.",
+            UNAUTHORIZED: "Only the lobby host can configure the round.",
+            HOST_UNAVAILABLE: "The Tauri host is not connected."
+        };
+        if (response.code === "ROOM_NOT_FULL") {
+            altc4StartButton.disabled = true;
+        }
+        altc4Status.textContent = errorMessages[response.code] ||
+            "Unable to open settings in the host app.";
+    }
+
+    else if (response.type === "ALT_C4_SETTINGS_APPLIED") {
+        if (
+            !activePlayerSession ||
+            response.roomCode !== activePlayerSession.roomCode ||
+            activePlayerSession.gameMode !== "AltC4" ||
+            activePlayerSession.role !== "lobby_host"
+        ) {
+            return;
+        }
+
+        window.codeboxAltC4Settings = response.settings;
+        showBrowserLobbyScreen("browser-lobby-altc4-role");
+    }
+
+}
+
 function handleServerResponse(response) {
+    handleAltC4Response(response);
 
-    if (response.type === "JOIN_SUCCESS") {
-        handleJoinSuccess(response);
+    switch(response.type) {
+        case "JOIN_SUCCESS":            handleJoinSuccess(response);           break;
+        case "JOIN_ERROR":              handleJoinError(response);             break;
+        case "ROOM_CLOSED":             handleRoomClosed(response);            break;
+        case "LANGUAGE_SELECTED":       handleLanguageSelected(response);      break;
+        case "LANGUAGE_ERROR":          handleLanguageError(response);         break;
+        case "GAME_STARTED":            handleGameStarted(response);           break;
+        case "START_GAME_ERROR":        handleStartGameError(response);        break;
+        case "TYPEBYTE_READY_STATUS":     handleTypeByteReadyStatus(response);                          break;
+        case "TYPEBYTE_COOLDOWN_START":   dispatchTypeByteEvent("typebyte:cooldown-start", response);   break;
+        case "TYPEBYTE_COOLDOWN_TICK":    dispatchTypeByteEvent("typebyte:cooldown-tick", response);    break;
+        case "TYPEBYTE_ROUND_START":      dispatchTypeByteEvent("typebyte:round-start", response);      break;
+        case "TYPEBYTE_CHALLENGE_UPDATE": dispatchTypeByteEvent("typebyte:challenge-update", response); break;
+        case "TYPEBYTE_TURN_ACTIVATED":   dispatchTypeByteEvent("typebyte:turn-activated", response);   break;
+        case "TYPEBYTE_REJOIN_SUCCESS":   handleTypeByteRejoinSuccess(response);                        break;
+        case "TYPEBYTE_PLAYER_ATTACK":    dispatchTypeByteEvent("typebyte:player-attack", response);    break;
+        case "TYPEBYTE_BOSS_ATTACK":      dispatchTypeByteEvent("typebyte:boss-attack", response);      break;
+        case "TYPEBYTE_NEXT_BOSS":        dispatchTypeByteEvent("typebyte:next-boss", response);        break;
+        case "TYPEBYTE_TIMER_TICK":       dispatchTypeByteEvent("typebyte:timer-tick", response);       break;
+        case "TYPEBYTE_GAME_OVER":        dispatchTypeByteEvent("typebyte:game-over", response);        break;
+        case "REJOIN_ERROR":            handleRejoinError();                   break;
+        case "PLAYER_JOINED":
+        case "PLAYER_LEFT":
+        case "PLAYER_READY_UPDATED":    handleLobbyUpdate(response);           break;
+        case "CODEBLOCK_PHASE":         handleCodeBlockPhase(response);        break;
+        case "CODEBLOCK_ANSWER_LOCKED": handleCodeBlockAnswerLocked(response); break;
     }
+}
 
-    else if (response.type === "JOIN_ERROR") {
-        handleJoinError(response);
+/* JOIN SUCCESS */
+
+// [CodeBlock] Clear stale mid-game session if rejoin expired or match returned to lobby
+function handleRejoinError() {
+    clearActiveMatchSession();
+    pendingCodeBlockPhase = null;
+    updateStatus("Connected! Enter your room details.");
+    joinButton.disabled = false;
+    joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
+}
+
+// [CodeBlock] Live-update CodeBlock Player Lobby when another player joins, leaves, or toggles READY
+function handleLobbyUpdate(response) {
+    updateAltC4LobbyPlayers(response);
+    if(window.codeboxPlayerSession?.gameMode !== "CodeBlock" || !codeblockController){
+        return;
     }
-
-    else if (response.type === "ROOM_CLOSED") {
-        handleRoomClosed(response);
+    const players = response.players || [];
+    window.codeboxPlayerSession.players = players;
+    const me = players.find(
+        (p) => p.playerId === window.codeboxPlayerSession.playerId
+    );
+    if (me?.role) {
+        window.codeboxPlayerSession.role = me.role;
     }
+    codeblockController.renderLobby({
+        roomCode: window.codeboxPlayerSession.roomCode,
+        maxPlayers: response.maxPlayers || window.codeboxPlayerSession.maxPlayers || 8,
+        players,
+    });
+}
 
-    // [CodeBlock] Clear stale mid-game session if rejoin expired or match returned to lobby
-    else if (response.type === "REJOIN_ERROR") {
-        clearActiveMatchSession();
-        pendingCodeBlockPhase = null;
-        updateStatus("Connected! Enter your room details.");
-        joinButton.disabled = false;
-        joinButton.querySelector("span:first-child").textContent = "JOIN ROOM";
+// [CodeBlock] Transition Player UI across live game phases (instructions, round_intro, question_active, question_reveal, lobby)
+function handleCodeBlockPhase(response) {
+    if(window.codeboxPlayerSession?.gameMode !== "CodeBlock") {
+        return;
     }
-
-    // [CodeBlock] Live-update CodeBlock Player Lobby when another player joins, leaves, or toggles READY
-    else if (
-        (response.type === "PLAYER_JOINED" ||
-            response.type === "PLAYER_LEFT" ||
-            response.type === "PLAYER_READY_UPDATED") &&
-        window.codeboxPlayerSession?.gameMode === "CodeBlock" &&
-        codeblockController
-    ) {
-        const players = response.players || [];
-        window.codeboxPlayerSession.players = players;
-        const me = players.find(
+    if (Array.isArray(response.players)) {
+        window.codeboxPlayerSession.players = response.players;
+        const me = response.players.find(
             (p) => p.playerId === window.codeboxPlayerSession.playerId
         );
         if (me?.role) {
             window.codeboxPlayerSession.role = me.role;
         }
-        codeblockController.renderLobby({
-            roomCode: window.codeboxPlayerSession.roomCode,
-            maxPlayers: response.maxPlayers || window.codeboxPlayerSession.maxPlayers || 8,
-            players,
-        });
     }
-
-    // [CodeBlock] Transition Player UI across live game phases (instructions, round_intro, question_active, question_reveal, lobby)
-    else if (
-        response.type === "CODEBLOCK_PHASE" &&
-        window.codeboxPlayerSession?.gameMode === "CodeBlock"
-    ) {
-        if (Array.isArray(response.players)) {
-            window.codeboxPlayerSession.players = response.players;
-            const me = response.players.find(
-                (p) => p.playerId === window.codeboxPlayerSession.playerId
-            );
-            if (me?.role) {
-                window.codeboxPlayerSession.role = me.role;
-            }
-        }
-        if (response.phase && response.phase !== "lobby") {
-            saveActiveMatchSession(window.codeboxPlayerSession);
-        } else {
-            clearActiveMatchSession();
-        }
-        if (codeblockController) {
-            codeblockController.renderPhase(response);
-        } else {
-            // Buffer phase if controller is still finishing async mount during auto-rejoin
-            pendingCodeBlockPhase = response;
-        }
+    if (response.phase && response.phase !== "lobby") {
+        saveActiveMatchSession(window.codeboxPlayerSession);
+    } else {
+        clearActiveMatchSession();
     }
-
-    // [CodeBlock] Confirm locked answer + immediate correctness on Player Answers screen
-    else if (
-        response.type === "CODEBLOCK_ANSWER_LOCKED" &&
-        window.codeboxPlayerSession?.gameMode === "CodeBlock" &&
-        codeblockController
-    ) {
-        codeblockController.markAnswerLocked(response.optionId, response.isCorrect);
+    if (codeblockController) {
+        codeblockController.renderPhase(response);
+    } else {
+        // Buffer phase if controller is still finishing async mount during auto-rejoin
+        pendingCodeBlockPhase = response;
     }
-
 }
 
-
-/* JOIN SUCCESS */
+// [CodeBlock] Confirm locked answer + immediate correctness on Player Answers screen
+function handleCodeBlockAnswerLocked(response) {
+    if(window.codeboxPlayerSession?.gameMode !== "CodeBlock" && !codeblockController) {
+        return;
+    }
+    codeblockController.markAnswerLocked(response.optionId, response.isCorrect);
+}
 
 function handleJoinSuccess(response) {
 
@@ -269,6 +354,20 @@ function handleJoinSuccess(response) {
 
     // Store the player's session information for the next screen.
     window.codeboxPlayerSession = response;
+    activePlayerSession = response;
+    delete window.codeboxAltC4Role;
+    altc4RoleButtons.forEach((button) => {
+        button.classList.remove("is-selected");
+        button.setAttribute("aria-pressed", "false");
+    });
+    altc4RoleStatus.textContent = "";
+
+
+    if (response.gameMode === "AltC4") {
+        updateAltC4LobbyPlayers(response);
+        showBrowserLobbyScreen(response.role === "lobby_host"
+            ? "browser-lobby-host-altc4" : "browser-lobby-altc4");
+    }
 
     updateStatus(`Successfully joined ${response.roomCode}!`);
 
@@ -287,6 +386,64 @@ function handleJoinSuccess(response) {
     }
 
 }
+
+
+function showBrowserLobbyScreen(screenId) {
+    document.querySelectorAll(".browser-lobby-screen").forEach((screen) => {
+        screen.hidden = screen.id !== screenId;
+    });
+    browserLobby.hidden = false;
+    pageWrapper.hidden = true;
+    pageWrapper.style.display = "none";
+}
+
+function updateAltC4LobbyPlayers(update) {
+    if (
+        !activePlayerSession ||
+        activePlayerSession.gameMode !== "AltC4" ||
+        update.roomCode !== activePlayerSession.roomCode ||
+        !Array.isArray(update.players)
+    ) {
+        return;
+    }
+
+    const me = update.players.find(player => player.playerId === activePlayerSession.playerId);
+    if (me?.role) activePlayerSession.role = me.role;
+    if (activePlayerSession.role !== "lobby_host") return;
+    if (browserLobby.querySelector("#browser-lobby-host-altc4").hidden &&
+        browserLobby.querySelector("#browser-lobby-altc4-role").hidden) {
+        showBrowserLobbyScreen("browser-lobby-host-altc4");
+    }
+    activePlayerSession.players = update.players;
+    window.codeboxPlayerSession.players = update.players;
+
+    const hasTwoPlayers =
+        update.players.length === activePlayerSession.maxPlayers &&
+        activePlayerSession.maxPlayers === 2;
+    altc4StartButton.disabled = !hasTwoPlayers;
+    altc4Status.textContent = hasTwoPlayers
+        ? ""
+        : `Waiting for a second player (${update.players.length}/2).`;
+}
+
+altc4RoleButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+        const role = button.dataset.altc4Role;
+        if (!role) {
+            return;
+        }
+
+        window.codeboxAltC4Role = role;
+        altc4RoleButtons.forEach((roleButton) => {
+            const isSelected = roleButton === button;
+            roleButton.classList.toggle("is-selected", isSelected);
+            roleButton.setAttribute("aria-pressed", String(isSelected));
+        });
+
+        altc4RoleStatus.textContent =
+            `${button.textContent.trim()} selected.`;
+    });
+});
 
 
 /* JOIN ERROR */
@@ -311,15 +468,67 @@ function handleJoinError(response) {
 
 }
 
+function handleLanguageSelected(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:language-selected", { detail: response })
+    );
+}
+
+function handleLanguageError(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:language-error", { detail: response })
+    );
+}
+
+function handleGameStarted(response) {
+    if (response?.gameMode === "TypeByte" && window.codeboxPlayerSession?.playerId) {
+        saveActiveMatchSession(window.codeboxPlayerSession);
+    }
+    document.dispatchEvent(
+        new CustomEvent("codebox:game-started", { detail: response })
+    );
+}
+
+function handleTypeByteRejoinSuccess(response) {
+    window.codeboxPlayerSession = response;
+    saveActiveMatchSession(response);
+    document.dispatchEvent(
+        new CustomEvent("typebyte:rejoin-success", { detail: response })
+    );
+}
+
+function handleStartGameError(response) {
+    document.dispatchEvent(
+        new CustomEvent("codebox:start-game-error", { detail: response })
+    );
+}
+
+function handleTypeByteReadyStatus(response) {
+    document.dispatchEvent(
+        new CustomEvent("typebyte:ready-status", { detail: response })
+    );
+}
+
+function dispatchTypeByteEvent(eventName, response) {
+    document.dispatchEvent(
+        new CustomEvent(eventName, { detail: response })
+    );
+}
+
 function handleRoomClosed(response) {
     console.log("Room closed:", response);
 
     sessionEnded = true;
+    activePlayerSession = null;
+    browserLobby.hidden = true;
 
-    // [CodeBlock] Clear active match storage, unmount Player Lobby, and return to join screen status
+    // [CodeBlock & TypeByte] Clear active match storage, unmount Player UIs, and return to join screen status
     clearActiveMatchSession();
     pendingCodeBlockPhase = null;
     closeCodeBlockPlayerLobby();
+    document.dispatchEvent(
+        new CustomEvent("codebox:room-closed", { detail: response })
+    );
 
     updateStatus(
         response.message || "The host has ended this session."
@@ -588,3 +797,40 @@ if (codeblockPreview === "codeblock-lobby") {
 } else {
     connectToServer();
 }
+
+// ==== for Typebyte only ====
+document.addEventListener("typebyte:select-language", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:     "SELECT_LANGUAGE",
+        roomCode: event.detail.roomCode,
+        language: event.detail.language,
+    }));
+});
+
+document.addEventListener("codebox:start-game-request", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:    "START_GAME",
+        roomCode: event.detail.roomCode,
+    }));
+});
+
+document.addEventListener("typebyte:submit-code", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:        "TYPEBYTE_SUBMIT_CODE",
+        roomCode:    event.detail.roomCode,
+        typed:       event.detail.typed,
+        challengeId: event.detail.challengeId,
+    }));
+});
