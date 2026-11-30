@@ -82,9 +82,9 @@ All 3 packs share the exact same validated JSON schema (**30 questions each / 90
 
 | Pack ID | File | Questions | Key Topics |
 | :--- | :--- | :---: | :--- |
-| `python` | [`python.json`](../games/codeblock/data/packs/python.json) | `30` (10E / 10M / 10H) | Functions, loops, slicing, lists/dicts/sets, comprehensions, lambdas, sorting |
-| `javascript` | [`javascript.json`](../games/codeblock/data/packs/javascript.json) | `30` (10E / 10M / 10H) | `const`/`let`, `===`, `map`/`filter`/`reduce`, destructuring, spread, `Set`/`Map`, `??`, closures |
-| `java` | [`java.json`](../games/codeblock/data/packs/java.json) | `30` (10E / 10M / 10H) | Primitives, `String`/`.equals()`, enhanced `for`, `ArrayList`, `StringBuilder`, `HashMap`, `HashSet`, casting |
+| `python` | [`python.json`](../games/codeblock/data/packs/python.json) | `30` (10E / 10M / 10H) | Functions, loops, slicing, lists/dicts/sets, comprehensions, `enumerate`/`zip`, sorting, `all()` |
+| `javascript` | [`javascript.json`](../games/codeblock/data/packs/javascript.json) | `30` (10E / 10M / 10H) | `const`/`let`, `===`, `map`/`filter`/`reduce`/`every`/`find`, destructuring, spread, `Set`, `??`, `JSON.parse`, recursion |
+| `java` | [`java.json`](../games/codeblock/data/packs/java.json) | `30` (10E / 10M / 10H) | Primitives, `String`/`.equals()`, enhanced `for`, `ArrayList`, `StringBuilder`, `Map`/`.getOrDefault()`, `Arrays.sort()`, casting, recursion |
 
 ### Difficulty Presets
 | Preset | Round 1 | Round 2 | Round 3 |

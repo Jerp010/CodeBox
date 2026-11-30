@@ -464,15 +464,15 @@
       "lines": [
         "def number_items(items):",
         "    out = []",
-        "    for i, val in {{blank}}:",
+        "    {{blank}}",
         "        out.append((i, val))",
         "    return out"
       ],
       "options": [
-        "enumerate(items)",
-        "range(items)",
-        "items.index()",
-        "zip(items)"
+        "for i, val in enumerate(items):",
+        "for i, val in range(items):",
+        "for i, val in items.index():",
+        "for i, val in zip(items):"
       ],
       "correctIndex": 0,
       "explanation": "enumerate(items) yields (index, value) pairs in a loop."
