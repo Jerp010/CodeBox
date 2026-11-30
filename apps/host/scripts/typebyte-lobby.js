@@ -88,13 +88,14 @@ function initializeTypeByteLobby() {
         window.clearTimeout(loadingTransitionTimer);
         loadingTransitionTimer = null;
         loadingStartedAt = null;
+        pendingLobbyRoom = null;
         loadingScreen.hidden = true;
         lobby.hidden = true;
+        lobby.innerHTML = "";
         cleanupPlayerQr();
         cleanupPlayerQr = () => {};
         document.dispatchEvent(new CustomEvent("codebox:audio-suspend"));
     });
-
 
 
     /** @type {Set<number>} */
@@ -109,6 +110,7 @@ function initializeTypeByteLobby() {
     let loadingStartedAt = null;
     let loadingTransitionTimer = null;
     let cleanupPlayerQr = () => {};
+    let pendingLobbyRoom = null;
 
     // Defer game-over audio & Results until the final winning hit or all fatal boss attacks collide
     let pendingWinningImpact = false;
@@ -423,77 +425,47 @@ function initializeTypeByteLobby() {
         clearPendingHostTimers();
         clearHostTimers(hostScreen);
 
-        mountLobby(
-            lobby,
-            room.roomCode,
-            () => {
-                document.dispatchEvent(
-                    new CustomEvent("codebox:start-game-request", {
-                        detail: { roomCode: room.roomCode },
-                    })
-                );
-            },
-            () => {
-                openExitModal();
-            }
-        );
-        cleanupPlayerQr();
-        cleanupPlayerQr = mountPlayerQr(
-            lobby,
-            room.playerUrl,
-            room.roomCode,
-            "typebyte"
-        );
-        renderPlayers(lobby, [], room.maxPlayers);
-
+        window.codeboxRoom = { ...room, players: [] };
+        pendingLobbyRoom = window.codeboxRoom;
         mainMenu.hidden = true;
         hostScreen.hidden = true;
         hostScreen.innerHTML = "";
-        lobby.hidden = false;
-
-        window.codeboxRoom = room;
-
-        hostAudio.stopAll();
-        hostAudio.playLoop("lobbyLoop", 0.55);
-
-        if (loadingStartedAt !== null) {
-            const remainingDuration = Math.max(
-                0,
-                TYPEBYTE_LOADING_MIN_DURATION_MS - (performance.now() - loadingStartedAt)
-            );
-            loadingTransitionTimer = window.setTimeout(() => {
-                loadingScreen.hidden = true;
-                loadingStartedAt = null;
-                loadingTransitionTimer = null;
-            }, remainingDuration);
-        } else {
+        const showLobby = () => {
+            if (!pendingLobbyRoom || pendingLobbyRoom.roomCode !== room.roomCode) return;
+            const latest = pendingLobbyRoom;
+            pendingLobbyRoom = null;
             loadingScreen.hidden = true;
-        }
+            loadingStartedAt = null;
+            loadingTransitionTimer = null;
+            mountLobby(lobby, room.roomCode, () => {
+                document.dispatchEvent(new CustomEvent("codebox:start-game-request", { detail: { roomCode: room.roomCode } }));
+            }, openExitModal);
+            cleanupPlayerQr();
+            cleanupPlayerQr = mountPlayerQr(lobby, room.playerUrl, room.roomCode, "typebyte");
+            renderPlayers(lobby, latest.players, latest.maxPlayers);
+            lobby.hidden = false;
+            hostAudio.stopAll();
+            hostAudio.playLoop("lobbyLoop", 0.55);
+            document.dispatchEvent(new CustomEvent("codebox:typebyte-loading-complete"));
+        };
+        if (loadingStartedAt !== null) {
+            loadingTransitionTimer = window.setTimeout(showLobby,
+                Math.max(0, TYPEBYTE_LOADING_MIN_DURATION_MS - (performance.now() - loadingStartedAt)));
+        } else showLobby();
     });
 
-    document.addEventListener("codebox:player-joined", (event) => {
-        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
-            return;
-        }
-
+    function updateLobbyPlayers(event) {
+        if (window.codeboxRoom?.gameMode !== "TypeByte") return;
         const update = event.detail;
-        console.log("TypeByte player joined:", update);
-
-        renderPlayers(lobby, update.players, update.maxPlayers);
+        if (update.roomCode && update.roomCode !== window.codeboxRoom.roomCode) return;
+        if (!Array.isArray(update.players)) return;
         window.codeboxRoom.players = update.players;
-    });
+        if (update.maxPlayers) window.codeboxRoom.maxPlayers = update.maxPlayers;
+        if (!lobby.hidden) renderPlayers(lobby, update.players, window.codeboxRoom.maxPlayers);
+    }
 
-    document.addEventListener("codebox:player-left", (event) => {
-        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
-            return;
-        }
-
-        const update = event.detail;
-        console.log("TypeByte player left lobby:", update);
-
-        renderPlayers(lobby, update.players, update.maxPlayers);
-        window.codeboxRoom.players = update.players;
-    });
+    document.addEventListener("codebox:player-joined", updateLobbyPlayers);
+    document.addEventListener("codebox:player-left", updateLobbyPlayers);
 
     // Hide and clear TypeByte screens so root rem scaling turns off
     document.addEventListener("codebox:room-ended", () => {
@@ -504,6 +476,7 @@ function initializeTypeByteLobby() {
         window.clearTimeout(loadingTransitionTimer);
         loadingTransitionTimer = null;
         loadingStartedAt = null;
+        pendingLobbyRoom = null;
         loadingScreen.hidden = true;
         matchSequenceId += 1;
         resetPendingGameOverState();
@@ -524,15 +497,7 @@ function initializeTypeByteLobby() {
         window.codeboxRoom = null;
     });
 
-    document.addEventListener("typebyte:player-language-updated", (event) => {
-        if (lobby.hidden || window.codeboxRoom?.gameMode !== "TypeByte") {
-            return;
-        }
-
-        const update = event.detail;
-        renderPlayers(lobby, update.players, update.maxPlayers);
-        window.codeboxRoom.players = update.players;
-    });
+    document.addEventListener("typebyte:player-language-updated", updateLobbyPlayers);
 
     document.addEventListener("codebox:game-started", (event) => {
         const detail = event.detail || {};
