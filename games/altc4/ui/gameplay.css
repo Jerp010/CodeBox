@@ -100,3 +100,7 @@
 .altc4-manual article .bg-\[\#f5f0e2\] p { color: #17251d; }
 
 .altc4-gameplay .altc4-return-menu { background: #f3e6c5; color: #17251d; border-radius: 0; min-height: 44px; box-shadow: 2px 2px #17251d; text-transform: none; }
+
+.altc4-audio-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.altc4-audio-controls small { font: 10px 'IBM Plex Mono', monospace; color: #f3e6c5; }
+@media (max-width: 600px) { .altc4-gameplay .altc4-toolbar { flex-wrap: wrap; justify-content: flex-end; gap: 8px; } }

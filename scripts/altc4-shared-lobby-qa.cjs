@@ -22,9 +22,23 @@ async function page(viewport = { width: 1280, height: 800 }) {
     window.WebSocket = class extends NativeSocket {
       constructor(url, protocols) {
         super(String(url).replace('ws://localhost:3000', `ws://localhost:${port}`), protocols);
+        window.__qaSocket = this;
       }
     };
   }, server.address().port);
+  if (process.env.ALTC4_QA_AUDIO === '1') await context.addInitScript(() => {
+    window.__audioEvents = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const record = { event: 'play', src: this.src, loop: this.loop, volume: this.volume, muted: localStorage.getItem('altc4.audio.muted') === 'true' };
+      window.__audioEvents.push(record);
+      const playing = play.call(this);
+      playing.then(() => window.__audioEvents.push({ event: 'started', src: this.src })).catch(error => window.__audioEvents.push({ event: 'blocked', name: error.name, src: this.src }));
+      return playing;
+    };
+    const pause = HTMLMediaElement.prototype.pause;
+    HTMLMediaElement.prototype.pause = function () { window.__audioEvents.push({ event: 'pause', src: this.src }); return pause.call(this); };
+  });
   const p = await context.newPage();
   p.framesReceived = [];
   p.on('pageerror', e => errors.push(e.message));
@@ -93,6 +107,7 @@ async function main() {
   await b.locator('#altc4-player-ready').click();
   await expect(host.locator('#altc4-start')).toBeEnabled();
   await host.screenshot({ fullPage: true, path: path.join(artifacts, 'lobby.png') });
+  if (process.env.ALTC4_QA_AUDIO === '1') for (const p of [host, a, b]) assert.deepEqual(await p.evaluate(() => window.__audioEvents), [], 'lobby must stay silent');
   await host.locator('#altc4-start').click();
   await expect(host.getByTestId('host-round-view')).toBeVisible();
   getRoom(code).creatorConnection.close();
@@ -129,11 +144,43 @@ async function main() {
   await spec.getByRole('group', { name: 'Filter by difficulty' }).getByRole('button', { name: 'moderate', exact: true }).click();
   await expect(spec.getByTestId('manual-match-count')).toHaveText(`Showing ${manual.filter(p => p.difficulty === 'moderate').length} of ${manual.length} sheets`);
   await spec.getByRole('group', { name: 'Filter by difficulty' }).getByRole('button', { name: 'all', exact: true }).click();
+  if (process.env.ALTC4_QA_AUDIO === '1') {
+    const roundState = started.payload.lobbyState || started.payload;
+    for (const type of ['pause', 'resume_round']) {
+      await host.evaluate(({ type, state }) => window.__qaSocket.send(JSON.stringify({ v: 1, id: `audio-${type}`, type, roomId: state.roomId, roundNo: state.round.roundNo, payload: {} })), { type, state: roundState });
+      if (type === 'pause') await expect(host.getByTestId('round-paused-banner')).toBeVisible();
+      else await expect(host.getByTestId('round-paused-banner')).toHaveCount(0);
+    }
+
+    for (const p of [host, programmer]) {
+      await p.getByRole('button', { name: 'Mute Alt+C4 audio', exact: true }).click();
+      await expect(p.getByRole('button', { name: 'Unmute Alt+C4 audio', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await p.getByRole('button', { name: 'Unmute Alt+C4 audio', exact: true }).click();
+    }
+  }
   const first = started.payload.roleView.panels[0];
+  if (process.env.ALTC4_QA_AUDIO === '1') {
+    await programmer.getByRole('button', { name: 'Mute Alt+C4 audio', exact: true }).click();
+    const before = await programmer.evaluate(() => window.__audioEvents.filter(e => e.event === 'play').length);
+    await programmer.getByTestId(`workshop-panel-${first.manualId}`).click();
+    assert.equal(await programmer.evaluate(() => window.__audioEvents.filter(e => e.event === 'play').length), before, 'muted opening must stay silent');
+    await programmer.getByTestId('editor-back-button').click();
+    await programmer.getByRole('button', { name: 'Unmute Alt+C4 audio', exact: true }).click();
+    await new Promise(resolve => setTimeout(resolve, 1100));
+  }
+
   await programmer.getByTestId(`workshop-panel-${first.manualId}`).click();
   await programmer.getByTestId('editor-submit-check').click();
   await expect(host.getByTestId('shared-hearts')).toHaveAttribute('data-chances-left', '2');
   await expect(programmer.getByTestId('programmer-feedback')).toContainText('Incorrect');
+  if (process.env.ALTC4_QA_AUDIO === '1') {
+    const before = await programmer.evaluate(() => window.__audioEvents.filter(e => e.event === 'play').length);
+    const resumes = programmer.framesReceived.filter(m => m.type === 'resumed').length;
+    await programmer.evaluate(() => window.__qaSocket.close());
+    await expect.poll(() => programmer.framesReceived.filter(m => m.type === 'resumed').length).toBe(resumes + 1);
+    assert.equal(await programmer.evaluate(() => window.__audioEvents.filter(e => e.event === 'play').length), before, 'reconnect must not repeat the verdict cue');
+  }
+
   await expect(host.getByTestId('host-round-view')).not.toContainText(first.manualId);
   await expect(host.getByTestId('host-round-view')).not.toContainText('Checking');
   await programmer.screenshot({ fullPage: true, path: path.join(artifacts, 'editor-mobile.png') });
@@ -176,6 +223,22 @@ async function main() {
   await programmer.evaluate(() => window.scrollTo(0, 0));
   await programmer.screenshot({ fullPage: true, path: path.join(artifacts, 'results-desktop.png') });
   await host.screenshot({ fullPage: true, path: path.join(artifacts, 'results.png') });
+  if (process.env.ALTC4_QA_AUDIO === '1') {
+    const sounds = await programmer.evaluate(() => window.__audioEvents.filter(e => e.event === 'play'));
+    assert.equal(sounds.filter(e => e.src.includes('incorrect')).length, process.env.ALTC4_QA_OUTCOME === 'loss' ? 3 : 1);
+    assert.equal(sounds.filter(e => e.src.includes('correct') && !e.src.includes('incorrect')).length, process.env.ALTC4_QA_OUTCOME === 'loss' ? 0 : panelCount);
+    assert.ok(sounds.length > (process.env.ALTC4_QA_OUTCOME === 'loss' ? 3 : panelCount + 1), 'player buttons emit clicks alongside verdicts');
+    assert.ok(sounds.every(e => !e.loop && !e.muted));
+    await expect.poll(() => programmer.evaluate(() => window.__audioEvents.filter(e => e.event === 'started' && !e.src.startsWith('data:audio') && !e.src.includes('click')).length)).toBe(process.env.ALTC4_QA_OUTCOME === 'loss' ? 3 : panelCount + 1);
+
+    const specSounds = await spec.evaluate(() => window.__audioEvents.filter(e => e.event === 'play'));
+    assert.ok(specSounds.every(e => e.src.startsWith('data:audio') || e.src.includes('click')), 'Spec Holder hears only local button clicks');
+    const hostSounds = await host.evaluate(() => window.__audioEvents.filter(e => e.event === 'play'));
+    assert.equal(hostSounds.length, 1); assert.equal(hostSounds[0].loop, false);
+    await expect.poll(() => host.evaluate(() => window.__audioEvents.filter(e => e.event === 'started').length)).toBe(1);
+
+    assert.ok(hostSounds[0].src.includes(process.env.ALTC4_QA_OUTCOME === 'loss' ? 'failure' : 'success'));
+  }
   assert.equal(host.framesReceived.some(m => m.type === 'check_result'), false);
   assert.equal(spec.framesReceived.some(m => m.type === 'check_result'), false);
   await host.getByTestId('back-to-lobby-button').click();
@@ -222,7 +285,7 @@ async function main() {
     await expect(p.locator(mode === 'CodeBlock' ? '#codeblock-player-root .cb-p-lobby-viewport' : '#waiting-typbyt')).toBeVisible();
   }
   assert.deepEqual(errors, []);
-  fs.writeFileSync(path.join(artifacts, 'result.json'), JSON.stringify({ passed: true, code, config: applied.config, checks: ['both player roles reload with same identity, role and readiness', 'Leave clears credential and permits rejoining', 'real menu', 'two isolated player contexts', 'one Ready blocks Start', `${panelCount} ${language} puzzles checked, wrong costs one heart, private verdicts`, 'all Results', 'same code and Ready reset', 'other mode shared entries'], pageErrors: errors }, null, 2));
+  fs.writeFileSync(path.join(artifacts, 'result.json'), JSON.stringify({ passed: true, code, config: applied.config, checks: [...(process.env.ALTC4_QA_AUDIO === '1' ? ['local SFX playback, private verdict counts, mute, pause/resume, pending music silence'] : []), 'both player roles reload with same identity, role and readiness', 'Leave clears credential and permits rejoining', 'real menu', 'two isolated player contexts', 'one Ready blocks Start', `${panelCount} ${language} puzzles checked, wrong costs one heart, private verdicts`, 'all Results', 'same code and Ready reset', 'other mode shared entries'], pageErrors: errors }, null, 2));
   console.log(`PASS: ${language}/${panelCount}: shared lobby, wrong -1 heart, ${process.env.ALTC4_QA_OUTCOME === 'loss' ? 'chances_exhausted' : 'all_solved'}, same-code return; desktop/mobile screenshots.`);
 }
 main().catch(e => { console.error(e); process.exitCode = 1; }).finally(async () => {

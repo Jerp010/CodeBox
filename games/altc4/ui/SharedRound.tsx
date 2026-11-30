@@ -7,19 +7,25 @@ import { HostRoundView } from './HostRoundView';
 import { ProgrammerRoundView } from './ProgrammerRoundView';
 import { SpecHolderRoundView } from './SpecHolderRoundView';
 import { RoundResultsView } from './RoundResultsView';
+import { RoundAudio } from './roundAudio';
+import { audioSources } from './audioSources';
+import { AudioControls } from './AudioControls';
 import './mockup.css';
 import './gameplay.css';
 
 const emptyView: LobbyView = { state: null, roleView: null, participantId: null, status: 'idle', error: null, resumed: false, lastCheckResult: null };
 
-function SharedRound({ client }: { client: LobbyClient }) {
+function SharedRound({ client, audio }: { client: LobbyClient; audio: RoundAudio }) {
   const [view, setView] = useState(emptyView);
   const [busy, setBusy] = useState(false);
   useEffect(() => client.subscribe(setView), [client]);
   const { state, roleView } = view;
   if (!state || state.phase === 'lobby') return null;
-  return <main className={`altc4-shell altc4-lobby-shell altc4-gameplay ${roleView?.role === 'specHolder' && state.phase !== 'results' ? 'altc4-manual-shell' : ''}`}>
-    <header className="altc4-topbar"><span className="altc4-brand"><span className="altc4-brand-mark">C4</span><span>CODEBOX <small>ALT+C4 / {roleView?.role === 'host' ? 'HOST STATION' : 'PLAYER STATION'}</small></span></span><div className="altc4-toolbar"><span role="status" className="altc4-game-connection">{view.status === 'connected' ? '' : view.status}</span>{roleView?.role === 'host' && <button
+  return <main onClickCapture={event => {
+    const button = (event.target as Element).closest('button');
+    if (button && !button.disabled && button.getAttribute('aria-disabled') !== 'true') audio.buttonClicked();
+  }} className={`altc4-shell altc4-lobby-shell altc4-gameplay ${roleView?.role === 'specHolder' && state.phase !== 'results' ? 'altc4-manual-shell' : ''}`}>
+    <header className="altc4-topbar"><span className="altc4-brand"><span className="altc4-brand-mark">C4</span><span>CODEBOX <small>ALT+C4 / {roleView?.role === 'host' ? 'HOST STATION' : 'PLAYER STATION'}</small></span></span><div className="altc4-toolbar"><AudioControls audio={audio} host={roleView?.role === 'host'} /><span role="status" className="altc4-game-connection">{view.status === 'connected' ? '' : view.status}</span>{roleView?.role === 'host' && <button
       type="button"
       className="altc4-button altc4-return-menu"
       data-testid="host-return-main-menu"
@@ -54,6 +60,17 @@ function SharedRound({ client }: { client: LobbyClient }) {
 // Keep dev's lobby DOM and shared socket. Only live gameplay belongs to React here.
 export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', onReplacement?: (socket: WebSocket) => void) {
   const client = new LobbyClient();
+  const audio = new RoundAudio(audioSources);
+  try { audio.setMuted(localStorage.getItem('altc4.audio.muted') === 'true'); } catch { /* Storage is optional. */ }
+  client.subscribe(view => audio.update(view));
+  const unlockAudio = () => audio.unlock();
+  document.addEventListener('pointerdown', unlockAudio);
+  document.addEventListener('keydown', unlockAudio);
+  window.addEventListener('pagehide', () => {
+    audio.exit();
+    document.removeEventListener('pointerdown', unlockAudio);
+    document.removeEventListener('keydown', unlockAudio);
+  });
   const endpoint = new URL(socket.url);
   endpoint.protocol = endpoint.protocol === 'wss:' ? 'https:' : 'http:';
   client.attachSharedSocket(socket, endpoint.origin, onReplacement, station === 'player');
@@ -63,7 +80,7 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
   container.hidden = true;
   document.body.append(container);
   const root = createRoot(container);
-  root.render(<SharedRound client={client} />);
+  root.render(<SharedRound client={client} audio={audio} />);
   let current = emptyView;
   const readyButton = document.querySelector<HTMLButtonElement>('#altc4-player-ready');
   const startButton = document.querySelector<HTMLButtonElement>('#altc4-start');
@@ -126,6 +143,7 @@ export function mountSharedAltC4(socket: WebSocket, station: 'host' | 'player', 
     if (!lobby) document.querySelector<HTMLDialogElement>('#altc4-settings-dialog')?.close();
   });
   document.addEventListener('codebox:room-ended', () => {
+    audio.exit();
     container.hidden = true;
   });
 }
