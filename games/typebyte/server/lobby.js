@@ -93,6 +93,19 @@ function isAllPlayersHaveLanguage(roomCode, players) {
 }
 
 /**
+ * Removes a single player's language entry when they leave a TypeByte lobby.
+ *
+ * @param {string} roomCode
+ * @param {string} playerId
+ */
+function removeRoomPlayerLanguage(roomCode, playerId) {
+    const playersMap = roomLanguages.get(roomCode);
+    if (playersMap) {
+        playersMap.delete(playerId);
+    }
+}
+
+/**
  * Cleans up stored languages when a room closes.
  *
  * @param {string} roomCode
@@ -107,5 +120,6 @@ module.exports = {
     getRoomPlayerLanguage,
     attachLanguages,
     isAllPlayersHaveLanguage,
+    removeRoomPlayerLanguage,
     clearRoomLanguages,
 };

@@ -63,8 +63,15 @@ const isLocalhost =
     window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1";
 
-const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-const wsUrl = `${wsProtocol}//${window.location.host}`;
+// [CodeBlock] Use local/LAN WebSocket on localhost or private Wi-Fi IPs, ngrok otherwise
+const isPrivateLan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(
+    window.location.hostname
+);
+const wsUrl = isLocalhost
+    ? "ws://localhost:3000"
+    : isPrivateLan
+      ? `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}`
+      : "wss://gecko-uphold-timothy.ngrok-free.dev";
 
 let ws;
 
@@ -82,14 +89,17 @@ function connectToServer() {
     ws.addEventListener("open", () => {
         console.log("Connected to CodeBox server.");
 
-        // [CodeBlock] Hybrid auto-rejoin: resume active match if player accidentally refreshed mid-game
+        // [CodeBlock & TypeByte] Hybrid auto-rejoin: resume active match if player accidentally refreshed mid-game
         const savedMatch = readActiveMatchSession();
         if (savedMatch) {
             updateStatus("Reconnecting to your match...");
             joinButton.disabled = true;
+            const rejoinType = savedMatch.gameMode === "TypeByte"
+                ? "TYPEBYTE_REJOIN"
+                : "CODEBLOCK_REJOIN";
             ws.send(
                 JSON.stringify({
-                    type: "CODEBLOCK_REJOIN",
+                    type: rejoinType,
                     roomCode: savedMatch.roomCode,
                     playerId: savedMatch.playerId,
                 })
@@ -184,7 +194,18 @@ function handleServerResponse(response) {
         case "LANGUAGE_ERROR":          handleLanguageError(response);         break;
         case "GAME_STARTED":            handleGameStarted(response);           break;
         case "START_GAME_ERROR":        handleStartGameError(response);        break;
-        case "TYPEBYTE_READY_STATUS":   handleTypeByteReadyStatus(response);   break;
+        case "TYPEBYTE_READY_STATUS":     handleTypeByteReadyStatus(response);                          break;
+        case "TYPEBYTE_COOLDOWN_START":   dispatchTypeByteEvent("typebyte:cooldown-start", response);   break;
+        case "TYPEBYTE_COOLDOWN_TICK":    dispatchTypeByteEvent("typebyte:cooldown-tick", response);    break;
+        case "TYPEBYTE_ROUND_START":      dispatchTypeByteEvent("typebyte:round-start", response);      break;
+        case "TYPEBYTE_CHALLENGE_UPDATE": dispatchTypeByteEvent("typebyte:challenge-update", response); break;
+        case "TYPEBYTE_TURN_ACTIVATED":   dispatchTypeByteEvent("typebyte:turn-activated", response);   break;
+        case "TYPEBYTE_REJOIN_SUCCESS":   handleTypeByteRejoinSuccess(response);                        break;
+        case "TYPEBYTE_PLAYER_ATTACK":    dispatchTypeByteEvent("typebyte:player-attack", response);    break;
+        case "TYPEBYTE_BOSS_ATTACK":      dispatchTypeByteEvent("typebyte:boss-attack", response);      break;
+        case "TYPEBYTE_NEXT_BOSS":        dispatchTypeByteEvent("typebyte:next-boss", response);        break;
+        case "TYPEBYTE_TIMER_TICK":       dispatchTypeByteEvent("typebyte:timer-tick", response);       break;
+        case "TYPEBYTE_GAME_OVER":        dispatchTypeByteEvent("typebyte:game-over", response);        break;
         case "REJOIN_ERROR":            handleRejoinError();                   break;
         case "PLAYER_JOINED":
         case "PLAYER_LEFT":
@@ -332,8 +353,19 @@ function handleLanguageError(response) {
 }
 
 function handleGameStarted(response) {
+    if (response?.gameMode === "TypeByte" && window.codeboxPlayerSession?.playerId) {
+        saveActiveMatchSession(window.codeboxPlayerSession);
+    }
     document.dispatchEvent(
         new CustomEvent("codebox:game-started", { detail: response })
+    );
+}
+
+function handleTypeByteRejoinSuccess(response) {
+    window.codeboxPlayerSession = response;
+    saveActiveMatchSession(response);
+    document.dispatchEvent(
+        new CustomEvent("typebyte:rejoin-success", { detail: response })
     );
 }
 
@@ -349,6 +381,12 @@ function handleTypeByteReadyStatus(response) {
     );
 }
 
+function dispatchTypeByteEvent(eventName, response) {
+    document.dispatchEvent(
+        new CustomEvent(eventName, { detail: response })
+    );
+}
+
 function handleRoomClosed(response) {
     console.log("Room closed:", response);
 
@@ -356,10 +394,13 @@ function handleRoomClosed(response) {
     activePlayerSession = null;
     browserLobby.hidden = true;
 
-    // [CodeBlock] Clear active match storage, unmount Player Lobby, and return to join screen status
+    // [CodeBlock & TypeByte] Clear active match storage, unmount Player UIs, and return to join screen status
     clearActiveMatchSession();
     pendingCodeBlockPhase = null;
     closeCodeBlockPlayerLobby();
+    document.dispatchEvent(
+        new CustomEvent("codebox:room-closed", { detail: response })
+    );
 
     updateStatus(
         response.message || "The host has ended this session."
@@ -646,5 +687,18 @@ document.addEventListener("codebox:start-game-request", (event) => {
     ws.send(JSON.stringify({
         type:    "START_GAME",
         roomCode: event.detail.roomCode,
+    }));
+});
+
+document.addEventListener("typebyte:submit-code", (event) => {
+    if(!ws || ws.readyState !== WebSocket.OPEN) {
+        return;
+    }
+
+    ws.send(JSON.stringify({
+        type:        "TYPEBYTE_SUBMIT_CODE",
+        roomCode:    event.detail.roomCode,
+        typed:       event.detail.typed,
+        challengeId: event.detail.challengeId,
     }));
 });

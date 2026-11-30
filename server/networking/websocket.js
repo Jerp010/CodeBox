@@ -11,7 +11,7 @@ const {
 const { createAltC4Adapter } = require("../rooms/altc4Adapter.js");
 const altc4 = createAltC4Adapter(getRoom, removeRoomByCreator);
 const typebyteLobby = require("../../games/typebyte/server/lobby.js");
-const typebyteBoss = require("../../games/typebyte/server/boss.js");
+const typebyteWs = require("../../games/typebyte/server/wsHandlers.js");
 
 /* Import required modules */
 const { WebSocketServer } = require("ws");
@@ -46,7 +46,7 @@ const wss = new WebSocketServer({ server });
 // [CodeBlock] Server-authoritative 3-round game engine (Instructions -> Rounds -> Questions -> Reveal)
 const codeblockEngine = require("../../games/codeblock/server/engine.js");
 
-// helper function for typebyte
+// helper functions for typebyte
 function broadcastTypeByteReady(room) {
     if (room.gameMode !== "TypeByte") {
         return;
@@ -100,6 +100,13 @@ wss.on("connection", (ws) => {
               const roomCode = typeof roomRequest.roomCode === "string"
                   ? roomRequest.roomCode.trim().toUpperCase()
                   : "";
+
+              // [TypeByte] Mid-game nickname rejoin fallback
+              const existingTypeByteRoom = getRoom(roomCode);
+              if (typebyteWs.tryRejoinByName(existingTypeByteRoom, ws, roomRequest.playerName)) {
+                  console.log("TypeByte Player Rejoined via JOIN_ROOM:", roomCode, roomRequest.playerName);
+                  return;
+              }
 
               const player = addPlayer(
                   roomCode,
@@ -388,31 +395,69 @@ wss.on("connection", (ws) => {
                   ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
                   : safePlayers;
 
-              const gameStartedMessage = {
-                  type:     "GAME_STARTED",
-                  roomCode: room.roomCode,
-                  gameMode: room.gameMode,
-                  players:  players,
-              };
-
               if (room.gameMode === "TypeByte" && room.players.length > 0) {
-                  gameStartedMessage.boss = typebyteBoss.createBoss(0, room.players.length);
-              }
+                  typebyteWs.startMatch(room, false, getRoom);
+              } else {
+                  const payload = JSON.stringify({
+                      type:     "GAME_STARTED",
+                      roomCode: room.roomCode,
+                      gameMode: room.gameMode,
+                      players:  players,
+                  });
 
-              const payload = JSON.stringify(gameStartedMessage);
+                  if (room.creatorConnection && room.creatorConnection.readyState === 1) {
+                      room.creatorConnection.send(payload);
+                  }
 
-              // notify desktop host
-              if(room.creatorConnection && room.creatorConnection.readyState === 1){
-                  room.creatorConnection.send(payload);
-              }
-
-              // notify every player
-              for(let i = 0; i < room.players.length; i++) {
-                  const conn = room.players[i].connection;
-                  if(conn && conn.readyState === 1){
-                      conn.send(payload);
+                  for (let i = 0; i < room.players.length; i++) {
+                      const conn = room.players[i].connection;
+                      if (conn && conn.readyState === 1) {
+                          conn.send(payload);
+                      }
                   }
               }
+          }
+
+          else if (roomRequest.type === "TYPEBYTE_INTRO_COMPLETE") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              typebyteWs.handleIntroComplete(getRoom(code), ws, getRoom);
+          }
+
+          else if (roomRequest.type === "TYPEBYTE_SUBMIT_CODE") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              typebyteWs.handleSubmitCode(
+                  getRoom(code),
+                  ws,
+                  roomRequest.typed,
+                  roomRequest.challengeId,
+                  getRoom
+              );
+          }
+
+          else if (roomRequest.type === "TYPEBYTE_BOSS_ATTACK_HANDOFF") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              typebyteWs.handleBossAttackHandoff(getRoom(code), ws, roomRequest.attackId, getRoom);
+          }
+
+          else if (roomRequest.type === "TYPEBYTE_PLAY_AGAIN") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              typebyteWs.handlePlayAgain(getRoom(code), ws, getRoom);
+          }
+
+          else if (roomRequest.type === "TYPEBYTE_REJOIN") {
+              const code = typeof roomRequest.roomCode === "string"
+                  ? roomRequest.roomCode.trim().toUpperCase()
+                  : "";
+              typebyteWs.handleRejoin(getRoom(code), ws, roomRequest.playerId);
+              console.log("TypeByte Player Rejoined:", code, roomRequest.playerId);
           }
 
           else if (roomRequest.type === "END_ROOM") {
@@ -428,7 +473,7 @@ wss.on("connection", (ws) => {
               }));
 
               if(endedRoom.gameMode === "TypeByte") {
-                  typebyteLobby.clearRoomLanguages(endedRoom.roomCode);
+                  typebyteWs.cleanupRoom(endedRoom.roomCode);
               }
           }
 
@@ -449,8 +494,8 @@ wss.on("connection", (ws) => {
           else if (roomRequest?.type === "APPLY_ALT_C4_SETTINGS") {
               responseType = "ALT_C4_SETTINGS_ERROR";
           }
-          // [CodeBlock] Dedicated error type for expired/invalid mid-game rejoin attempts
-          else if (roomRequest?.type === "CODEBLOCK_REJOIN") {
+          // [CodeBlock & TypeByte] Dedicated error type for expired/invalid mid-game rejoin attempts
+          else if (roomRequest?.type === "CODEBLOCK_REJOIN" || roomRequest?.type === "TYPEBYTE_REJOIN") {
               responseType = "REJOIN_ERROR";
           }
           else if (roomRequest?.type === "SELECT_LANGUAGE") {
@@ -478,23 +523,34 @@ wss.on("connection", (ws) => {
     const closedRoom = removeRoomByCreator(ws);
     if (closedRoom) {
       codeblockEngine.cleanupRoomGame(closedRoom.roomCode);
+      if (closedRoom.gameMode === "TypeByte") {
+        typebyteWs.cleanupRoom(closedRoom.roomCode);
+      }
       console.log("Host Disconnected — Room Closed:", closedRoom.roomCode);
       handleDisconnect(ws);
       return;
     }
 
-    // [CodeBlock] Remove player in Lobby (with leader promotion) or mark disconnected mid-game
+    // [CodeBlock & TypeByte] Remove player in Lobby (with leader promotion) or mark disconnected mid-game
     const disconnectResult = removePlayerByConnection(ws);
     if (disconnectResult) {
       const { room, player, removed, inActiveGame, promotedLeader } = disconnectResult;
 
       if (removed) {
-        const players = room.players.map((p) => ({
+        if (room.gameMode === "TypeByte") {
+          typebyteLobby.removeRoomPlayerLanguage(room.roomCode, player.playerId);
+        }
+
+        const safePlayers = room.players.map((p) => ({
           playerId: p.playerId,
           playerName: p.playerName,
           role: p.role,
           ready: Boolean(p.ready),
         }));
+
+        const players = room.gameMode === "TypeByte"
+          ? typebyteLobby.attachLanguages(room.roomCode, safePlayers)
+          : safePlayers;
 
         const leftBroadcast = JSON.stringify({
           type: "PLAYER_LEFT",
@@ -519,9 +575,17 @@ wss.on("connection", (ws) => {
           }
         }
 
+        if (room.gameMode === "TypeByte") {
+          broadcastTypeByteReady(room);
+        }
+
         console.log("Player Left Lobby:", room.roomCode, player.playerName);
       } else if (inActiveGame) {
-        codeblockEngine.handlePlayerDisconnect(room, ws, getRoom);
+        if (room.gameMode === "TypeByte") {
+          typebyteWs.handlePlayerDisconnect(room, player.playerId);
+        } else {
+          codeblockEngine.handlePlayerDisconnect(room, ws, getRoom);
+        }
         console.log("Player Disconnected Mid-Game:", room.roomCode, player.playerName);
       }
     }

@@ -1,4 +1,22 @@
 import "./style.css"; // Tailwind + the three fonts
-import { mountLobby } from "../../games/typebyte/host/lobby.js";
+import { mountLobby, playStartingSequence } from "../../games/typebyte/host/lobby.js";
+import { setExitModalOpen } from "../../games/typebyte/host/host-screen.js";
 
-mountLobby(document.querySelector("#app"));
+const app = document.querySelector("#app");
+mountLobby(
+    app,
+    "A12SAC",
+    () => {
+        playStartingSequence(app);
+    },
+    () => {
+        setExitModalOpen(true, {
+            onResume: () => console.log("[test] Resumed lobby"),
+            onExit: () => console.log("[test] Confirmed exit to main menu"),
+        });
+    }
+);
+
+window.typebyteLobbyTest = {
+    playStartingSequence: (opts) => playStartingSequence(app, opts),
+};

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TypeByte Player Screen (test)</title>
+    <link rel="stylesheet" href="./player-screen.css" />
+    <style>
+      body {
+        margin: 0;
+        background-color: #000000;
+      }
+
+      /* Test controls sit in the lower phone-keyboard region below y = 460px */
+      #test-controls {
+        width: 100%;
+        max-width: 360px;
+        margin: 18px auto 0;
+        padding: 12px 14px 20px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.2);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      #test-controls[hidden] {
+        display: none;
+      }
+
+      #test-controls p {
+        width: 100%;
+        margin: 0 0 4px;
+        font-size: 11px;
+        color: rgba(255, 255, 255, 0.55);
+        text-align: center;
+      }
+
+      #test-controls button {
+        padding: 6px 10px;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        background-color: #1c1c1d;
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 11px;
+        cursor: pointer;
+      }
+
+      #test-controls button:hover {
+        border-color: #4ade80;
+      }
+
+      #test-controls button.btn-boss:hover {
+        border-color: #ef4444;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./player-screen-test.js"></script>
+  </body>
+</html>
