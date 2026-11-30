@@ -1,5 +1,6 @@
 import playerOnlineImage from "../assets/images/player-online.png";
 import playerOfflineImage from "../assets/images/player-offline.png";
+import { mountPlayerQr } from "../../../shared/player-qr.js";
 
 function initializeAltC4Lobby() {
     const mainMenu = document.querySelector("#main-menu");
@@ -21,6 +22,7 @@ function initializeAltC4Lobby() {
     let activeRoomCode = null;
     let displayTimer = null;
     let pendingSettings = null;
+    let cleanupPlayerQr = () => {};
 
     document.querySelector("#altc4-return-menu").addEventListener("click", () => {
         if (!activeRoomCode) return;
@@ -154,6 +156,13 @@ function initializeAltC4Lobby() {
         activeRoomCode = room.roomCode;
         window.codeboxRoom = { ...room, players: [] };
         roomCodeDisplay.textContent = room.roomCode;
+        cleanupPlayerQr();
+        cleanupPlayerQr = mountPlayerQr(
+            lobby,
+            room.playerUrl,
+            room.roomCode,
+            "altc4"
+        );
         renderPlayers([]);
         startDisplayCycle();
 
@@ -250,6 +259,8 @@ function initializeAltC4Lobby() {
         activeRoomCode = null;
         window.clearTimeout(displayTimer);
         displayTimer = null;
+        cleanupPlayerQr();
+        cleanupPlayerQr = () => {};
         pendingSettings = null;
         applySettingsButton.disabled = false;
         closeSettingsButton.disabled = false;
