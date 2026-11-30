@@ -78,9 +78,9 @@ function initializeTypeByteLobby() {
 
     const cancelLoadingButton = document.createElement("button");
     cancelLoadingButton.type = "button";
-    cancelLoadingButton.className = "loading-back-button";
+    cancelLoadingButton.className = "typebyte-loading-cancel";
     cancelLoadingButton.textContent = "Back to menu";
-    loadingScreen.append(cancelLoadingButton);
+    loadingScreen.querySelector(".typebyte-loading-terminal").append(cancelLoadingButton);
     const cancelLoading = () => document.dispatchEvent(new CustomEvent("codebox:loading-cancel-request", { detail: { gameMode: "TypeByte" } }));
     cancelLoadingButton.addEventListener("click", cancelLoading);
     document.addEventListener("codebox:loading-cancelled", event => {

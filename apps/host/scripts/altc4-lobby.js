@@ -41,7 +41,7 @@ function initializeAltC4Lobby() {
 
     const cancelLoadingButton = document.createElement("button");
     cancelLoadingButton.type = "button";
-    cancelLoadingButton.className = "loading-back-button";
+    cancelLoadingButton.className = "altc4-loading-cancel";
     cancelLoadingButton.textContent = "Back to menu";
     loadingScreen.append(cancelLoadingButton);
     const cancelLoading = () => document.dispatchEvent(new CustomEvent("codebox:loading-cancel-request", { detail: { gameMode: "AltC4" } }));
