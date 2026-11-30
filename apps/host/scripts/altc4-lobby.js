@@ -1,6 +1,7 @@
 import playerOnlineImage from "../assets/images/player-online.png";
 import playerOfflineImage from "../assets/images/player-offline.png";
 import { setExitModalOpen } from "../../../games/typebyte/host/host-screen.js";
+import { mountPlayerQr } from "../../../shared/player-qr.js";
 
 function initializeAltC4Lobby() {
     const mainMenu = document.querySelector("#main-menu");
@@ -41,6 +42,7 @@ function initializeAltC4Lobby() {
     let activeRoomCode = null;
     let displayTimer = null;
     let pendingSettings = null;
+    let cleanupPlayerQr = () => {};
     let loadingStartedAt = null;
     let loadingTransitionTimer = null;
     let exitModalOpen = false;
@@ -216,6 +218,13 @@ function initializeAltC4Lobby() {
         activeRoomCode = room.roomCode;
         window.codeboxRoom = { ...room, players: [] };
         roomCodeDisplay.textContent = room.roomCode;
+        cleanupPlayerQr();
+        cleanupPlayerQr = mountPlayerQr(
+            lobby,
+            room.playerUrl,
+            room.roomCode,
+            "altc4"
+        );
         renderPlayers([]);
 
         const showLobby = () => {
@@ -334,6 +343,8 @@ function initializeAltC4Lobby() {
         loadingTransitionTimer = null;
         loadingStartedAt = null;
         loadingScreen.hidden = true;
+        cleanupPlayerQr();
+        cleanupPlayerQr = () => {};
         pendingSettings = null;
         applySettingsButton.disabled = false;
         closeSettingsButton.disabled = false;

@@ -23,6 +23,7 @@ import {
     renderSettingsModalHtml,
     bindSettingsModal,
 } from "../components/settings-modal.js";
+import { mountPlayerQr } from "../../../../shared/player-qr.js";
 
 const STAGE_WIDTH = 1440;
 const STAGE_HEIGHT = 1024;
@@ -416,10 +417,17 @@ export function renderLobbyScreen(
         onClose: handlers.onCloseSettings,
         onChange: handlers.onSettingsChange,
     });
+    const cleanupPlayerQr = mountPlayerQr(
+        container,
+        state?.playerUrl,
+        roomCode,
+        "codeblock"
+    );
 
     return () => {
         window.removeEventListener("resize", handleResize);
         cleanupModal();
+        cleanupPlayerQr();
         if (copyTimer) clearTimeout(copyTimer);
     };
 }

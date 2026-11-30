@@ -3,7 +3,7 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env')})
 
 /** entry point */
-const { server } = require('./networking/websocket.js')
+const { server, setPublicPlayerUrl } = require('./networking/websocket.js')
 const port = 3000
 
 const ngrok = require('@ngrok/ngrok');
@@ -21,6 +21,7 @@ server.listen(port, () => {
             domain: process.env.NGROK_DOMAIN
         });
 
+        setPublicPlayerUrl(listener.url());
         console.log(`Live at: ${listener.url()}`);
         } catch (error) {
             console.error("NGROK FAILED: ", error.message)

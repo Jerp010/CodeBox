@@ -16,6 +16,7 @@ import {
 } from "../../../games/typebyte/host/host-screen.js";
 import { createTypeByteAudio } from "../../../games/typebyte/shared/audio.js";
 import syntaxSlimeUrl from "../../../games/typebyte/assets/syntax-slime.gif";
+import { mountPlayerQr } from "../../../shared/player-qr.js";
 
 const BLACK_HOLD_MS = 2000;
 const TYPEBYTE_LOADING_MIN_DURATION_MS = 2200;
@@ -86,6 +87,7 @@ function initializeTypeByteLobby() {
     let matchSequenceId = 0;
     let loadingStartedAt = null;
     let loadingTransitionTimer = null;
+    let cleanupPlayerQr = () => {};
 
     // Defer game-over audio & Results until the final winning hit or all fatal boss attacks collide
     let pendingWinningImpact = false;
@@ -409,6 +411,13 @@ function initializeTypeByteLobby() {
                 openExitModal();
             }
         );
+        cleanupPlayerQr();
+        cleanupPlayerQr = mountPlayerQr(
+            lobby,
+            room.playerUrl,
+            room.roomCode,
+            "typebyte"
+        );
         renderPlayers(lobby, [], room.maxPlayers);
 
         mainMenu.hidden = true;
@@ -478,6 +487,8 @@ function initializeTypeByteLobby() {
         clearHostTimers(hostScreen);
         hostAudio.stopAll();
         lastTimerSeconds = null;
+        cleanupPlayerQr();
+        cleanupPlayerQr = () => {};
 
         lobby.hidden = true;
         lobby.innerHTML = "";

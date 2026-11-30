@@ -134,7 +134,10 @@ function initializeCodeBlockLobby() {
         lobbySection.hidden = false;
         loadingHandle = null;
         pendingRoomReady = false;
-        ensureMounted().renderLobby(state);
+        ensureMounted().renderLobby({
+            ...state,
+            playerUrl: window.codeboxRoom?.playerUrl,
+        });
     }
 
     // [CodeBlock] Show a non-lobby CodeBlock phase (instructions, round_intro)
