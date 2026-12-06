@@ -1,10 +1,10 @@
 [package]
-name = "app"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
-license = ""
-repository = ""
+name = "codebox-host"
+version = "1.0.0"
+description = "CodeBox Multiplayer Programming Party Game"
+authors = ["Group Ng Masasarap"]
+license = "MIT"
+repository = "https://github.com/Jerp010/CodeBox"
 edition = "2024"
 rust-version = "1.90"
 
