@@ -114,6 +114,17 @@
         </div>
 
         <button
+          id="server-settings-button"
+          class="main-menu-server"
+          type="button"
+          aria-label="Open server connection settings"
+          title="Server & ngrok connection settings"
+        >
+          <span id="server-status-dot" class="server-status-dot" data-state="offline" aria-hidden="true"></span>
+          <span id="server-status-label">Server: Connecting...</span>
+        </button>
+
+        <button
           id="exit-button"
           class="main-menu-exit"
           type="button"
@@ -460,6 +471,87 @@
             role="status" aria-live="polite"></p>
           <button class="altc4-settings-apply" type="submit">
             APPLY SETTINGS
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="server-settings-dialog" class="server-settings-dialog"
+      aria-labelledby="server-settings-title">
+      <form id="server-settings-form">
+        <header class="server-settings-header">
+          <h2 id="server-settings-title">SERVER CONNECTION</h2>
+          <button class="server-settings-close" type="button"
+            aria-label="Close server settings">&times;</button>
+        </header>
+
+        <div class="server-settings-content">
+          <div class="server-live-card">
+            <div class="server-live-row">
+              <span class="server-field-label">ACTIVE MODE</span>
+              <strong id="server-live-mode">Checking...</strong>
+            </div>
+
+            <label class="server-field-label" for="server-live-url">PLAYER JOIN URL</label>
+            <div class="server-url-row">
+              <input id="server-live-url" type="text" readonly placeholder="Starting local server...">
+              <button id="server-copy-url" type="button" class="server-secondary-btn">COPY</button>
+            </div>
+
+            <p id="server-ngrok-error" class="server-error-banner" role="alert" hidden></p>
+          </div>
+
+          <p id="server-browser-note" class="server-browser-note" hidden>
+            Running in browser dev mode. To configure ngrok, edit <code>.env</code> in the project root and restart <code>node server/server.js</code>.
+          </p>
+
+          <div id="server-desktop-config" class="server-desktop-config">
+            <fieldset class="server-mode-fieldset">
+              <legend class="server-field-label">CONNECTION MODE</legend>
+              <div class="server-mode-options">
+                <label class="server-radio-option">
+                  <input type="radio" name="serverMode" value="ngrok" checked>
+                  <span>Online (ngrok + QR)</span>
+                </label>
+                <label class="server-radio-option">
+                  <input type="radio" name="serverMode" value="local">
+                  <span>Local Wi-Fi Only (LAN)</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="server-field-group">
+              <label class="server-field-label" for="server-ngrok-token">NGROK AUTHTOKEN</label>
+              <div class="server-url-row">
+                <input id="server-ngrok-token" type="password" autocomplete="off"
+                  placeholder="Paste your free ngrok authtoken">
+                <button id="server-toggle-token" type="button" class="server-secondary-btn">SHOW</button>
+              </div>
+              <span class="server-field-hint">
+                Free token at dashboard.ngrok.com/get-started/your-authtoken (saved only on this PC).
+              </span>
+            </div>
+
+            <div class="server-field-row">
+              <div class="server-field-group">
+                <label class="server-field-label" for="server-ngrok-domain">STATIC DOMAIN (OPTIONAL)</label>
+                <input id="server-ngrok-domain" type="text" autocomplete="off"
+                  placeholder="your-name.ngrok-free.dev">
+              </div>
+
+              <div class="server-field-group server-port-group">
+                <label class="server-field-label" for="server-port">PORT</label>
+                <input id="server-port" type="number" min="1" max="65535" value="3000">
+              </div>
+            </div>
+
+            <p id="server-env-path" class="server-env-path" hidden></p>
+          </div>
+
+          <p id="server-form-status" class="server-form-status" role="status" aria-live="polite" hidden></p>
+
+          <button id="server-save-button" class="server-save-button" type="submit">
+            SAVE &amp; RESTART SERVER
           </button>
         </div>
       </form>

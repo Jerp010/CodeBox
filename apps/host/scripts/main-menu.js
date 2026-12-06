@@ -4,11 +4,30 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import elevatorMusicUrl from "../assets/audio/ElevatorMusic.mp3";
 import folderSoundUrl from "../assets/audio/folder.mp3";
 import { createFolderSoundGate, recordBlocked, attemptRetry, handleTransition, clearBlockedOnClick, clearAll } from "./folderSoundGate.js";
-const ngrokConnection = "wss://gecko-uphold-timothy.ngrok-free.dev"
+function readConfiguredServerPort() {
+    try {
+        const stored = window.sessionStorage?.getItem("codebox_server_port");
+        const parsed = Number.parseInt(String(stored || ""), 10);
+        if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
+            return parsed;
+        }
+    } catch {
+        // Ignore storage errors
+    }
+    return 3000;
+}
 
-const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
-const protocol = location.protocol === "https:" ? ngrokConnection : `ws://${location.hostname}:3000`;
-const url = isLocal ? `ws://localhost:3000` : protocol;
+function resolveServerWsUrl() {
+    const port = readConfiguredServerPort();
+    const localHosts = ["localhost", "127.0.0.1", "tauri.localhost"];
+    if (isTauri() || localHosts.includes(location.hostname)) {
+        return `ws://localhost:${port}`;
+    }
+    const wsProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+    return `${wsProtocol}//${location.hostname}:${port}`;
+}
+
+const url = resolveServerWsUrl();
 
 /* Establish a connection to the CodeBox backend */
 let ws = new WebSocket(url);
@@ -165,12 +184,72 @@ function initializeMainMenu() {
         });
     });
 
+    let hasConnectedOnce = false;
+    let bootPollTimer = null;
+
+    function waitForBundledServerAndReload() {
+        if (!isTauri() || hasConnectedOnce || bootPollTimer) return;
+        const port = readConfiguredServerPort();
+        let attempts = 0;
+        let reloadCount = 0;
+        try {
+            reloadCount = Number.parseInt(window.sessionStorage?.getItem("codebox_boot_reloads") || "0", 10) || 0;
+        } catch {
+            reloadCount = 0;
+        }
+        if (reloadCount >= 4) return;
+
+        showCreationStatus("Starting local CodeBox server...");
+        bootPollTimer = window.setInterval(async () => {
+            attempts += 1;
+            if (hasConnectedOnce || attempts > 30) {
+                window.clearInterval(bootPollTimer);
+                bootPollTimer = null;
+                if (!hasConnectedOnce) {
+                    showCreationStatus("Could not start local server. Open Server Setup to check settings.");
+                }
+                return;
+            }
+            try {
+                const res = await fetch(`http://localhost:${port}/api/server-info`, { cache: "no-store" });
+                if (res.ok) {
+                    window.clearInterval(bootPollTimer);
+                    bootPollTimer = null;
+                    try {
+                        window.sessionStorage?.setItem("codebox_boot_reloads", String(reloadCount + 1));
+                    } catch {
+                        // Ignore storage errors
+                    }
+                    window.location.reload();
+                }
+            } catch {
+                // Server still booting
+            }
+        }, 400);
+    }
+
     ws.addEventListener("open", () => {
+        hasConnectedOnce = true;
+        if (bootPollTimer) {
+            window.clearInterval(bootPollTimer);
+            bootPollTimer = null;
+        }
+        try {
+            window.sessionStorage?.removeItem("codebox_boot_reloads");
+        } catch {
+            // Ignore storage errors
+        }
+        showCreationStatus("");
         console.log("Connected to CodeBox Server");
     });
 
     ws.addEventListener("error", (event) => {
         console.error("WebSocket connection error:", event);
+        waitForBundledServerAndReload();
+    });
+
+    ws.addEventListener("close", () => {
+        waitForBundledServerAndReload();
     });
 
     function handleSharedServerMessage(event) {

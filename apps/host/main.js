@@ -5,6 +5,7 @@ import "./styles/altc4-lobby.css";
 import "./styles/typebyte-lobby.css";
 import "./styles/placeholder-lobby.css";
 import "./scripts/main-menu.js";
+import "./scripts/server-settings.js";
 import "./scripts/placeholder-lobby.js";
 // [CodeBlock] Mount bridge for CodeBlock Host Lobby
 import "./scripts/codeblock-lobby.js";
