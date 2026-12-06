@@ -57,71 +57,61 @@ You may also notice three placeholder folders on the main menu (**Trivia**, **Im
 
 Because CodeBox is self-hosted, pick whichever connection method fits your setup:
 
-### Option A: Online / Different Networks via ngrok (Primary — Includes QR Code)
+### Option A: Online / Different Networks via ngrok (Primary — Works Anywhere)
 
 Best for classrooms, school Wi-Fi (which often blocks direct device-to-device LAN connections), or playing remotely with friends.
 
 1. Create a free account at [ngrok.com](https://ngrok.com/) and copy your personal authtoken from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken).
-2. Copy `.env.example` to `.env` in the repository root and paste your token:
-   ```env
-   NGROK_AUTHTOKEN=your_ngrok_authtoken_here
-   # Optional: set NGROK_DOMAIN=your-static-domain.ngrok-free.dev if you claimed one
-   ```
-3. Start the server:
-   ```bash
-   node server/server.js
-   ```
-4. Look for the public URL printed in your terminal:
-   ```text
-   CodeBox server is running on port 3000
-   Live at: https://<your-subdomain>.ngrok-free.dev
-   ```
-5. When you create a room on the Host app, lobbies automatically display a **SCAN TO JOIN** QR code pointing to your live URL with the room code pre-filled.
+2. Configure your token:
+   - **Desktop App (One-Click):** Click the **Server** button in the top-right corner of the Main Menu, select **Online (ngrok + QR)**, paste your `NGROK_AUTHTOKEN` (and optional static domain), and click **Save & Restart Server**.
+   - **From Source:** Copy `.env.example` to `.env`, set `NGROK_AUTHTOKEN=your_token_here`, and run `npm start`.
+3. Every game lobby automatically displays a **SCAN TO JOIN** QR code pointing to your live `https://...ngrok-free.dev` URL with the room code pre-filled.
 
-> **Security & Free-Tier Note:** Never commit your `.env` file or share your `NGROK_AUTHTOKEN`. Each person hosting CodeBox should use their own free ngrok token (free ngrok accounts allow 1 active tunnel at a time).
+> **Security & Free-Tier Note:** Never commit your `.env` file or share your `NGROK_AUTHTOKEN`. In the desktop app, your token is saved only on your own computer (`~/.config/com.codebox.host/.env` on Linux or `%APPDATA%\com.codebox.host\.env` on Windows). Free ngrok accounts allow 1 active tunnel at a time, so each host should use their own free token.
 
-### Option B: Same Wi-Fi / Local Network (LAN — No ngrok Account Needed)
+### Option B: Same Wi-Fi / Local Network (LAN — Zero Setup Required)
 
-Best for home Wi-Fi or a phone mobile hotspot where all devices can reach each other directly.
+Best for home Wi-Fi or a mobile hotspot where all devices are on the same network.
 
-1. Start the server in local mode:
-   ```bash
-   node server/server.js --local
-   ```
-2. Find the Host computer's local IPv4 address:
-   - **Linux:** `hostname -I` or `ip -4 addr` (look for an address like `192.168.1.42`)
-   - **Windows:** `ipconfig` (look for **IPv4 Address** under your Wi-Fi adapter)
-3. On each player's phone/laptop (connected to the **same Wi-Fi**), open:
-   ```text
-   http://<HOST_IP>:3000
-   ```
-   Then enter a nickname and the 6-character Room Code shown on the Host screen.
-4. **Firewall tip:** If phones cannot load the page, allow inbound TCP traffic on port `3000` in your OS firewall (`ufw allow 3000/tcp` on Ubuntu, `firewall-cmd --add-port=3000/tcp` on Fedora/Arch, or Windows Defender Firewall).
+- **Desktop App:** Works out of the box on first launch! CodeBox automatically detects your computer's local Wi-Fi IP (`http://<HOST_IP>:3000`) and generates a **SCAN TO JOIN** QR code in every lobby.
+- **From Source:** Run `npm run start:local` (or `node server/server.js --local`). Players on the same Wi-Fi can scan the lobby QR code or open the `Local Wi-Fi URL` printed in your terminal.
+- **Firewall tip:** If phones cannot load the page, allow inbound TCP traffic on port `3000` in your OS firewall (`ufw allow 3000/tcp` on Ubuntu, `firewall-cmd --add-port=3000/tcp` on Fedora/Arch, or Windows Defender Firewall).
 
 ### Option C: Single-Machine Testing
 
-For solo testing on one PC, run the server with `--local` and open:
-- **Host:** `http://localhost:5173`
+For solo testing on one PC, start the server locally (`npm run start:local`) and open:
+- **Host:** `http://localhost:5173` (via `npm run host:dev`)
 - **Players:** `http://localhost:3000` *(for Alt+C4, open the two players in separate browser profiles or an incognito window so their saved sessions stay separate)*
 
 ---
 
-## Getting Started (Windows & Linux)
+## Download & Play (One-Click Desktop App — Windows & Linux)
 
-> **Upcoming v1.0.0 Desktop Release:** One-click packaged desktop apps (Windows `.exe`/`.msi` and Linux `.AppImage`/`.deb`) that bundle and auto-start the server automatically are planned for the next release step. Until then, follow the source setup below.
+The easiest way to host CodeBox — **no Node.js or terminal required**. Opening the desktop app automatically starts the bundled server in the background and stops it cleanly when you close the window.
+
+1. Download the latest installer from the [GitHub Releases](https://github.com/Jerp010/CodeBox/releases) page:
+   - **Windows:** `CodeBox_*_x64-setup.exe` (or `.msi`)
+   - **Linux:** `CodeBox_*_amd64.AppImage` (`chmod +x CodeBox*.AppImage && ./CodeBox*.AppImage`) or `.deb`
+2. Launch **CodeBox**. On first launch it starts immediately in **Local Wi-Fi (LAN)** mode with working QR codes.
+3. *(Optional, for online play or school Wi-Fi)* Click the **Server** button at the top-right of the Main Menu, paste your free `NGROK_AUTHTOKEN`, and click **Save & Restart Server**.
+4. Pick a game folder (**CodeBlock**, **TypeByte**, or **Alt+C4**) and let players scan the QR code from their phones!
+
+---
+
+## Running from Source (Developers — Windows & Linux)
 
 ### Prerequisites
 
-- **Node.js 24 LTS** and **npm** (works on both Windows and Linux)
-- **Optional — only if running/building the native Tauri desktop app** (you can skip this if you run the Host in a browser via `npm run host:dev`):
+- **Node.js 20+** (**Node.js 24 LTS** recommended) and **npm**
+- **Optional — only if running or packaging the native Tauri desktop app** (skip this if you run the Host in a browser via `npm run host:dev`):
   - **Rust** (`1.90+`, via [rustup.rs](https://rustup.rs/))
   - **Windows:** Microsoft Edge WebView2 (pre-installed on Windows 10/11) and C++ Build Tools
   - **Linux:** GTK 3 and WebKitGTK 4.1 development libraries:
     - **Arch / Manjaro:** `sudo pacman -S webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg`
-    - **Ubuntu / Debian:** `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`
+    - **Ubuntu / Debian:** `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
     - **Fedora:** `sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel`
 
-### 1. Clone and Install Dependencies
+### 1. Clone, Install & Build
 
 Install from the **repository root** so the root lockfile installs both the `apps/host` and `apps/player` workspaces:
 
@@ -129,36 +119,25 @@ Install from the **repository root** so the root lockfile installs both the `app
 git clone https://github.com/Jerp010/CodeBox.git
 cd CodeBox
 npm ci
+npm run build
 ```
 
-### 2. Build the Server Modules and Player Web App
+*(If you edit files under `apps/player/`, re-run `npm run player:build`. If you edit TypeScript files under `games/altc4/`, re-run `npm run altc4:server:build`.)*
 
-The backend serves the compiled Alt+C4 engine (`dist-server/`) and the built Player portal (`apps/player/dist/`):
-
-```bash
-npm run altc4:server:build
-npm run player:build
-```
-
-*(Re-run `npm run player:build` if you modify files under `apps/player/`, and `npm run altc4:server:build` if you modify TypeScript files under `games/altc4/`.)*
-
-### 3. Start the Backend Server (Terminal 1)
+### 2. Start the Backend Server (Terminal 1)
 
 - **With ngrok (online + QR code join):**
   ```bash
   cp .env.example .env
   # Add your NGROK_AUTHTOKEN inside .env, then run:
-  node server/server.js
+  npm start
   ```
-- **Local / LAN only (no ngrok):**
+- **Local / same Wi-Fi only (no ngrok):**
   ```bash
-  node server/server.js --local
+  npm run start:local
   ```
-  *(Shortcut that rebuilds Alt+C4 server + player app and starts locally in one command: `npm run altc4:server:start`)*
 
-### 4. Start the Host Screen (Terminal 2)
-
-Choose either the browser Host or the native Tauri desktop window:
+### 3. Start the Host Screen (Terminal 2)
 
 - **Browser Host (Windows & Linux, fastest):**
   ```bash
@@ -166,24 +145,30 @@ Choose either the browser Host or the native Tauri desktop window:
   ```
   Open `http://localhost:5173` in Chrome, Edge, or Firefox (press `F11` for fullscreen).
 
-- **Native Desktop App (Tauri):**
+- **Native Desktop App (Tauri dev):**
   ```bash
   cd apps/host
   npx tauri dev
   ```
 
+- **Build One-Click Desktop Installers Locally:**
+  ```bash
+  npm run tauri:build
+  ```
+  *(Stages the runtime server bundle into `apps/host/src-tauri/server-bundle/` and builds native installers under `apps/host/src-tauri/target/release/bundle/`. For portable cross-distro Linux releases, use the automated GitHub Actions release workflow.)*
+
 ---
 
 ## Configuration (`.env`)
 
-See [.env.example](.env.example) for a ready-to-copy template:
+See [.env.example](.env.example) for a ready-to-copy template (or edit these directly from the desktop app's **Server** modal):
 
 | Variable | Required? | Description |
 | :--- | :---: | :--- |
 | `NGROK_AUTHTOKEN` | Only for ngrok | Your personal ngrok authtoken for public HTTPS/WSS multiplayer and QR code generation. |
 | `NGROK_DOMAIN` | Optional | Your own static ngrok domain (if you claimed one). Omit to use a random ngrok URL. |
-| `PORT` | Optional | Reserved for server port configuration (currently defaults to `3000`). |
-| `NGROK_ENABLED` | Optional | Reserved flag; to skip ngrok today, start the server with `--local`. |
+| `PORT` | Optional | Port the server listens on (default: `3000`). |
+| `NGROK_ENABLED` | Optional | Set to `false` to keep the server in Local Wi-Fi (LAN) mode even when `NGROK_AUTHTOKEN` is set. |
 
 ---
 

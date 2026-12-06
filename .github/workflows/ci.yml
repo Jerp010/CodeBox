@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
   pull_request:
-    branches: [main]
+    branches: [dev, main]
 
 jobs:
   ci:
@@ -14,12 +14,26 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
-          cache-dependency-path: apps/host/package-lock.json
 
-      - name: Install host dependencies
-        run: npm --prefix apps/host ci
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Build host frontend
-        run: npm run host:build
+      - name: Typecheck and build server, host, and player
+        run: npm run altc4:build
+
+      - name: Run TypeByte unit tests
+        run: node --test games/typebyte/scripts/test-*.js
+
+      - name: Run shared WebSocket server tests
+        run: node --test server/networking/websocket.test.js
+
+      - name: Run Alt+C4 server tests
+        run: npm run altc4:server:test
+
+      - name: Run host Vitest unit tests
+        run: npx vitest run apps/host/scripts/loading-recovery.test.js apps/host/scripts/altc4-host-entry.test.tsx
+
+      - name: Verify server bundle staging
+        run: npm run stage:server -- --skip-builds
