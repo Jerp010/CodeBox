@@ -54,6 +54,21 @@ jobs:
           npm run altc4:server:build
           npm run player:build
 
+      - name: Download official cloudflared binary (Linux)
+        if: matrix.os_label == 'linux'
+        run: |
+          curl -fSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o "${{ runner.temp }}/cloudflared"
+          chmod +x "${{ runner.temp }}/cloudflared"
+          echo "CODEBOX_CLOUDFLARED_BIN=${{ runner.temp }}/cloudflared" >> "$GITHUB_ENV"
+
+      - name: Download official cloudflared binary (Windows)
+        if: matrix.os_label == 'windows'
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "cloudflared.exe"
+          Invoke-WebRequest -Uri "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" -OutFile $dest
+          "CODEBOX_CLOUDFLARED_BIN=$dest" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
       - name: Stage self-contained server bundle
         run: npm run stage:server -- --skip-builds
 

@@ -9,8 +9,8 @@ One **Desktop Host** displays the shared game screen on a laptop, TV, or project
 ```mermaid
 flowchart LR
     Host["Desktop Host<br/>(Tauri App or Browser)"] <-->|WebSocket| Server["Self-Hosted Server<br/>(Node.js :3000)"]
-    Server <-->|Option A: ngrok HTTPS/WSS| PlayersOnline["Player Devices<br/>(Any Network + QR Code)"]
-    Server <-->|Option B: Same Wi-Fi LAN| PlayersLan["Player Devices<br/>(Same Wi-Fi Browser)"]
+    Server <-->|"1. ngrok (optional)<br/>2. Free Cloudflare Tunnel"| PlayersOnline["Player Devices<br/>(Any Network / Discord + QR)"]
+    Server <-->|"3. Local Wi-Fi Fallback"| PlayersLan["Player Devices<br/>(Same Wi-Fi Browser)"]
 ```
 
 ---
@@ -55,29 +55,44 @@ You may also notice three placeholder folders on the main menu (**Trivia**, **Im
 
 ## How to Connect Devices
 
-Because CodeBox is self-hosted, pick whichever connection method fits your setup:
+Because CodeBox is self-hosted, the server automatically picks the best available connection in this order:
 
-### Option A: Online / Different Networks via ngrok (Primary — Works Anywhere)
+```text
+1. ngrok (if you configured your own NGROK_AUTHTOKEN)
+     ↓ (if not configured or unavailable)
+2. Free Cloudflare Quick Tunnel (built into desktop releases — zero accounts, works across houses / Discord!)
+     ↓ (if offline or cloudflared unavailable)
+3. Same Wi-Fi / Local Network (LAN IP — works on home Wi-Fi or mobile hotspot)
+```
 
-Best for classrooms, school Wi-Fi (which often blocks direct device-to-device LAN connections), or playing remotely with friends.
+### Option A: Zero-Setup Online Play (Default in Desktop Releases — Works Anywhere!)
+
+Perfect for playing with friends over Discord from different houses, or on school Wi-Fi where direct LAN connections are blocked.
+
+- **Desktop App (One-Click):** Just open **CodeBox**! The release installer bundles `cloudflared` automatically — with **no account, no API token, and no `.env`**, CodeBox starts a free Cloudflare Quick Tunnel (`https://...trycloudflare.com`) and displays a **SCAN TO JOIN** QR code in every lobby.
+- **From Source:** Install `cloudflared` on your machine (`sudo pacman -S cloudflared` on Arch, `winget install Cloudflare.cloudflared` on Windows, or download from [Cloudflare](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)) and run `npm start`.
+
+### Option B: Custom ngrok Tunnel (Optional — For a Static Domain)
+
+If you want to use your own ngrok account or static domain instead of a random Cloudflare URL:
 
 1. Create a free account at [ngrok.com](https://ngrok.com/) and copy your personal authtoken from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken).
 2. Configure your token:
-   - **Desktop App (One-Click):** Click the **Server** button in the top-right corner of the Main Menu, select **Online (ngrok + QR)**, paste your `NGROK_AUTHTOKEN` (and optional static domain), and click **Save & Restart Server**.
+   - **Desktop App (One-Click):** Click the **Server** button in the top-right corner of the Main Menu, keep **Auto Online**, paste your `NGROK_AUTHTOKEN` (and optional static domain), and click **Save & Restart Server**.
    - **From Source:** Copy `.env.example` to `.env`, set `NGROK_AUTHTOKEN=your_token_here`, and run `npm start`.
-3. Every game lobby automatically displays a **SCAN TO JOIN** QR code pointing to your live `https://...ngrok-free.dev` URL with the room code pre-filled.
+3. If ngrok fails or hits a free-tier limit, CodeBox automatically falls back to the free Cloudflare Quick Tunnel, and then to Local Wi-Fi.
 
-> **Security & Free-Tier Note:** Never commit your `.env` file or share your `NGROK_AUTHTOKEN`. In the desktop app, your token is saved only on your own computer (`~/.config/com.codebox.host/.env` on Linux or `%APPDATA%\com.codebox.host\.env` on Windows). Free ngrok accounts allow 1 active tunnel at a time, so each host should use their own free token.
+> **Security Note:** Never commit your `.env` file or share your `NGROK_AUTHTOKEN`. In the desktop app, your settings are saved only on your own computer (`~/.config/com.codebox.host/.env` on Linux or `%APPDATA%\com.codebox.host\.env` on Windows).
 
-### Option B: Same Wi-Fi / Local Network (LAN — Zero Setup Required)
+### Option C: Same Wi-Fi / Local Network Only (LAN)
 
-Best for home Wi-Fi or a mobile hotspot where all devices are on the same network.
+Best when playing offline or strictly on home Wi-Fi / mobile hotspot with no external tunnel.
 
-- **Desktop App:** Works out of the box on first launch! CodeBox automatically detects your computer's local Wi-Fi IP (`http://<HOST_IP>:3000`) and generates a **SCAN TO JOIN** QR code in every lobby.
+- **Desktop App:** Click the **Server** button → select **Local Wi-Fi Only (LAN)** → **Save & Restart Server**. CodeBox auto-detects your computer's local Wi-Fi IP (`http://<HOST_IP>:3000`) and displays a **SCAN TO JOIN** QR code.
 - **From Source:** Run `npm run start:local` (or `node server/server.js --local`). Players on the same Wi-Fi can scan the lobby QR code or open the `Local Wi-Fi URL` printed in your terminal.
-- **Firewall tip:** If phones cannot load the page, allow inbound TCP traffic on port `3000` in your OS firewall (`ufw allow 3000/tcp` on Ubuntu, `firewall-cmd --add-port=3000/tcp` on Fedora/Arch, or Windows Defender Firewall).
+- **Firewall tip:** If phones cannot load the page on LAN, allow inbound TCP traffic on port `3000` in your OS firewall (`ufw allow 3000/tcp` on Ubuntu, `firewall-cmd --add-port=3000/tcp` on Fedora/Arch, or Windows Defender Firewall).
 
-### Option C: Single-Machine Testing
+### Option D: Single-Machine Testing
 
 For solo testing on one PC, start the server locally (`npm run start:local`) and open:
 - **Host:** `http://localhost:5173` (via `npm run host:dev`)
@@ -87,14 +102,14 @@ For solo testing on one PC, start the server locally (`npm run start:local`) and
 
 ## Download & Play (One-Click Desktop App — Windows & Linux)
 
-The easiest way to host CodeBox — **no Node.js or terminal required**. Opening the desktop app automatically starts the bundled server in the background and stops it cleanly when you close the window.
+The easiest way to host CodeBox — **no Node.js, no ngrok account, and no terminal required**. Opening the desktop app automatically starts the bundled server + free Cloudflare online tunnel in the background and stops them cleanly when you close the window.
 
 1. Download the latest installer from the [GitHub Releases](https://github.com/Jerp010/CodeBox/releases) page:
    - **Windows:** `CodeBox_*_x64-setup.exe` (or `.msi`)
    - **Linux:** `CodeBox_*_amd64.AppImage` (`chmod +x CodeBox*.AppImage && ./CodeBox*.AppImage`) or `.deb`
-2. Launch **CodeBox**. On first launch it starts immediately in **Local Wi-Fi (LAN)** mode with working QR codes.
-3. *(Optional, for online play or school Wi-Fi)* Click the **Server** button at the top-right of the Main Menu, paste your free `NGROK_AUTHTOKEN`, and click **Save & Restart Server**.
-4. Pick a game folder (**CodeBlock**, **TypeByte**, or **Alt+C4**) and let players scan the QR code from their phones!
+2. Launch **CodeBox** and wait ~2–4 seconds for the top-right badge to switch to **Server: Online (Free)** (or **Server: Local Wi-Fi** if offline).
+3. Pick a game folder (**CodeBlock**, **TypeByte**, or **Alt+C4**) and let friends scan the QR code or open the shareable join URL from the **Server** button!
+4. *(Optional)* Click **Server** at the top-right of the Main Menu if you want to add your own ngrok static domain or switch to **Local Wi-Fi Only**.
 
 ---
 
@@ -106,10 +121,10 @@ The easiest way to host CodeBox — **no Node.js or terminal required**. Opening
 - **Optional — only if running or packaging the native Tauri desktop app** (skip this if you run the Host in a browser via `npm run host:dev`):
   - **Rust** (`1.90+`, via [rustup.rs](https://rustup.rs/))
   - **Windows:** Microsoft Edge WebView2 (pre-installed on Windows 10/11) and C++ Build Tools
-  - **Linux:** GTK 3 and WebKitGTK 4.1 development libraries:
-    - **Arch / Manjaro:** `sudo pacman -S webkit2gtk-4.1 base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg`
-    - **Ubuntu / Debian:** `sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
-    - **Fedora:** `sudo dnf install webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel`
+  - **Linux:** GTK 3, WebKitGTK 4.1, and GStreamer audio plugins:
+    - **Arch / Manjaro:** `sudo pacman -S webkit2gtk-4.1 gst-plugins-base gst-plugins-good gst-plugin-pipewire base-devel curl wget file openssl appmenu-gtk-module libappindicator-gtk3 librsvg`
+    - **Ubuntu / Debian:** `sudo apt install libwebkit2gtk-4.1-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf`
+    - **Fedora:** `sudo dnf install webkit2gtk4.1-devel gstreamer1-plugins-base gstreamer1-plugins-good pipewire-gstreamer openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel`
 
 ### 1. Clone, Install & Build
 
@@ -165,10 +180,11 @@ See [.env.example](.env.example) for a ready-to-copy template (or edit these dir
 
 | Variable | Required? | Description |
 | :--- | :---: | :--- |
-| `NGROK_AUTHTOKEN` | Only for ngrok | Your personal ngrok authtoken for public HTTPS/WSS multiplayer and QR code generation. |
+| `TUNNEL_MODE` | Optional | `auto` (default: ngrok → free Cloudflare → LAN) or `local` (Local Wi-Fi only). |
+| `NGROK_AUTHTOKEN` | Optional | Your personal ngrok authtoken if you prefer ngrok over the free Cloudflare Quick Tunnel. |
 | `NGROK_DOMAIN` | Optional | Your own static ngrok domain (if you claimed one). Omit to use a random ngrok URL. |
 | `PORT` | Optional | Port the server listens on (default: `3000`). |
-| `NGROK_ENABLED` | Optional | Set to `false` to keep the server in Local Wi-Fi (LAN) mode even when `NGROK_AUTHTOKEN` is set. |
+| `NGROK_ENABLED` | Optional | Set to `false` to skip ngrok even when `NGROK_AUTHTOKEN` is set. |
 
 ---
 

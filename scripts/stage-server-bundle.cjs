@@ -149,6 +149,55 @@ function copyNodeRuntimeBinary() {
     }
 }
 
+function findBinaryOnPath(binaryName) {
+    const rawPath = process.env.PATH || "";
+    const dirs = rawPath.split(path.delimiter);
+    for (let i = 0; i < dirs.length; i++) {
+        const dir = dirs[i];
+        if (!dir) continue;
+        const candidate = path.join(dir, binaryName);
+        if (fs.existsSync(candidate)) {
+            return candidate;
+        }
+    }
+    return null;
+}
+
+function copyCloudflaredBinary() {
+    const binaryName = process.platform === "win32" ? "cloudflared.exe" : "cloudflared";
+    let sourceBin = null;
+
+    if (process.env.CODEBOX_CLOUDFLARED_BIN) {
+        const explicit = path.resolve(process.env.CODEBOX_CLOUDFLARED_BIN);
+        if (!fs.existsSync(explicit)) {
+            throw new Error(`CODEBOX_CLOUDFLARED_BIN not found at: ${explicit}`);
+        }
+        sourceBin = explicit;
+    } else {
+        sourceBin = findBinaryOnPath(binaryName);
+    }
+
+    if (!sourceBin) {
+        console.log(
+            `[stage-server] ${binaryName} not found locally; skipping bundled Cloudflare tunnel ` +
+            "(GitHub Actions release workflow downloads and bundles it automatically)."
+        );
+        return;
+    }
+
+    const runtimeDir = path.join(BUNDLE_DIR, "runtime");
+    fs.mkdirSync(runtimeDir, { recursive: true });
+
+    const destBin = path.join(runtimeDir, binaryName);
+    const resolvedSource = fs.realpathSync(sourceBin);
+    fs.copyFileSync(resolvedSource, destBin);
+    if (process.platform !== "win32") {
+        fs.chmodSync(destBin, 0o755);
+    }
+
+    console.log(`[stage-server] Bundled Cloudflare Quick Tunnel runtime from ${resolvedSource}`);
+}
+
 function writeMinimalPackageJson() {
     const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, "package.json"), "utf8"));
     const runtimePkg = {
@@ -214,6 +263,7 @@ function main() {
 
     copyRuntimeNodeModules();
     copyNodeRuntimeBinary();
+    copyCloudflaredBinary();
 
     console.log(`[stage-server] Server bundle ready at ${BUNDLE_DIR}`);
 }

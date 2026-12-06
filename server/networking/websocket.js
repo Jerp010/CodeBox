@@ -47,10 +47,12 @@ const wss = new WebSocketServer({ server });
 let publicPlayerUrl = null;
 const serverStatus = {
     mode: "local",
+    tunnelState: "local",
     port: 3000,
     publicUrl: null,
     lanUrl: null,
     ngrokError: null,
+    tunnelError: null,
 };
 
 function setPublicPlayerUrl(url) {
@@ -63,6 +65,7 @@ function setServerStatus(partial) {
         return;
     }
     if (Object.hasOwn(partial, "mode")) serverStatus.mode = partial.mode;
+    if (Object.hasOwn(partial, "tunnelState")) serverStatus.tunnelState = partial.tunnelState;
     if (Object.hasOwn(partial, "port")) serverStatus.port = partial.port;
     if (Object.hasOwn(partial, "publicUrl")) {
         publicPlayerUrl = partial.publicUrl;
@@ -70,16 +73,19 @@ function setServerStatus(partial) {
     }
     if (Object.hasOwn(partial, "lanUrl")) serverStatus.lanUrl = partial.lanUrl;
     if (Object.hasOwn(partial, "ngrokError")) serverStatus.ngrokError = partial.ngrokError;
+    if (Object.hasOwn(partial, "tunnelError")) serverStatus.tunnelError = partial.tunnelError;
 }
 
 function getServerStatus() {
     return {
         ok: true,
         mode: serverStatus.mode,
+        tunnelState: serverStatus.tunnelState,
         port: serverStatus.port,
         publicUrl: publicPlayerUrl,
         lanUrl: serverStatus.lanUrl,
         ngrokError: serverStatus.ngrokError,
+        tunnelError: serverStatus.tunnelError,
     };
 }
 
