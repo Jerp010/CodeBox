@@ -6,6 +6,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::thread;
 use std::time::Duration;
 use tauri::{Manager, RunEvent};
 
@@ -119,8 +120,14 @@ impl ServerManager {
     cmd
       .arg(&script)
       .current_dir(&work_dir)
+      .env_remove("TUNNEL_MODE")
+      .env_remove("NGROK_ENABLED")
+      .env_remove("NGROK_AUTHTOKEN")
+      .env_remove("NGROK_DOMAIN")
+      .env_remove("PORT")
       .env("CODEBOX_ENV_PATH", &guard.env_path)
-      .stdin(Stdio::null())
+      .env("CODEBOX_MANAGED", "1")
+      .stdin(Stdio::piped())
       .stdout(Stdio::inherit())
       .stderr(Stdio::inherit());
 
@@ -169,6 +176,18 @@ impl Drop for ServerManager {
 
 fn stop_child(slot: &mut Option<Child>) {
   if let Some(mut child) = slot.take() {
+    // Close piped stdin first so server.js receives EOF and gracefully stops
+    // both ngrok and any child cloudflared process before exiting.
+    drop(child.stdin.take());
+
+    for _ in 0..40 {
+      match child.try_wait() {
+        Ok(Some(_)) => return,
+        Ok(None) => thread::sleep(Duration::from_millis(25)),
+        Err(_) => break,
+      }
+    }
+
     let _ = child.kill();
     let _ = child.wait();
   }
@@ -211,6 +230,9 @@ fn read_env_config(env_path: &Path) -> ServerConfig {
     match key {
       "NGROK_AUTHTOKEN" => config.ngrok_authtoken = val,
       "NGROK_DOMAIN" => config.ngrok_domain = val,
+      "TUNNEL_MODE" => {
+        config.ngrok_enabled = !val.eq_ignore_ascii_case("local");
+      }
       "NGROK_ENABLED" => {
         config.ngrok_enabled = !val.eq_ignore_ascii_case("false");
       }
@@ -237,6 +259,10 @@ fn write_env_config(env_path: &Path, config: &ServerConfig) -> Result<(), String
   let mut lines = vec![
     "# CodeBox local host configuration (stored only on this computer)".to_string(),
     format!("PORT={}", config.port),
+    format!(
+      "TUNNEL_MODE={}",
+      if config.ngrok_enabled { "auto" } else { "local" }
+    ),
     format!(
       "NGROK_ENABLED={}",
       if config.ngrok_enabled { "true" } else { "false" }

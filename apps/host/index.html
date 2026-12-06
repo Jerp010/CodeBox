@@ -511,7 +511,7 @@
               <div class="server-mode-options">
                 <label class="server-radio-option">
                   <input type="radio" name="serverMode" value="ngrok" checked>
-                  <span>Online (ngrok + QR)</span>
+                  <span>Auto Online (ngrok → Free Cloudflare → Wi-Fi)</span>
                 </label>
                 <label class="server-radio-option">
                   <input type="radio" name="serverMode" value="local">
@@ -521,14 +521,14 @@
             </fieldset>
 
             <div class="server-field-group">
-              <label class="server-field-label" for="server-ngrok-token">NGROK AUTHTOKEN</label>
+              <label class="server-field-label" for="server-ngrok-token">NGROK AUTHTOKEN (OPTIONAL)</label>
               <div class="server-url-row">
                 <input id="server-ngrok-token" type="password" autocomplete="off"
-                  placeholder="Paste your free ngrok authtoken">
+                  placeholder="Leave blank for free Cloudflare tunnel (no account needed)">
                 <button id="server-toggle-token" type="button" class="server-secondary-btn">SHOW</button>
               </div>
               <span class="server-field-hint">
-                Free token at dashboard.ngrok.com/get-started/your-authtoken (saved only on this PC).
+                Optional: leave blank to use the free built-in Cloudflare Quick Tunnel. Only add an ngrok token if you want your own custom ngrok domain.
               </span>
             </div>
 

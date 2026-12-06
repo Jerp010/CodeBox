@@ -77,10 +77,15 @@ function initializeServerSettings() {
     async function refreshLiveStatus() {
         try {
             const info = await fetchServerInfo(activePort);
-            const isNgrok = info.mode === "ngrok" && Boolean(info.publicUrl);
-            if (isNgrok) {
+            if (info.mode === "ngrok" && info.publicUrl) {
                 setBadge("online", "Server: Online (ngrok)");
                 if (modeDisplay) modeDisplay.textContent = "Online (ngrok)";
+            } else if (info.mode === "cloudflare" && info.publicUrl) {
+                setBadge("online", "Server: Online (Free)");
+                if (modeDisplay) modeDisplay.textContent = "Online (Cloudflare Free Tunnel)";
+            } else if (info.tunnelState === "starting") {
+                setBadge("offline", "Server: Starting tunnel...");
+                if (modeDisplay) modeDisplay.textContent = "Starting online tunnel (Wi-Fi ready)...";
             } else {
                 setBadge("local", "Server: Local Wi-Fi");
                 if (modeDisplay) modeDisplay.textContent = "Local Wi-Fi (LAN)";
@@ -91,8 +96,18 @@ function initializeServerSettings() {
             }
 
             if (errorBanner) {
+                const notices = [];
                 if (info.ngrokError) {
-                    errorBanner.textContent = `ngrok notice: ${info.ngrokError} (Falling back to Local Wi-Fi)`;
+                    const fallbackLabel = info.mode === "cloudflare"
+                        ? "Switched to free Cloudflare tunnel"
+                        : "Falling back to Local Wi-Fi";
+                    notices.push(`ngrok notice: ${info.ngrokError} (${fallbackLabel})`);
+                }
+                if (info.tunnelError && info.mode === "local") {
+                    notices.push(`Online tunnel notice: ${info.tunnelError}`);
+                }
+                if (notices.length > 0) {
+                    errorBanner.textContent = notices.join(" · ");
                     errorBanner.hidden = false;
                 } else {
                     errorBanner.textContent = "";
@@ -211,11 +226,6 @@ function initializeServerSettings() {
         const ngrokDomain = (domainInput?.value || "").trim();
         const parsedPort = Number.parseInt(portInput?.value || "3000", 10);
         const port = Number.isInteger(parsedPort) && parsedPort >= 1 && parsedPort <= 65535 ? parsedPort : 3000;
-
-        if (ngrokEnabled && !ngrokAuthtoken) {
-            setFormStatus("Paste your ngrok authtoken, or switch to Local Wi-Fi Only.", true);
-            return;
-        }
 
         if (saveButton) saveButton.disabled = true;
         setFormStatus("Saving settings and restarting local server...");
