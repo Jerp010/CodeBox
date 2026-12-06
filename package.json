@@ -14,13 +14,18 @@
     "education",
     "hackathon"
   ],
-  "author": "Barney and Friends",
+  "author": "Group Ng Masasarap",
   "license": "MIT",
   "type": "commonjs",
   "engines": {
-    "node": ">=24 <25"
+    "node": ">=20"
   },
   "scripts": {
+    "build": "npm run altc4:server:build && npm run player:build && npm run host:build",
+    "start": "node server/server.js",
+    "start:local": "node server/server.js --local",
+    "stage:server": "node scripts/stage-server-bundle.cjs",
+    "tauri:build": "npm run stage:server && npm --workspace host exec -- tauri build",
     "host:dev": "npm --workspace host run dev",
     "host:build": "npm --workspace host run build",
     "player:dev": "npm --workspace player run dev",

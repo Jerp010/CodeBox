@@ -9,7 +9,7 @@
  * Usage:
  *   node scripts/verify-latency.cjs
  *   node scripts/verify-latency.cjs --url=ws://localhost:3000
- *   node scripts/verify-latency.cjs --url=wss://gecko-uphold-timothy.ngrok-free.dev
+ *   node scripts/verify-latency.cjs --url=wss://your-tunnel.ngrok-free.dev
  *   node scripts/verify-latency.cjs --threshold=200 --pings=60 --out=latency-report.json
  */
 
