@@ -5,15 +5,10 @@
 <p>
   <a href="https://github.com/Jerp010/CodeBox/actions/workflows/ci.yml"><img src="https://github.com/Jerp010/CodeBox/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/Jerp010/CodeBox/releases"><img src="https://img.shields.io/github/v/release/Jerp010/CodeBox?include_prereleases&label=release&color=blue" alt="Release" /></a>
-  <a href="https://github.com/Jerp010/CodeBox/issues"><img src="https://img.shields.io/github/issues/Jerp010/CodeBox" alt="Issues" /></a>
-  <a href="https://github.com/Jerp010/CodeBox/pulls"><img src="https://img.shields.io/github/issues-pr/Jerp010/CodeBox" alt="Pull Requests" /></a>
-  <img src="https://img.shields.io/github/languages/top/Jerp010/CodeBox" alt="Top Language" />
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Jerp010/CodeBox" alt="License" /></a>
   <br />
-  <img src="https://img.shields.io/badge/Node.js-%E2%89%A520-339933?logo=nodedotjs&logoColor=white" alt="Node.js >= 20" />
   <img src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white" alt="Tauri v2" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Windows | Linux" />
-  <img src="https://img.shields.io/badge/players-1--8-ff69b4" alt="1-8 Players" />
 </p>
 
 </div>
@@ -27,7 +22,7 @@
 ## Key Features
 
 - **Zero-Install Browser Join:** Players connect from any phone, tablet, or browser via QR code or a 6-character room code — no sign-ups or app downloads required.
-- **Online & LAN Out of the Box:** Desktop installers bundle Node.js and a free **Cloudflare Quick Tunnel** for instant remote play (e.g., over Discord), with optional **ngrok** custom domain support and automatic **Local Wi-Fi (LAN)** fallback.
+- **Online & LAN Out of the Box:** Desktop installers bundle Node.js and a free **Cloudflare Quick Tunnel** for instant remote play, with optional **ngrok** custom domain support and automatic **Local Wi-Fi (LAN)** fallback.
 - **3 Playable Programming Game Modes:** Play competitive code trivia (**CodeBlock**), real-time cooperative boss battles (**TypeByte**), or two-player asymmetric bomb defusal (**Alt+C4**).
 - **Multi-Language Coding Challenges:** Supports **Python**, **JavaScript**, **Java**, and **C++**, including per-player language selection in supported modes.
 - **Real-Time Server-Authoritative Multiplayer:** Self-hosted Node.js + WebSocket backend with isolated rooms, live timers, scoring, and mid-game reconnection support.
