@@ -45,10 +45,49 @@ const server = http.createServer(app);
 /* Attach the WebSocket server to the HTTP server */
 const wss = new WebSocketServer({ server });
 let publicPlayerUrl = null;
+const serverStatus = {
+    mode: "local",
+    port: 3000,
+    publicUrl: null,
+    lanUrl: null,
+    ngrokError: null,
+};
 
 function setPublicPlayerUrl(url) {
     publicPlayerUrl = url;
+    serverStatus.publicUrl = url;
 }
+
+function setServerStatus(partial) {
+    if (!partial || typeof partial !== "object") {
+        return;
+    }
+    if (Object.hasOwn(partial, "mode")) serverStatus.mode = partial.mode;
+    if (Object.hasOwn(partial, "port")) serverStatus.port = partial.port;
+    if (Object.hasOwn(partial, "publicUrl")) {
+        publicPlayerUrl = partial.publicUrl;
+        serverStatus.publicUrl = partial.publicUrl;
+    }
+    if (Object.hasOwn(partial, "lanUrl")) serverStatus.lanUrl = partial.lanUrl;
+    if (Object.hasOwn(partial, "ngrokError")) serverStatus.ngrokError = partial.ngrokError;
+}
+
+function getServerStatus() {
+    return {
+        ok: true,
+        mode: serverStatus.mode,
+        port: serverStatus.port,
+        publicUrl: publicPlayerUrl,
+        lanUrl: serverStatus.lanUrl,
+        ngrokError: serverStatus.ngrokError,
+    };
+}
+
+app.get("/api/server-info", (_req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cache-Control", "no-store");
+    res.json(getServerStatus());
+});
 
 // [CodeBlock] Server-authoritative 3-round game engine (Instructions -> Rounds -> Questions -> Reveal)
 const codeblockEngine = require("../../games/codeblock/server/engine.js");
@@ -691,4 +730,4 @@ wss.on("connection", (ws) => {
 });
 
 server.on("close", () => altc4.close());
-module.exports = { server, wss, setPublicPlayerUrl };
+module.exports = { server, wss, setPublicPlayerUrl, setServerStatus, getServerStatus };
