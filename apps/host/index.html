@@ -1,0 +1,563 @@
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/codebox-icon.png?v=20261202" />
+    <link rel="apple-touch-icon" href="/codebox-icon.png?v=20261202" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link
+      href="https://fonts.googleapis.com/css2?family=Just+Another+Hand&display=swap"
+      rel="stylesheet"
+    >
+    <link
+      href="https://fonts.googleapis.com/css2?family=Onest:wght@100..900&display=swap"
+      rel="stylesheet"
+    >
+    <!-- [CodeBlock] Fonts required for CodeBlock Host Lobby & Game Questions (Jersey + JetBrains Mono) -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Jersey+25&family=JetBrains+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    >
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CodeBox Host</title>
+  </head>
+
+  <body class="bg-[#F3EDDB] m-0 overflow-hidden">
+
+    <div id="app" class="relative isolate w-full min-h-screen">
+      <div id="main-menu" class="relative isolate w-full h-screen overflow-hidden">
+      <!-- AMBIENT GAME BACKGROUND -->
+      <div id="scene-background">
+
+        <div id="ambient-code">
+
+          <!-- PLAYER COMPANION -->
+          <div class="player-panel" id="dino-roamer">
+
+            <svg
+              class="pixel-dino"
+              viewBox="0 0 120 100"
+              xmlns="http://www.w3.org/2000/svg"
+              shape-rendering="crispEdges"
+            >
+              <!-- Body and head -->
+              <path
+                d="M15 45 H25 V35 H35 V25 H75 V30 H90 V40 H105 V55 H95 V65 H80 V72 H72 V88 H58 V75 H48 V88 H35 V72 H25 V62 H15 V55 H10 V48 H15 Z"
+                fill="#30334F"
+              />
+
+              <!-- Tail -->
+              <path
+                d="M15 45 H5 V55 H15 V62 H25 V52 H15 Z"
+                fill="#30334F"
+              />
+
+              <!-- Eye -->
+              <rect x="87" y="38" width="7" height="7" fill="#F3EDDB"/>
+
+              <!-- Tiny arm -->
+              <rect x="78" y="55" width="10" height="5" fill="#30334F"/>
+            </svg>
+
+            <span class="player-dots">•••</span>
+          </div>
+
+          <!-- PROGRAMMING SYMBOLS -->
+          <div class="symbol-cluster">
+            <span class="symbol symbol-a">&lt;/&gt;</span>
+            <span class="symbol symbol-b">{ }</span>
+            <span class="symbol symbol-c">[ ]</span>
+            <span class="symbol symbol-d">;</span>
+            <span class="symbol symbol-e">01</span>
+            <span class="symbol symbol-f">0101</span>
+            <span class="symbol symbol-g">=&gt;</span>
+            <span class="symbol symbol-h">&&</span>
+            <span class="symbol symbol-i">0x</span>
+            <span class="symbol symbol-j">()</span>
+            <span class="symbol symbol-k">!=</span>
+            <span class="symbol symbol-l">++</span>
+          </div>
+
+          <!-- SMALL PIXEL DECORATIONS -->
+          <span class="pixel-star star-one">✦</span>
+          <span class="pixel-star star-two">✧</span>
+          <span class="pixel-star star-three">✦</span>
+
+          <!-- DECORATIVE STATUS LINE -->
+          <div class="ambient-line"></div>
+
+        </div>
+      </div>
+
+
+      <!-- TOP AREA -->
+      <div id="top-area" class="relative w-full h-[37vh]">
+
+        <div id="title">
+          <div class="title-art-stack">
+            <img
+              id="codebox-title-icon"
+              src="./assets/images/paper-title.png"
+              alt="CodeBox Coding Party Game"
+            >
+            <img
+              src="./assets/images/pin.png"
+              alt=""
+              aria-hidden="true"
+            >
+          </div>
+        </div>
+
+        <button
+          id="server-settings-button"
+          class="main-menu-server"
+          type="button"
+          aria-label="Open server connection settings"
+          title="Server & ngrok connection settings"
+        >
+          <span id="server-status-dot" class="server-status-dot" data-state="offline" aria-hidden="true"></span>
+          <span id="server-status-label">Server: Connecting...</span>
+        </button>
+
+        <button
+          id="exit-button"
+          class="main-menu-exit"
+          type="button"
+          aria-label="Exit CodeBox"
+          title="Exit CodeBox"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m7 7 10 10M17 7 7 17" />
+          </svg>
+        </button>
+
+      </div>
+
+      <!-- GAME MODES -->
+      <div
+        id="gamemodes"
+        class="relative z-10 w-full h-[63vh] overflow-visible"
+      >
+
+        <div
+          id="folder-container"
+          class="absolute inset-0 w-full h-full overflow-visible"
+        >
+
+          <!-- BOX BACKGROUND -->
+          <div
+            id="bg"
+            class="absolute left-0 w-full z-1"
+          >
+            <img
+              id="box-bg"
+              src="./assets/images/box bg.png"
+              alt=""
+              class="w-full h-full object-fill"
+            >
+          </div>
+
+          <!-- FOLDERS -->
+          <div
+            id="folder-clip"
+            class="absolute left-0 overflow-visible w-full z-2"
+          >
+
+            <!-- TRIVIA: visual placeholder, not yet supported -->
+            <div id="card-trv" class="gamemode-card folder-card folder-trv">
+              <img src="./assets/images/trv.png" alt="Trivia" class="w-full h-full object-contain">
+            </div>
+
+            <!-- IMPOSTOR: visual placeholder, not yet supported -->
+            <div id="card-impstr" class="gamemode-card folder-card folder-impstr">
+              <img src="./assets/images/impstr.png" alt="Impostor" class="w-full h-full object-contain">
+            </div>
+
+            <!-- SQL DETECTIVE: visual placeholder, not yet supported -->
+            <div id="card-sqldtctv" class="gamemode-card folder-card folder-sqldtctv">
+              <img src="./assets/images/sqldtctv.png" alt="SQL Detective" class="w-full h-full object-contain">
+            </div>
+
+            <!-- Alt+C4 -->
+            <div
+              id="card-altc4"
+              class="gamemode-card folder-card folder-altc4"
+              data-mode="AltC4"
+            >
+              <button
+                type="button"
+                class="folder-trigger"
+                data-mode="AltC4"
+                aria-label="Create an Alt+C4 room"
+              >
+                <img
+                  src="./assets/images/alt+c4 - unselected.png"
+                  alt=""
+                  class="folder-unselected"
+                >
+
+                <img
+                  src="./assets/images/alt+c4 - selected.png"
+                  alt="Alt+C4 game mode details"
+                  class="folder-selected"
+                >
+              </button>
+            </div>
+
+            <!-- CodeBlock -->
+            <div
+              id="card-cdblck"
+              class="gamemode-card folder-card folder-cdblck"
+              data-mode="CodeBlock"
+            >
+              <button
+                type="button"
+                class="folder-trigger"
+                data-mode="CodeBlock"
+                aria-label="Create a CodeBlock room"
+              >
+                <img
+                  src="./assets/images/codeblock - unselected.png"
+                  alt=""
+                  class="folder-unselected"
+                >
+
+                <img
+                  src="./assets/images/codeblock - selected.png"
+                  alt="CodeBlock game mode details"
+                  class="folder-selected"
+                >
+              </button>
+            </div>
+
+            <!-- TypeByte -->
+            <div
+              id="card-typbyt"
+              class="gamemode-card folder-card folder-typbyt"
+              data-mode="TypeByte"
+            >
+              <button
+                type="button"
+                class="folder-trigger"
+                data-mode="TypeByte"
+                aria-label="Create a TypeByte room"
+              >
+                <img
+                  src="./assets/images/typebyte - unselected.png"
+                  alt=""
+                  class="folder-unselected"
+                >
+
+                <img
+                  src="./assets/images/typebyte - selected.png"
+                  alt="TypeByte game mode details"
+                  class="folder-selected"
+                >
+              </button>
+            </div>
+
+          </div>
+
+          <!-- BOX FRAME -->
+          <div
+            id="box-container"
+            class="absolute left-0 w-full z-20 pointer-events-none"
+          >
+            <img
+              id="box"
+              src="./assets/images/Box.png"
+              alt=""
+              class="w-full h-full object-fill"
+            >
+          </div>
+
+        </div>
+      </div>
+
+      <div id="room-creation-status" role="status" aria-live="polite" hidden></div>
+      </div>
+
+      <!-- TEMPORARY GENERIC LOBBY -->
+      <section id="lobby-placeholder" hidden>
+
+          <header class="placeholder-header">
+              <h1>CODEBOX</h1>
+              <span>HOST SESSION</span>
+              <button id="end-session-button" type="button">
+                  END SESSION
+              </button>
+          </header>
+
+          <main class="placeholder-main">
+
+              <h2>Waiting Room</h2>
+              <p class="placeholder-subtitle">
+                  Your room has been created successfully.
+              </p>
+
+              <!-- ROOM INFORMATION -->
+              <div class="placeholder-room-info">
+
+                  <div>
+                      <span class="placeholder-label">GAME MODE</span>
+                      <h3 id="placeholder-game-mode">---</h3>
+                  </div>
+
+                  <div>
+                      <span class="placeholder-label">ROOM CODE</span>
+
+                      <div class="placeholder-code-row">
+                          <strong id="placeholder-room-code">--------</strong>
+
+                          <button id="placeholder-copy-code" type="button">
+                              COPY
+                          </button>
+                      </div>
+                  </div>
+
+                  <div>
+                      <span class="placeholder-label">ROOM STATUS</span>
+                      <p id="placeholder-room-status">OPEN</p>
+                  </div>
+
+              </div>
+
+
+              <!-- PLAYER INFORMATION -->
+              <div class="placeholder-players-heading">
+                  <h3>Players</h3>
+
+                  <span>
+                      <strong id="placeholder-player-count">0</strong>
+                      /
+                      <span id="placeholder-player-capacity">8</span>
+                  </span>
+              </div>
+
+
+              <!-- HOST -->
+              <div class="placeholder-host">
+                  <div class="placeholder-avatar">H</div>
+
+                  <div>
+                      <strong>Desktop Host</strong>
+                      <p>Room creator</p>
+                  </div>
+
+                  <span>HOST</span>
+              </div>
+
+
+              <!-- EMPTY PLAYER SLOTS -->
+              <div id="placeholder-player-slots"></div>
+
+
+              <p class="placeholder-footer" id="placeholder-footer">
+                  Waiting for players to join...
+              </p>
+
+          </main>
+
+      </section>
+
+      <div id="lobby-typbyt" hidden class="relative isolate w-full min-h-screen">
+
+      </div>
+
+      <div id="host-screen-typbyt" hidden class="relative isolate w-full min-h-screen">
+
+      </div>
+
+      <!-- [CodeBlock] Host Lobby mount container (rendered by games/codeblock/host) -->
+      <section id="lobby-cdblck" hidden class="relative isolate w-full min-h-screen overflow-hidden select-none"></section>
+
+      <section id="lobby-altc4" hidden class="altc4-lobby relative isolate w-full min-h-screen">
+        <div class="altc4-room-display" aria-live="polite">
+          <strong id="altc4-room-title" class="altc4-room-title">ALT+C4</strong>
+          <div id="altc4-room-code-panel" class="altc4-room-code-panel" hidden>
+            <span>ROOM CODE</span>
+            <strong id="altc4-room-code">------</strong>
+          </div>
+
+        </div>
+
+        <div class="altc4-player-slot altc4-player-slot-left">
+          <img
+            class="altc4-player-image altc4-player-image-1"
+            src="./assets/images/player-offline.png"
+            alt="Player 1 is waiting to join"
+          >
+          <span class="altc4-player-name"></span>
+        </div>
+
+        <div class="altc4-player-slot altc4-player-slot-right">
+          <img
+            class="altc4-player-image altc4-player-image-2"
+            src="./assets/images/player-offline.png"
+            alt="Player 2 is waiting to join"
+          >
+          <span class="altc4-player-name"></span>
+        </div>
+
+        <div class="altc4-shared-controls">
+          <button id="altc4-configure" class="altc4-button" type="button">Configure round</button>
+          <button id="altc4-start" class="altc4-button" type="button" disabled>Start round</button>
+          <button id="altc4-return-menu" class="altc4-button" type="button">Return to menu</button>
+          <p id="altc4-host-status" role="status" aria-live="polite"></p>
+        </div>
+
+      </section>
+
+    <dialog id="altc4-settings-dialog" class="altc4-settings-dialog"
+      aria-labelledby="altc4-settings-title">
+      <form id="altc4-settings-form">
+        <header class="altc4-settings-header">
+          <h2 id="altc4-settings-title">ALT+C4 CONFIGURATION</h2>
+          <button class="altc4-settings-close" type="button"
+            aria-label="Close settings">&times;</button>
+        </header>
+
+        <div class="altc4-settings-content">
+          <label class="altc4-setting-label" for="altc4-duration">
+            <span>Duration</span>
+            <output id="altc4-duration-value" for="altc4-duration">
+              5 minutes
+            </output>
+          </label>
+          <input id="altc4-duration" name="duration" type="range"
+            min="2" max="15" step="1" value="5">
+
+          <label class="altc4-setting-label" for="altc4-panels">
+            <span>Panels</span>
+            <output id="altc4-panels-value" for="altc4-panels">
+              3 panels
+            </output>
+          </label>
+          <input id="altc4-panels" name="panels" type="range"
+            min="3" max="5" step="1" value="3">
+
+          <fieldset class="altc4-language-options">
+            <legend>Language</legend>
+            <div class="altc4-language-choices">
+              <label>
+                <input type="radio" name="language" value="cpp" checked>
+                <span>C++</span>
+              </label>
+              <label>
+                <input type="radio" name="language" value="java">
+                <span>Java</span>
+              </label>
+              <label>
+                <input type="radio" name="language" value="python">
+                <span>Python</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <p id="altc4-settings-status" class="altc4-settings-status"
+            role="status" aria-live="polite"></p>
+          <button class="altc4-settings-apply" type="submit">
+            APPLY SETTINGS
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="server-settings-dialog" class="server-settings-dialog"
+      aria-labelledby="server-settings-title">
+      <form id="server-settings-form">
+        <header class="server-settings-header">
+          <h2 id="server-settings-title">SERVER CONNECTION</h2>
+          <button class="server-settings-close" type="button"
+            aria-label="Close server settings">&times;</button>
+        </header>
+
+        <div class="server-settings-content">
+          <div class="server-live-card">
+            <div class="server-live-row">
+              <span class="server-field-label">ACTIVE MODE</span>
+              <strong id="server-live-mode">Checking...</strong>
+            </div>
+
+            <label class="server-field-label" for="server-live-url">PLAYER JOIN URL</label>
+            <div class="server-url-row">
+              <input id="server-live-url" type="text" readonly placeholder="Starting local server...">
+              <button id="server-copy-url" type="button" class="server-secondary-btn">COPY</button>
+            </div>
+
+            <p id="server-ngrok-error" class="server-error-banner" role="alert" hidden></p>
+          </div>
+
+          <p id="server-browser-note" class="server-browser-note" hidden>
+            Running in browser dev mode. To configure ngrok, edit <code>.env</code> in the project root and restart <code>node server/server.js</code>.
+          </p>
+
+          <div id="server-desktop-config" class="server-desktop-config">
+            <fieldset class="server-mode-fieldset">
+              <legend class="server-field-label">CONNECTION MODE</legend>
+              <div class="server-mode-options">
+                <label class="server-radio-option">
+                  <input type="radio" name="serverMode" value="ngrok" checked>
+                  <span>Auto Online (ngrok → Free Cloudflare → Wi-Fi)</span>
+                </label>
+                <label class="server-radio-option">
+                  <input type="radio" name="serverMode" value="local">
+                  <span>Local Wi-Fi Only (LAN)</span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="server-field-group">
+              <label class="server-field-label" for="server-ngrok-token">NGROK AUTHTOKEN (OPTIONAL)</label>
+              <div class="server-url-row">
+                <input id="server-ngrok-token" type="password" autocomplete="off"
+                  placeholder="Leave blank for free Cloudflare tunnel (no account needed)">
+                <button id="server-toggle-token" type="button" class="server-secondary-btn">SHOW</button>
+              </div>
+              <span class="server-field-hint">
+                Optional: leave blank to use the free built-in Cloudflare Quick Tunnel. Only add an ngrok token if you want your own custom ngrok domain.
+              </span>
+            </div>
+
+            <div class="server-field-row">
+              <div class="server-field-group">
+                <label class="server-field-label" for="server-ngrok-domain">STATIC DOMAIN (OPTIONAL)</label>
+                <input id="server-ngrok-domain" type="text" autocomplete="off"
+                  placeholder="your-name.ngrok-free.dev">
+              </div>
+
+              <div class="server-field-group server-port-group">
+                <label class="server-field-label" for="server-port">PORT</label>
+                <input id="server-port" type="number" min="1" max="65535" value="3000">
+              </div>
+            </div>
+
+            <p id="server-env-path" class="server-env-path" hidden></p>
+          </div>
+
+          <p id="server-form-status" class="server-form-status" role="status" aria-live="polite" hidden></p>
+
+          <button id="server-save-button" class="server-save-button" type="submit">
+            SAVE &amp; RESTART SERVER
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="/main.js"></script>
+
+  </body>
+</html>

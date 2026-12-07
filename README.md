@@ -1,128 +1,104 @@
-# CoDecipher — Unmask the Code
+<div align="center">
 
-**CoDecipher** is a real-time multiplayer coding game: players fill in masked blanks (`___`) inside code snippets and race or team up to master programming concepts. Built for Hackathon Jam 2026 by *Barney and Friends*.
+<img src="docs/screenshots/codebox-logo.png" alt="CodeBox — Coding Party Game" width="380" />
 
-## Game modes
+<p>
+  <a href="https://github.com/Jerp010/CodeBox/actions/workflows/ci.yml"><img src="https://github.com/Jerp010/CodeBox/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/Jerp010/CodeBox/releases"><img src="https://img.shields.io/github/v/release/Jerp010/CodeBox?include_prereleases&label=release&color=blue" alt="Release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Jerp010/CodeBox" alt="License" /></a>
+  <br />
+  <img src="https://img.shields.io/badge/Tauri-v2-24C8DB?logo=tauri&logoColor=white" alt="Tauri v2" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Windows | Linux" />
+</p>
 
-| Mode | What happens |
-|------|--------------|
-| **Solo** | Practice at your own pace: pick a topic, answer 10 fill-in-the-blank questions, track your score. |
-| **Battle** | Two players race head-to-head on the same question; fastest fully-correct submission wins the round. |
-| **Co-op** | Two players work on the same challenge simultaneously — each fills their own half (e.g. frontend + backend), and combined answers are scored. |
+</div>
 
-**Topics:** C++, C#, Python, SQL, HTML/JS, OOP (solo) · HTML/PHP, JavaScript/React, Backend (co-op).
+<br />
 
-## Quickstart
+**CodeBox** is an open-source, Jackbox-style multiplayer programming party game by **Group Ng Masasarap**. One **Desktop Host** runs the shared game screen while **Players** join from any phone or browser using a QR code or 6-character room code — no accounts or player app installs required.
 
-Prerequisites: **Node.js ≥ 20** and npm.
+---
 
-```bash
-git clone https://github.com/mimirasol/CoDecipher.git
-cd CoDecipher
-npm install
-cp .env.example .env   # optional - see Environment variables below
-npm start
-```
+## Key Features
 
-Open **http://localhost:3000** — that's the whole local setup.
+- **Zero-Install Browser Join:** Players connect from any phone, tablet, or browser via QR code or a 6-character room code — no sign-ups or app downloads required.
+- **Online & LAN Out of the Box:** Desktop installers bundle Node.js and a free **Cloudflare Quick Tunnel** for instant remote play, with optional **ngrok** custom domain support and automatic **Local Wi-Fi (LAN)** fallback.
+- **3 Playable Programming Game Modes:** Play competitive code trivia (**CodeBlock**), real-time cooperative boss battles (**TypeByte**), or two-player asymmetric bomb defusal (**Alt+C4**).
+- **Multi-Language Coding Challenges:** Supports **Python**, **JavaScript**, **Java**, and **C++**, including per-player language selection in supported modes.
+- **Real-Time Server-Authoritative Multiplayer:** Self-hosted Node.js + WebSocket backend with isolated rooms, live timers, scoring, and mid-game reconnection support.
+- **Cross-Platform Desktop Host:** Packaged as a standalone **Tauri** app for **Windows** and **Linux** with an in-app server settings panel, sound effects, and background music.
 
-Common commands:
+---
 
-| Command | What it does |
-|---------|--------------|
-| `npm start` | Start the server on `PORT` (default 3000). |
-| `npm run dev` | Same, with automatic restart on file changes (nodemon). |
-| `npm run validate` | Validate all question banks (schema + mask/answer consistency). |
-| `npm test` | Runs the validator (placeholder until a test suite is added). |
+## Game Modes
 
-## Environment variables
+- **CodeBlock (2–8 players):** Competitive 3-round code quiz (Python, JavaScript, Java) with **Normal**, **2× Double**, and **Steal** twists. ([Guide](docs/codeblock.md))
+- **TypeByte (1–8 players):** Cooperative real-time boss battle (Python, JavaScript, Java, C++) against 3 escalating bosses. ([Guide](docs/typebyte.md))
+- **Alt+C4 (2 players):** Cooperative bomb-defusal code puzzle (C++, Java, Python) pairing a **Programmer** and a **Spec Holder**. ([Guide](docs/altc4.md))
+- **Coming Soon:** *Trivia*, *Impostor*, and *SQL Detective* (preview folders on the main menu).
 
-Configuration comes from the process environment or a `.env` file in the project root (see `.env.example`). Everything is optional.
+| CodeBlock | TypeByte | Alt+C4 |
+| :---: | :---: | :---: |
+| ![CodeBlock gameplay](docs/screenshots/codeblock.png) | ![TypeByte boss battle](docs/screenshots/typebyte.png) | ![Alt+C4 bomb-defusal lobby](docs/screenshots/altc4.png) |
+| 2–8 Players · Competitive Quiz | 1–8 Players · Co-op Boss Fight | 2 Players · Co-op Bomb Defusal |
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `PORT` | `3000` | HTTP + WebSocket port. |
-| `NGROK_AUTHTOKEN` | *(unset)* | ngrok authtoken. When set, an online-play tunnel is created at startup. |
-| `NGROK_ENABLED` | `true` | Set to `false` to force local-only mode even when a token is present. |
+---
 
-**ngrok is opt-in.** Without a token the server simply runs locally and prints a hint — no errors.
+## How to Play
 
-## Online multiplayer with ngrok
+1. Launch **CodeBox** on the host computer (the bundled server & free online tunnel start automatically).
+2. Click **CodeBlock**, **TypeByte**, or **Alt+C4** to open a room and generate a QR code + 6-character Room Code.
+3. Players scan the QR code (or open the join URL in any browser), enter a nickname, and tap **JOIN ROOM**.
+4. Ready up and play!
 
-1. Sign up at [ngrok.com](https://dashboard.ngrok.com/signup) (free).
-2. Copy your authtoken from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken).
-3. Put it in your `.env`:
-   ```
-   NGROK_AUTHTOKEN=your_token_here
-   ```
-4. `npm start` — the console prints a public `https://...ngrok...` URL. Share it; friends open it and pick a multiplayer mode.
+Need help connecting phones across houses, school Wi-Fi, or local LAN? See **[How to Connect Devices](docs/connecting-devices.md)**.
 
-Notes: free-tier ngrok URLs change every run, and the tunnel exists only while the server runs.
+---
 
-## Project structure
+## How to Download
 
-```
-CoDecipher/
-├── server/                 # Node backend (Express + ws), CommonJS
-│   ├── index.js            # Entry point: config → static → WebSocket → listen
-│   ├── config.js           # .env loading + env var parsing
-│   ├── ws.js               # WebSocket server + message router
-│   ├── rooms.js            # Room-id generation + disconnect cleanup registry
-│   ├── battle.js           # Battle mode handlers
-│   ├── coop.js             # Co-op mode handlers (incl. scoring)
-│   ├── questions.js        # Question-bank loading (battle + co-op)
-│   └── ngrok.js            # Optional tunnel startup
-├── data/
-│   └── questions-coop/     # Co-op question banks (server-loaded, not public)
-├── public/                 # Everything the browser loads (URLs unchanged)
-│   ├── index.html          # Landing page
-│   ├── menu.html           # Mode selection
-│   ├── solo.html           # Solo mode page
-│   ├── multiplayer-battle.html
-│   ├── multiplayer-coop.html
-│   ├── solo-client.js      # Solo mode client logic
-│   ├── multiplayer-client-battle.js
-│   ├── multiplayer-client-coop.js
-│   └── questions/          # Solo question banks (fetched by the browser)
-├── scripts/
-│   └── validate-questions.js  # CI guardrail for question banks
-├── .github/workflows/ci.yml   # Validate + boot smoke test
-├── ARCHITECTURE.md         # How everything fits together - read this next
-└── .env.example            # Template for local configuration
-```
+Download the latest installer from the [GitHub Releases](https://github.com/Jerp010/CodeBox/releases) page:
 
-## Adding questions
+- **Windows:** `CodeBox_*_x64-setup.exe` (or `.msi`)
+- **Linux:** `CodeBox_*_amd64.AppImage` (`chmod +x CodeBox*.AppImage && ./CodeBox*.AppImage`) or `.deb`
 
-- **Solo topics** live in `public/questions/<topic>.json` (also reused by battle mode).
-- **Co-op banks** live in `data/questions-coop/<file>.json` (server-loaded only, so their answers are not publicly downloadable).
+**Runtime & Plugins Needed:**
+- **Windows:** Node.js and [Cloudflare Tunnel (`cloudflared`)](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) are already bundled in the installer — just download and run! *(Requires Microsoft [WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/), pre-installed on Windows 10/11.)*
+- **Linux:** Node.js and [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) are bundled in the installer. Make sure WebKitGTK & GStreamer audio plugins are installed:
+  - **Arch:** `sudo pacman -S webkit2gtk-4.1 gst-plugins-base gst-plugins-good gst-plugin-pipewire`
+  - **Ubuntu / Debian:** `sudo apt install libwebkit2gtk-4.1-0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire`
 
-Each solo question looks like:
+If you want to build or run from source: **[Click Me](docs/build-from-source.md)**.
 
-```json
-{
-  "id": 1,
-  "topic": "Loops",
-  "question": "Print numbers 0 to 4 using a for-loop.",
-  "code_snippet": "for ___ in ___(___):\n    print(___)",
-  "answers": ["i", "range", "5", "i"]
-}
-```
+---
 
-The number of `___` masks **must equal** the number of answers (mask order = answer order). Co-op banks have their own per-player schema — see [ARCHITECTURE.md](ARCHITECTURE.md#data-formats).
+## To Configure Your Own Domain Using ngrok
 
-After editing any bank, run `npm run validate` — CI runs the same check on every pull request.
+CodeBox works online out of the box using a free Cloudflare Quick Tunnel (random URL per session). If you prefer your own custom static domain via ngrok:
 
-## Tech stack
+1. Create a free account at [ngrok.com](https://ngrok.com/) and copy your authtoken from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken).
+2. Click the **Server** button in the top-right corner of the Main Menu (or copy [.env.example](.env.example) to `.env` if running from source), paste your `NGROK_AUTHTOKEN` + optional `NGROK_DOMAIN`, and click **Save & Restart Server**.
 
-- **Backend:** Node.js (CommonJS), Express 5, `ws` (WebSocket)
-- **Frontend:** vanilla HTML/CSS/JS, no build step
-- **Tunneling:** `@ngrok/ngrok` (opt-in)
-- **Config:** `dotenv`
+| Variable | Required? | Description |
+| :--- | :---: | :--- |
+| `TUNNEL_MODE` | Optional | `auto` (default: ngrok → free Cloudflare → LAN) or `local` (Local Wi-Fi only). |
+| `NGROK_AUTHTOKEN` | Optional | Your personal ngrok authtoken if you prefer ngrok over the free Cloudflare tunnel. |
+| `NGROK_DOMAIN` | Optional | Your own static ngrok domain (omit for a random ngrok URL). |
+| `PORT` | Optional | Port the server listens on (default: `3000`). |
+| `NGROK_ENABLED` | Optional | Set to `false` to skip ngrok even when `NGROK_AUTHTOKEN` is set. |
+
+> Never commit `.env` or share your personal `NGROK_AUTHTOKEN`. Desktop settings are stored locally on your own computer.
+
+---
 
 ## Contributing
 
-Start with [ARCHITECTURE.md](ARCHITECTURE.md) for the module map, WebSocket protocol reference, and known limitations. Keep the WebSocket message protocol backward-compatible, and run `npm run validate` before submitting question changes.
+Contributions, bug fixes, and new question/challenge packs are welcome!
+
+- Branch off `dev` for feature work and open Pull Requests against `dev`.
+- Pull Requests into `main` are reserved for releases from `dev`.
+- Please use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `chore:`) and avoid committing `.env` or generated build artifacts.
 
 ## License
 
-[MIT](LICENSE) — originally built by *Barney and Friends* for Hackathon Jam 2026.
+Released under the [MIT License](LICENSE) — Copyright (c) 2026 **Group Ng Masasarap**.

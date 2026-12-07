@@ -1,9 +1,12 @@
 {
-  "name": "codecipher",
+  "name": "codebox",
   "version": "1.0.0",
-  "description": "CoDecipher - multiplayer fill-in-the-blank coding quiz game (Hackathon Jam 2026, Barney and Friends)",
-  "main": "server/index.js",
+  "description": "CodeBox shared multiplayer backend (in development)",
   "private": true,
+  "workspaces": [
+    "apps/host",
+    "apps/player"
+  ],
   "keywords": [
     "coding",
     "quiz",
@@ -11,33 +14,54 @@
     "education",
     "hackathon"
   ],
-  "author": "Barney and Friends",
+  "author": "Group Ng Masasarap",
   "license": "MIT",
   "type": "commonjs",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node server/index.js",
-    "dev": "nodemon server/index.js",
-    "validate": "node scripts/validate-questions.js",
-    "test": "npm run validate"
+    "build": "npm run altc4:server:build && npm run player:build && npm run host:build",
+    "start": "node server/server.js",
+    "start:local": "node server/server.js --local",
+    "stage:server": "node scripts/stage-server-bundle.cjs",
+    "tauri:build": "npm run stage:server && npm --workspace host exec -- tauri build",
+    "host:dev": "npm --workspace host run dev",
+    "host:build": "npm --workspace host run build",
+    "player:dev": "npm --workspace player run dev",
+    "player:build": "npm --workspace player run build",
+    "altc4:build": "npm run altc4:typecheck && npm run altc4:server:build && npm run host:build && npm run player:build",
+    "altc4:typecheck": "tsc --noEmit -p tsconfig.frontend.json && tsc --noEmit -p tsconfig.server.json",
+    "altc4:server:build": "tsc -p tsconfig.server.json",
+    "altc4:server:start": "npm run altc4:server:build && npm run player:build && node server/server.js --local",
+    "altc4:test": "vitest run apps/host/scripts/altc4-host-entry.test.tsx",
+    "altc4:server:smoke": "node scripts/altc4-server-smoke.cjs",
+    "altc4:css:smoke": "node scripts/altc4-build-css-smoke.cjs",
+    "altc4:browser:qa": "node scripts/altc4-browser-qa.cjs",
+    "altc4:lobby:qa": "node scripts/altc4-lobby-browser-qa.cjs",
+    "altc4:verify": "npm run altc4:build && npm run altc4:css:smoke && npm run altc4:test && npm run altc4:server:smoke && npm run altc4:server:test && npm run altc4:browser:qa && npm run altc4:lobby:qa",
+    "altc4:server:test": "node --test tests/altc4/*.test.cjs",
+    "altc4:shared:qa": "node scripts/altc4-shared-lobby-qa.cjs",
+    "verify:latency": "node scripts/verify-latency.cjs",
+    "verify:stability": "node scripts/soak-stability.cjs"
   },
   "dependencies": {
     "@ngrok/ngrok": "^1.7.0",
-    "dotenv": "^18.0.5",
+    "dotenv": "^18.0.10",
     "express": "^5.2.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "ws": "^8.19.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/mimirasol/CoDecipher.git"
-  },
-  "bugs": {
-    "url": "https://github.com/mimirasol/CoDecipher/issues"
-  },
-  "homepage": "https://github.com/mimirasol/CoDecipher#readme"
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@types/ws": "^8.18.2",
+    "jsdom": "^26.1.0",
+    "nodemon": "^3.1.11",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.8"
+  }
 }

@@ -1,0 +1,154 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#F3EDDB">
+    <link rel="icon" type="image/png" href="/codebox-icon.png?v=20261202">
+    <link rel="apple-touch-icon" href="/codebox-icon.png?v=20261202">
+
+    <title>CodeBox | Join a Game</title>
+
+    <link rel="stylesheet" href="./style.css">
+    <script type="module" src="./main.js"></script>
+
+    <!-- [CodeBlock] Fonts required for CodeBlock Player Lobby & Answers (Jersey + JetBrains Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Jersey+25&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <!-- TypeByte: player waiting & gameplay screens -->
+    <link rel="stylesheet" href="../../games/typebyte/player/waiting.css">
+    <link rel="stylesheet" href="../../games/typebyte/player/player-screen.css">
+    <script type="module" src="./scripts/typebyte-waiting.js"></script>
+</head>
+
+<body>
+    <div class="page-wrapper">
+
+        <header class="site-header">
+            <a href="/" class="brand">
+                <span class="brand-icon">CB</span>
+                <span>CODEBOX</span>
+            </a>
+
+            <span class="header-label">PLAYER PORTAL</span>
+        </header>
+
+        <main class="join-container">
+
+            <section class="join-card">
+
+                <div class="card-decoration">
+                    <span class="decoration-symbol">&lt;/&gt;</span>
+                    <span class="decoration-dot"></span>
+                    <span class="decoration-dot"></span>
+                    <span class="decoration-dot"></span>
+                </div>
+
+                <div class="welcome-content">
+                    <span class="eyebrow">WELCOME, PLAYER!</span>
+
+                    <h1>Ready to<br>
+                        <span>play?</span>
+                    </h1>
+
+                    <p>
+                        Grab your room code from the host
+                        and get ready to join the game.
+                    </p>
+                </div>
+
+                <form id="join-form">
+
+                    <div class="form-group">
+                        <label for="player-nickname">YOUR NICKNAME</label>
+
+                        <input
+                            type="text"
+                            id="player-nickname"
+                            name="nickname"
+                            placeholder="Enter your nickname"
+                            autocomplete="nickname"
+                            maxlength="20"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="room-code">ROOM CODE</label>
+
+                        <input
+                            type="text"
+                            id="room-code"
+                            name="roomCode"
+                            placeholder="ABC123"
+                            maxlength="6"
+                            minlength="6"
+                            pattern="[A-Za-z0-9]{6}"
+                            autocomplete="off"
+                            autocapitalize="characters"
+                            required
+                        >
+
+                        <span class="input-hint">
+                            Ask your host for the 6-character code.
+                        </span>
+                    </div>
+
+                    <button type="submit" id="join-button">
+                        <span>JOIN ROOM</span>
+                        <span class="button-arrow">→</span>
+                    </button>
+
+                    <p id="join-status" class="join-status" role="status"
+                        aria-live="polite">
+                    </p>
+
+                </form>
+
+                <div class="card-footer">
+                    <span>NO ACCOUNT NEEDED</span>
+                    <span>JUST PLAY!</span>
+                </div>
+
+            </section>
+
+            <footer class="page-footer">
+                <p>CODEBOX © 2026</p>
+                <p>THINK. TYPE. PLAY.</p>
+            </footer>
+
+        </main>
+
+    </div>
+    <!-- [CodeBlock] Player Lobby mount container (rendered by games/codeblock/player) -->
+    <div id="codeblock-player-root" hidden></div>
+<section id="waiting-typbyt" hidden></section>
+<section id="player-screen-typbyt" hidden></section>
+    <div id="browser-lobby" class="browser-lobby" hidden>
+        <header class="browser-lobby-header">
+            <a class="browser-lobby-brand" href="/" aria-label="CodeBox home">
+                <img src="./assets/codebox-title.png" alt="">
+            </a>
+        </header>
+
+
+
+        <section id="browser-lobby-altc4"
+            class="browser-lobby-screen browser-lobby-screen--altc4" hidden>
+            <h1 class="browser-lobby-heading">YOU ARE IN!</h1>
+            <p id="altc4-player-room"></p>
+            <p id="altc4-assigned-role"></p>
+            <p id="altc4-player-config"></p>
+            <button id="altc4-player-ready" class="browser-lobby-start-game" type="button" disabled>Ready</button>
+            <button id="altc4-player-leave" class="browser-lobby-start-game" type="button" disabled>Leave room</button>
+            <p id="altc4-player-status" role="status" aria-live="polite"></p>
+        </section>
+    </div>
+</body>
+</html>

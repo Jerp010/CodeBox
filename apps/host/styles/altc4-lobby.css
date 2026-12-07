@@ -1,0 +1,459 @@
+.altc4-lobby {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  background-image: url("../assets/images/altc4-lobby-bg.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  color: #263819;
+  font-family: "Jersey 10", monospace;
+}
+
+.altc4-room-display {
+  position: absolute;
+  top: 33%;
+  left: 50%;
+  display: flex;
+  width: 34%;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.altc4-room-title {
+  font-size: 12rem;
+  letter-spacing: 0.01em;
+  line-height: 0.5;
+  color: #D9D9D9;
+}
+
+.altc4-room-code-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.altc4-room-code-panel[hidden] {
+  display: none;
+}
+
+.altc4-room-code-panel span {
+  font-size: 3rem;
+  line-height: 0;
+}
+
+.altc4-room-code-panel strong {
+  font-size: 9rem;
+  letter-spacing: 0.08em;
+  line-height: 0.95;
+}
+
+.altc4-player-slot {
+  position: absolute;
+  top: 50%;
+  width: 19%;
+}
+
+.altc4-player-slot-left {
+  left: 2.3%;
+}
+
+.altc4-player-slot-right {
+  right: 4.3%;
+}
+
+.altc4-player-image-1{
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  rotate: -10deg;
+}
+
+.altc4-player-image-2{
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  rotate: 10deg;
+}
+
+.altc4-player-name {
+  position: absolute;
+  top: 40%;
+  left: 15%;
+  display: none;
+  width: 72%;
+  overflow: hidden;
+  color: #263819;
+  font-size: 3rem;
+  line-height: 1;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.altc4-player-slot.is-online .altc4-player-name {
+  display: block;
+}
+
+.altc4-player-slot-left .altc4-player-name {
+  rotate: -10deg;
+}
+
+.altc4-player-slot-right .altc4-player-name {
+  rotate: 10deg;
+}
+
+.altc4-settings-close:focus-visible,
+.altc4-settings-apply:focus-visible {
+  outline: 4px solid #d5a91f;
+  outline-offset: 4px;
+}
+
+.altc4-settings-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(46rem, calc(100vw - 3rem));
+  max-height: calc(100vh - 3rem);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  overflow-y: auto;
+  border: 5px solid #263819;
+  border-radius: 1rem;
+  background: #f3eddb;
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 45%);
+  color: #263819;
+  font-family: Arial, sans-serif;
+}
+
+.altc4-settings-dialog::backdrop {
+  background: rgb(0 0 0 / 72%);
+  backdrop-filter: blur(3px);
+}
+
+.altc4-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: #263819;
+  color: #f3eddb;
+}
+
+.altc4-settings-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.altc4-settings-close {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border: 2px solid #f3eddb;
+  border-radius: 50%;
+  background: transparent;
+  color: #f3eddb;
+  cursor: pointer;
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.altc4-settings-content {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+.altc4-setting-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.altc4-setting-label output {
+  color: #526a30;
+  font-variant-numeric: tabular-nums;
+}
+
+.altc4-settings-content input[type="range"] {
+  width: 100%;
+  margin: 0 0 0.75rem;
+  accent-color: #526a30;
+  cursor: pointer;
+}
+
+.altc4-language-options {
+  min-width: 0;
+  margin: 0.5rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.altc4-language-options legend {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.altc4-language-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.altc4-language-choices label {
+  position: relative;
+  cursor: pointer;
+}
+
+.altc4-language-choices input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.altc4-language-choices span {
+  display: grid;
+  min-height: 3.25rem;
+  place-items: center;
+  border: 2px solid #263819;
+  border-radius: 0.5rem;
+  background: #fffaf0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.altc4-language-choices input:checked + span {
+  background: #526a30;
+  color: #fff;
+}
+
+.altc4-language-choices input:focus-visible + span {
+  outline: 4px solid #d5a91f;
+  outline-offset: 3px;
+}
+
+.altc4-settings-status {
+  min-height: 1.2em;
+  margin: 0;
+  color: #8a2326;
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.altc4-settings-apply {
+  min-height: 3.5rem;
+  margin-top: 0.5rem;
+  border: 3px solid #263819;
+  border-radius: 0.6rem;
+  background: #263819;
+  color: #f3eddb;
+  cursor: pointer;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 600px) {
+  .altc4-settings-content {
+    padding: 1rem;
+  }
+}
+
+.altc4-shared-controls {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  padding: .75rem;
+  background: #f3eddb;
+}
+
+.altc4-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background-color: #333b2c;
+  background-image:
+    linear-gradient(#333b2c52, #333b2c52),
+    url("../../../games/altc4/ui/assets/workshop.png");
+  background-position: center;
+  background-size: cover;
+  background-attachment: fixed;
+  color: #fff9ec;
+  font-family: "Jersey 10", monospace;
+}
+
+.altc4-loading-screen[hidden] {
+  display: none;
+}
+
+.altc4-loading-content {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.altc4-loading-art {
+  position: relative;
+  width: min(100vh, 56rem);
+  max-width: calc(100vw - 1rem);
+  animation: altc4-loading-float 2.4s ease-in-out infinite;
+}
+
+.altc4-loading-player {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1rem 0 rgb(30 61 19 / 24%));
+}
+
+.altc4-loading-title {
+  position: absolute;
+  top: 24%;
+  left: 16%;
+  display: grid;
+  width: 68%;
+  height: 21%;
+  margin: 0;
+  place-items: center;
+  color: #f3eddb;
+  font-size: clamp(2rem, 8vw, 7rem);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 0.8;
+  text-shadow: 0.08em 0.08em 0 #263819;
+}
+
+.altc4-loading-label {
+  position: absolute;
+  top: 46%;
+  left: 18%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  width: 64%;
+  margin: 0;
+  color: #263819;
+  font-size: clamp(1.35rem, 3.8vw, 3.4rem);
+  letter-spacing: 0.06em;
+  line-height: 0.9;
+}
+
+.altc4-loading-label .altc4-loading-dots {
+  width: 1.5em;
+  overflow: hidden;
+  animation: altc4-loading-dots 1.2s steps(4, end) infinite;
+}
+
+.altc4-loading-track {
+  position: absolute;
+  top: 56%;
+  left: 29%;
+  width: 42%;
+  height: clamp(0.5rem, 1.6vw, 1.25rem);
+  overflow: hidden;
+  border: clamp(2px, 0.3vw, 4px) solid #263819;
+  border-radius: 999px;
+  background: #f3eddb;
+}
+
+.altc4-loading-cancel {
+  position: absolute;
+  top: 66%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.45rem 1.25rem;
+  border: 3px solid #263819;
+  border-radius: 0.5rem;
+  background: #f3eddb;
+  color: #263819;
+  font-family: "Jersey 10", monospace;
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #263819;
+}
+
+.altc4-loading-cancel[hidden] {
+  display: none;
+}
+
+.altc4-loading-cancel:hover {
+  background: #fff9ec;
+}
+
+.altc4-loading-cancel:focus-visible {
+  outline: 4px solid #d5a91f;
+  outline-offset: 3px;
+}
+
+.altc4-loading-progress {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: #263819;
+  animation: altc4-loading-progress 1.4s ease-in-out infinite;
+}
+
+@keyframes altc4-loading-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-0.65rem); }
+}
+
+@keyframes altc4-loading-dots {
+  0% { width: 0; }
+  100% { width: 1.5em; }
+}
+
+@keyframes altc4-loading-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(280%); }
+}
+
+@media (max-height: 540px) {
+  .altc4-loading-title {
+    font-size: clamp(2rem, 7vh, 3.5rem);
+  }
+
+  .altc4-loading-label {
+    font-size: clamp(1.15rem, 4vh, 1.8rem);
+  }
+}
+
+@media (max-width: 600px) {
+  .altc4-loading-screen {
+    background-attachment: scroll;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .altc4-loading-art,
+  .altc4-loading-label .altc4-loading-dots,
+  .altc4-loading-progress {
+    animation: none;
+  }
+}
