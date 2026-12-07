@@ -48,8 +48,8 @@ Run automated tests from the repository root:
 # Typecheck and build server, host, and player
 npm run altc4:build
 
-# TypeByte unit tests
-node --test games/typebyte/scripts/test-*.js
+# TypeByte unit tests (96 tests, including test-audio.mjs)
+node --test games/typebyte/scripts
 
 # Shared WebSocket & room networking tests
 node --test server/networking/websocket.test.js
@@ -57,8 +57,8 @@ node --test server/networking/websocket.test.js
 # Alt+C4 server tests
 npm run altc4:server:test
 
-# Host Vitest unit tests
-npx vitest run apps/host/scripts/loading-recovery.test.js apps/host/scripts/altc4-host-entry.test.tsx
+# Host & shared Vitest unit tests
+npx vitest run shared/player-qr.test.js apps/host/scripts/folderSoundGate.test.js apps/host/scripts/loading-recovery.test.js apps/host/scripts/altc4-host-entry.test.tsx
 
 # Verify server bundle staging
 npm run stage:server -- --skip-builds
@@ -70,6 +70,7 @@ Per-mode documentation and QA guides:
 - [Alt+C4 Guide](altc4.md)
 - [How to Connect Devices](connecting-devices.md)
 - [Running & Building from Source](build-from-source.md)
+- [QA Testing Report (Latency & Stability)](qa-testing-report.md)
 
 ---
 

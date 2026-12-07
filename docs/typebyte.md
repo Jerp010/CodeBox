@@ -7,9 +7,9 @@
 ## 1. How TypeByte Works
 
 ### Roles
-- **Desktop Host (`apps/host`):** Creates the room, displays the VS Code–styled lobby, runs the starting animation and instructions, renders the live boss battle arena and attack lanes, plays host audio, and controls post-game `PLAY AGAIN` / `MAIN MENU` actions (and the `Escape` exit confirmation modal).
-- **Lobby Host (first player to join):** Picks a programming language and types `start` on their phone to launch the match once all players are ready. (The Desktop Host can also click `START GAME` in the lobby menu bar.)
-- **Players (`apps/player`):** Join with the 6-character room code and nickname, pick a programming language (`Python`, `JavaScript`, `Java`, or `C++`), and type code prompts shown in their personal terminal to attack the boss.
+- **Desktop Host (`apps/host`):** Creates the room, shows the TypeByte loading screen (`>= 2200ms`), displays the VS Code–styled lobby with a scannable room QR code, runs the starting animation and instructions, renders the live boss battle arena and attack lanes, plays all TypeByte audio (Host-only), and controls post-game `PLAY AGAIN` / `MAIN MENU` actions (and the unified `Escape` exit confirmation modal).
+- **Lobby Host (first player to join):** Picks a programming language and types `start` on their phone to launch the match once all players are ready. If the Lobby Host disconnects, host privilege transfers automatically to the next player. (The Desktop Host can also click `START GAME` in the lobby menu bar.)
+- **Players (`apps/player`):** Join via QR code or the 6-character room code and nickname, pick a programming language (`Python`, `JavaScript`, `Java`, or `C++`), and type code prompts shown in their personal terminal to attack the boss. Player phones stay silent so all audio plays cleanly on the shared Host screen.
 
 ### End-to-End Match Flow
 
@@ -26,7 +26,8 @@ flowchart LR
     F -->|MAIN MENU| G
 ```
 
-1. **Lobby & Language Selection:**
+1. **Loading Screen, Lobby & Language Selection:**
+   - Opening TypeByte displays a loading screen for at least `2200 ms` (`TYPEBYTE_LOADING_MIN_DURATION_MS`), buffering early room/join/start events and allowing `Escape` cancellation before mounting the lobby, scannable room QR code (`shared/player-qr.js`), and lobby music.
    - Every player starts with no language selected (yellow dot on Host Lobby).
    - Players pick `Python` (`.py`), `JavaScript` (`.js`), `Java` (`.java`), or `C++` (`.cpp`); their dot turns green and their name updates to `<name><ext>`.
    - The server tracks readiness (`TYPEBYTE_READY_STATUS`) and rejects `START_GAME` with `PLAYERS_NOT_READY` until every connected player has chosen a language.
@@ -40,8 +41,8 @@ flowchart LR
 
 3. **Pre-Match Countdown (`COOLDOWN` Phase):**
    - Server broadcasts `TYPEBYTE_COOLDOWN_START` and counts down `3 → 2 → 1` (`MATCH_COOLDOWN_SECONDS = 3`) on both Host and Player screens.
-   - `countdown.mp3` plays on Host and all Players; `bg-audio.mp3` starts looping on Host.
-   - On `TYPEBYTE_ROUND_START`, player inputs unlock, the boss turn timer starts, and living players start looping `player-loop-audio.mp3`.
+   - `countdown.mp3` plays on Host and `bg-audio.mp3` starts looping on Host (player phones remain silent).
+   - On `TYPEBYTE_ROUND_START`, player inputs unlock and the boss turn timer starts.
 
 4. **Randomized Single Boss & 4-Phase HP Escalation:**
    - Each match randomly selects **1 boss** from `BOSSES`, and every player receives single-line prompts in their chosen language scoped to that boss's coding specialty (without repeating prompts until the pool is exhausted).
@@ -58,10 +59,11 @@ flowchart LR
    *(Reduced damage formula: `Math.max(1, Math.floor(boss.damage / 2))`.)*
 
 5. **3-Tier Real-Time Input Evaluation (`games/typebyte/server/input.js`):**
-   - Submissions are evaluated server-side in pure JS (no `eval`/external compiler) with **blind typing** on phones (no live typo hints before pressing Enter):
-     1. **`MATCH` (0 player damage → player attacks boss):** Exact match or spacing-only difference (forgives leading/trailing spaces and extra/missing spaces around punctuation/operators while requiring spaces between adjacent identifier/keyword words like `for i` or `int x`).
+   - Submissions are evaluated server-side in pure JS (no `eval`/external compiler) with **blind typing** on phones (the terminal displays a dimmed startup instruction `"Type the code below and press Enter"` above the first prompt, with no live typo hints before pressing Enter):
+     1. **`MATCH` (0 player damage → player attacks boss):** Exact match or spacing-only difference (forgives leading/trailing spaces and extra/missing spaces around punctuation/operators while preserving whitespace/escaped quotes inside string literals, rejecting split multi-character operators, and requiring spaces between adjacent identifier/keyword words like `for i` or `int x`).
      2. **`INCORRECT_INPUT` (reduced boss counterattack, `"INCORRECT_INPUT!"`):** Valid syntax structure matching the prompt, but wrong literal/case/variable content (e.g., `print("hello")` vs. `print("Hello")`).
      3. **`SYNTAX_ERROR` (full boss counterattack, `"SYNTAX_ERROR!"` or `"MISSING_SEMICOLON!"`):** Broken quotes/brackets, misspelled keywords/functions, or a missing trailing `;` in Java or C++.
+   - Each submission includes the active `challengeId`; stale or missing `challengeId` submissions are ignored on the server without damaging the player.
    - Missed prompts are retired into dimmed terminal history and replaced with a fresh prompt immediately.
 
 6. **Two Boss Attack Sources & Synchronized Cross-Screen Handoff:**
@@ -69,11 +71,12 @@ flowchart LR
    - **Repeating turn-end AoE attack:** When the boss turn timer hits `0`, the boss attacks all living, connected, active players—players who submitted at least once during the turn take **reduced** damage (`"BOSS_STRIKE!"`), while idle players take **full** damage (`"IDLE_PENALTY!"`). `submittedThisTurn` then resets and the timer restarts at the current phase's interval.
    - **Visual sync:**
      - *Player → Boss:* White code slides up the phone rail (`1150ms`), then chips letter-by-letter up the Host lane (`900ms`) into the boss (triggering `-damaged.gif` flash + shake + HP drop).
-     - *Boss → Player:* Red error text flies down the Host lane (`950ms`). When it hits the player's icon on Host, Host sends `TYPEBYTE_BOSS_ATTACK_HANDOFF` to the server (with a fallback timer), releasing the red text onto that player's phone rail (`155 px/s`), which shakes their HP bar (`hp-loss.mp3`) and deducts HP only once the final character enters the gauge.
+     - *Boss → Player:* Red error text flies down the Host lane (`950ms`). When it hits the player's icon on Host, Host sends `TYPEBYTE_BOSS_ATTACK_HANDOFF` to the server (with a fallback timer), releasing the red text onto that player's phone rail (`155 px/s`), which shakes their HP bar and deducts HP only once the final character enters the gauge (with an out-of-order guard so delayed impacts never overwrite newer explicit HP).
 
-7. **Mid-Game Disconnect & Rejoin:**
-   - Players who refresh or disconnect mid-match stay in the room/session marked `disconnected: true` with their HP and score preserved (offline players do not take turn damage and show an `OFFLINE` badge on Host).
-   - Reconnecting via `sessionStorage` (`TYPEBYTE_REJOIN`) or re-entering their nickname via `JOIN_ROOM` restores their session; if rejoining mid-turn while alive, they enter `waitingForNextTurn: true` and automatically re-enter with a fresh challenge when the next turn starts (`TYPEBYTE_TURN_ACTIVATED`).
+7. **Mid-Game Join, Disconnect/Rejoin & Host Transfer:**
+   - **Disconnect & Rejoin:** Players who refresh or disconnect mid-match stay in the room/session marked `disconnected: true` with their HP and score preserved (offline players do not take turn damage and show an `OFFLINE` badge on Host). Reconnecting via `sessionStorage` (`TYPEBYTE_REJOIN`) or re-entering their nickname via `JOIN_ROOM` restores their session; if rejoining mid-turn while alive, they enter `waitingForNextTurn: true` and automatically re-enter with a fresh challenge when the next turn starts (`TYPEBYTE_TURN_ACTIVATED`).
+   - **Mid-Game New Joins:** Brand-new players can join an active match (up to the 8-player cap), choose their programming language, and enter the battle (`TYPEBYTE_PLAYER_JOINED`). Once the match has finished (`phase: "FINISHED"`), new joins are rejected with `JOIN_ERROR` (`code: "SESSION_FINISHED"`).
+   - **Lobby Host Transfer:** If the `lobby_host` disconnects, host control transfers automatically to the next connected player (`codebox:host-privilege-transferred`).
 
 8. **Impact-Synced Win/Loss, Scoring & Results:**
    - Match ends **only** when `boss.defeated` (**`WIN`**) or all connected players reach `0` HP (**`LOSS`**).
@@ -105,20 +108,20 @@ Defined in [`games/typebyte/server/constants.js`](../games/typebyte/server/const
 
 ## 3. Audio System Reference
 
-Managed by [`games/typebyte/shared/audio.js`](../games/typebyte/shared/audio.js) (`createTypeByteAudio()`), with all 10 tracks stored in `games/typebyte/assets/`:
+Managed by [`games/typebyte/shared/audio.js`](../games/typebyte/shared/audio.js) (`createTypeByteAudio()`), which handles browser autoplay unlocking, `onBlocked` (`NotAllowedError`) stinger retries, idempotent SFX completion, and `loopGenerations` cancellation guards.
 
-| Key | File | Mode | Audience | Plays When | Stops When |
-| :--- | :--- | :---: | :--- | :--- | :--- |
-| `lobbyLoop` | `lobby-loop-audio.mp3` | Loop | **Host only** | Lobby mounts | Immediately on `START_GAME` or room end |
-| `countdown` | `countdown.mp3` | SFX | **Host + Players** | 3-2-1 countdown starts (initial & replay) | Natural end / room end |
-| `bgAudio` | `bg-audio.mp3` | Loop | **Host only** | Countdown / battle begins (initial & replay) | Final game-over collision / room end |
-| `playerLoop` | `player-loop-audio.mp3` | Loop | **Living Players** | `TYPEBYTE_ROUND_START` (or alive rejoin) | Player HP hits `0`, game-over finale, or room close |
-| `attack` | `attack.mp3` | SFX | **Player only** | Every non-empty submission (`onSubmit`) | Natural end |
-| `hpLoss` | `hp-loss.mp3` | SFX | **Player only** | Boss counterattack hits HP bar & shakes | Natural end |
-| `defeat` | `defeat.mp3` | SFX | **Player only** | Player transitions alive → defeated | Natural end |
-| `gameOver` | `game-over.mp3` | SFX | **Host only** | After all fatal boss attacks collide (`LOSS`) | Natural end / replay / exit |
-| `winner` | `winner.mp3` | SFX | **Host only** | After winning code collides with boss (`WIN`) | Natural end / replay / exit |
-| `resultAudio` | `result-audio.mp3` | Loop | **Host only** | After `winner`/`gameOver` stinger on Results | `PLAY AGAIN` / `MAIN MENU` / room end |
+TypeByte audio is **Host-only** — player phones remain completely silent (player-side audio was removed in PR #28 and PR #30 to prevent multi-phone echo during group play):
+
+| Key | File | Mode | Volume | Plays When (Host Only) | Stops When |
+| :--- | :--- | :---: | :---: | :--- | :--- |
+| `lobbyLoop` | `lobby-loop-audio.mp3` | Loop | `0.20` | Lobby mounts (after loading completes) | Immediately on `START_GAME`, `codebox:audio-suspend`, or room end |
+| `countdown` | `countdown.mp3` | SFX | `0.85` | 3-2-1 countdown starts (initial & replay) | Natural end / room end |
+| `bgAudio` | `bg-audio.mp3` | Loop | `0.22` | Countdown / battle begins (initial & replay) | Final game-over collision / room end |
+| `gameOver` | `game-over.mp3` | SFX | `0.90` | After all fatal boss attacks collide (`LOSS`) | Natural end / replay / exit |
+| `winner` | `winner.mp3` | SFX | `0.90` | After winning code collides with boss (`WIN`) | Natural end / replay / exit |
+| `resultAudio` | `result-audio.mp3` | Loop | `0.25` | After `winner`/`gameOver` stinger on Results | `PLAY AGAIN` / `MAIN MENU` / room end |
+
+> **Note:** `games/typebyte/assets/` and `TYPEBYTE_AUDIO_URLS` still contain the 4 legacy player-side tracks (`player-loop-audio.mp3`, `attack.mp3`, `hp-loss.mp3`, `defeat.mp3`), but `apps/player/scripts/typebyte-waiting.js` does not import or play audio.
 
 ---
 
@@ -145,11 +148,13 @@ Managed by [`games/typebyte/shared/audio.js`](../games/typebyte/shared/audio.js)
 ### UI Animation & Transition Knobs
 | File | Constant | Default | Purpose |
 | :--- | :--- | :---: | :--- |
-| `games/typebyte/host/lobby.js` | `TYPEWRITER_CHAR_DELAY_MS` | `28` | Milliseconds per character for Mission Instructions typewriter |
+| `games/typebyte/host/lobby.js` | `TYPEWRITER_CHAR_DELAY_MS` | `35` | Milliseconds per character for Mission Instructions typewriter |
 | `games/typebyte/host/lobby.js` | `TYPEWRITER_LINE_PAUSE_MS` | `220` | Pause between instruction lines |
 | `games/typebyte/host/lobby.js` | `TYPEWRITER_END_HOLD_MS` | `2500` | Reading hold after instructions finish *(bump `INTRO_FALLBACK_TIMEOUT_MS` if total intro exceeds `28s`)* |
+| `apps/host/scripts/typebyte-lobby.js` | `TYPEBYTE_LOADING_MIN_DURATION_MS` | `2200` | Minimum TypeByte Host loading screen duration before mounting lobby/QR/audio |
 | `apps/host/scripts/typebyte-lobby.js` | `BLACK_HOLD_MS` / `HOST_FADE_IN_MS` | `2000` / `1000` | Black curtain hold & Host Screen fade-in durations |
 | `apps/host/scripts/typebyte-lobby.js` | `FINAL_IMPACT_BEAT_MS` / `GAME_OVER_IMPACT_FALLBACK_MS` | `450` / `4500` | Post-collision dramatic beat & fallback safety timeout |
+| `apps/host/scripts/typebyte-lobby.js` | `HOST_LOBBY_MUSIC_VOLUME` / `HOST_BATTLE_MUSIC_VOLUME` / `HOST_RESULT_MUSIC_VOLUME` | `0.20` / `0.22` / `0.25` | Tuned Host background music volumes |
 | `games/typebyte/host/host-screen.js` | `HOST_PLAYER_ATTACK_TRAVEL_MS` / `HOST_BOSS_ATTACK_TRAVEL_MS` | `900` / `950` | Diagonal SVG lane travel times on Host Screen |
 | `games/typebyte/host/host-screen.js` | `BOSS_DAMAGED_FLASH_MS` | `320` | Duration of `-damaged.gif` flash on boss hit |
 | `games/typebyte/player/player-screen.js` | `PLAYER_ATTACK_SPEED_PX_PER_SEC` / `BOSS_ATTACK_SPEED_PX_PER_SEC` | `445` / `155` | Character travel speed along phone circuit rails |
@@ -165,7 +170,7 @@ games/typebyte/
 ├── data/            # challenges.js (BOSS_CHALLENGES per boss/language/difficulty + CHALLENGES)
 ├── host/            # lobby.js/.css, host-screen.js/.css (Tailwind + Vite ESM)
 ├── player/          # waiting.js/.css, player-screen.js/.css + standalone test harnesses (plain ESM)
-├── scripts/         # Node unit tests (test-*.js)
+├── scripts/         # Node unit tests (test-*.js & test-audio.mjs)
 ├── server/          # CommonJS authoritative rules (constants, challenges, languages, lobby, boss,
 │                    # player, input, timer, outcome, session, wsHandlers)
 └── shared/          # Browser ESM helpers (languages.js, bosses.js, ascii-font.js, audio.js)
@@ -183,10 +188,10 @@ games/typebyte/
 | Host → Server | `TYPEBYTE_INTRO_COMPLETE` | Signals Host finished Starting animation + instructions + fade-in |
 | Server → All | `TYPEBYTE_COOLDOWN_START`, `TYPEBYTE_COOLDOWN_TICK`, `TYPEBYTE_ROUND_START` | Synchronized 3-2-1 countdown & active round start |
 | Server → All | `TYPEBYTE_TIMER_TICK` | Repeating boss turn countdown tick |
-| Player → Server | `TYPEBYTE_SUBMIT_CODE` | Submit typed code for 3-tier server evaluation |
+| Player → Server | `TYPEBYTE_SUBMIT_CODE` | Submit typed code + `challengeId` for 3-tier server evaluation |
 | Server → Host/Player | `TYPEBYTE_PLAYER_ATTACK`, `TYPEBYTE_BOSS_ATTACK`, `TYPEBYTE_CHALLENGE_UPDATE` | Combat animations, HP updates, phase transitions, next prompt |
 | Host → Server | `TYPEBYTE_BOSS_ATTACK_HANDOFF` | Ack when boss projectile hits player icon on Host to release phone attack |
-| Player ↔ Server | `TYPEBYTE_REJOIN`, `TYPEBYTE_REJOIN_SUCCESS`, `TYPEBYTE_TURN_ACTIVATED`, `TYPEBYTE_PLAYER_DISCONNECTED`, `TYPEBYTE_PLAYER_REJOINED` | Mid-game disconnect preservation & next-turn reactivation |
+| Player ↔ Server | `TYPEBYTE_REJOIN`, `TYPEBYTE_REJOIN_SUCCESS`, `TYPEBYTE_TURN_ACTIVATED`, `TYPEBYTE_PLAYER_JOINED`, `TYPEBYTE_PLAYER_DISCONNECTED`, `TYPEBYTE_PLAYER_REJOINED` | Mid-game joins, disconnect preservation & next-turn reactivation (finished-match joins return `JOIN_ERROR` `SESSION_FINISHED`) |
 | Server → All | `TYPEBYTE_GAME_OVER` | Match `outcome` (`WIN`/`LOSS`) and ranked `results` |
 | Host → Server | `TYPEBYTE_PLAY_AGAIN` | Prunes offline players, heals to 20 HP, rolls a new random boss, starts immediate cooldown |
 
@@ -194,14 +199,14 @@ games/typebyte/
 
 ## 6. Running Tests & Standalone Previews
 
-- **Unit test suite (81 tests):**
+- **Unit test suite (96 tests):**
   ```bash
-  node --test games/typebyte/scripts/test-*.js
+  node --test games/typebyte/scripts
   ```
 - **Host Vite dev server & production build:**
   ```bash
   npm run host:dev
-  npm --prefix apps/host run build
+  npm run host:build
   ```
 - **Standalone UI test harnesses (no backend needed):**
   - Host Lobby (`Starting` sequence & `MAIN MENU` modal): `apps/host/typebyte-test.html`
@@ -211,9 +216,9 @@ games/typebyte/
 
 ---
 
-## 7. Suggested Future Additions (Post-MVP Roadmap)
+## 7. Suggested Future Additions (Post-v1.0 Roadmap)
 
-Once `typebyte/final-polish` merges into `dev`, here are high-impact improvements worth considering next:
+High-impact improvements worth considering for future releases after **`v1.0.0`**:
 
 ### Gameplay & Mechanics
 1. **Dodge Turn-End Boss Attack on Correct Submit (Optional Mode/Setting):** Right now active players still take reduced `"BOSS_STRIKE!"` damage when the turn timer hits `0`. Making players who landed at least one `MATCH` during the turn dodge the AoE (so only idle players get hit) can make long matches feel fairer and reward fast typists.
@@ -222,13 +227,11 @@ Once `typebyte/final-polish` merges into `dev`, here are high-impact improvement
 4. **Return to Lobby Button on Results:** Add a `LOBBY` option (in addition to `PLAY AGAIN` and `MAIN MENU`) so players can switch programming languages or let latecomers join between matches without recreating the room code.
 
 ### Host & Player UX
-5. **Host Mute / Volume Controls:** Add a compact mute/volume toggle icon in the Host Lobby & Host Screen corner (and a mute button in the Player top bar) for quiet classroom testing or projector audio balancing.
+5. **Host Mute / Volume Controls:** Add a compact mute/volume toggle icon in the Host Lobby & Host Screen corner for quiet classroom testing or projector audio balancing.
 6. **Skip Instructions Shortcut:** Allow the Desktop Host to press `Space` or click a subtle `Skip >>` button during the typewriter instructions when replaying with a group that already knows the rules.
-7. **QR Code / Join URL in Lobby:** Display a scannable QR code alongside the room code in the Lobby sidebar or terminal so players can join from phones in seconds during live demos.
-8. **Per-Player HP Indicator on Host Screen:** Show a mini HP bar or heart/HP number under each player's icon on the Host Screen so everyone watching the big screen can cheer on low-HP teammates.
-9. **Boss Defeat / Team Wipe Visual Polish:** Add a short boss dissolve/explosion animation on `WIN` and a screen-tint flash on `LOSS` during the impact beat before the Result overlay appears.
+7. **Per-Player HP Indicator on Host Screen:** Show a mini HP bar or heart/HP number under each player's icon on the Host Screen so everyone watching the big screen can cheer on low-HP teammates.
+8. **Boss Defeat / Team Wipe Visual Polish:** Add a short boss dissolve/explosion animation on `WIN` and a screen-tint flash on `LOSS` during the impact beat before the Result overlay appears.
 
 ### Content & Engineering
-10. **Expanded Challenge Pools & Multi-Line / Fill-in-the-Blank Prompts:** Add more prompts per `(boss, language, difficulty)` bucket in `games/typebyte/data/challenges.js` to avoid repeats in 6–8 player lobbies, plus an optional "fix the bug" mode for *Bug Beast*.
-11. **Challenge ID Validation on `TYPEBYTE_SUBMIT_CODE`:** Include `challengeId` in player submissions (like the fix on `typebyte/player-screen`) so double-tapped Enter presses on laggy mobile Wi-Fi never accidentally fail the next prompt.
-12. **Backend Automated Integration Tests:** Add an automated WebSocket integration test script (spinning up the server in-memory) covering `INTRO` → `COOLDOWN` → `PLAYING` → `REJOIN` → `GAME_OVER` → `PLAY_AGAIN` so future backend refactors cannot break TypeByte.
+9. **Multi-Line / Fill-in-the-Blank Prompts:** Build on the expanded challenge pools in `games/typebyte/data/challenges.js` with optional multi-line or "fix the bug" prompts for *Bug Beast*.
+10. **Expanded Backend Integration Tests:** Build on the shared WebSocket tests in `server/networking/websocket.test.js` with a dedicated full-match TypeByte integration test covering `INTRO` → `COOLDOWN` → `PLAYING` → `REJOIN` → `GAME_OVER` → `PLAY_AGAIN`.

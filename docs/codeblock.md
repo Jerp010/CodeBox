@@ -33,7 +33,7 @@ flowchart LR
    - Displays lineless 3D isometric `C O D E` blocks bouncing over dark floor pads, a 3D charcoal status bar, and a `#0092ed` blue progress bar for at least `2200 ms`, buffering any early room/player events until the transition fades smoothly into the Lobby.
 
 2. **Lobby & Strict Ready Gate:**
-   - **Host Lobby (`Figma 3:125`, `1440×1024`):** Displays the 6-character Room Code (click to copy), `Players Ready [X/Y]` counter (counts the Room Leader as ready so a full room totals `[8/8]`), `SETTINGS` modal trigger, `END SESSION` button, and 8 staggered isometric player slots (`P1`–`P8`) with dashed empty floor sockets.
+   - **Host Lobby (`Figma 3:125`, `1440×1024`):** Displays the 6-character Room Code (click to copy), a scannable room QR code (`shared/player-qr.js`), `Players Ready [X/Y]` counter (counts the Room Leader as ready so a full room totals `[8/8]`), `SETTINGS` modal trigger, `END SESSION` button (wired to the unified exit modal), and 8 staggered isometric player slots (`P1`–`P8`) with dashed empty floor sockets.
    - **Player Lobby (`Figma 1:116`, `412×917`):** Displays staggered vertical 3D isometric player pillars with name-driven heights, top-cap initials, green ready checkmarks, `YOU` badge, and a 3-tone isometric plunger button (**START** for the Room Leader, **READY / READY!** for other players).
    - **Ready Gate:** Both the Player Lobby UI and `startCodeBlockGame` on the server require `players.length >= 2` **and** every non-leader player to be ready (otherwise the server rejects `CODEBLOCK_START` with `PLAYERS_NOT_READY`).
 
@@ -230,18 +230,23 @@ Shared bridge hooks (all tagged with `// [CodeBlock]` or `<!-- [CodeBlock] -->`)
 ## 6. Running Locally & Offline UI Previews
 
 ### Local Development
-1. **Start backend server (Terminal 1):**
-   ```powershell
-   node server/server.js
+1. **Build server & player bundle (once, or after edits):**
+   ```bash
+   npm run build
    ```
-   *(If running on a branch with Alt+C4 TypeScript server & Vite Player build, run `npm run altc4:server:build && npm run player:build` first.)*
-2. **Start Host dev server (Terminal 2):**
-   ```powershell
+2. **Start backend server (Terminal 1):**
+   ```bash
+   npm start          # Auto Online: ngrok → Free Cloudflare → Local Wi-Fi
+   # or:
+   npm run start:local
+   ```
+3. **Start Host dev server (Terminal 2):**
+   ```bash
    npm run host:dev
    ```
    *(Or desktop app via Tauri: `cd apps/host && npx tauri dev`.)*
-3. **Open in browser:**
-   - **Host:** `http://localhost:5173/?local=1`
+4. **Open in browser:**
+   - **Host:** `http://localhost:5173`
    - **Players:** `http://localhost:3000/` (or `http://<your-PC-LAN-IP>:3000/` on phones over the same Wi-Fi)
 
 ### Offline Visual Preview URLs (No Server Needed)

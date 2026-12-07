@@ -61,9 +61,10 @@ The shared backend serves the built player app, so rebuild the player after
 changing its source. `npm run altc4:server:start` rebuilds the server and player
 before starting the local backend.
 
-The default `node server/server.js` command also attempts to start ngrok using
-the environment configuration. Public-tunnel and physical-device behavior have
-not been verified in this integration pass.
+The default `npm start` (`node server/server.js`) command automatically tries
+ngrok (if configured), then a free Cloudflare Quick Tunnel, and falls back to
+Local Wi-Fi (LAN). See [How to Connect Devices](connecting-devices.md) for
+tunnel and network options.
 
 ## Source map
 
@@ -125,5 +126,6 @@ Screenshots and results are written to the ignored `artifacts/altc4/` directory.
 - Native Tauri, multiple physical devices, and public-tunnel audio playback
   remain unverified. Headless media checks do not assess physical audio output.
 
-See the [integration handoff](shared-lobby-integration.md) for the recorded
-integration results and outstanding review items.
+See [CodeBox Architecture, Structure & Testing](codebox.md) and
+[How to Connect Devices](connecting-devices.md) for overall repository layout,
+shared test commands, and networking guides.
