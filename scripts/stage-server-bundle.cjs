@@ -69,11 +69,73 @@ function copyDirectoryFiltered(srcDir, destDir, shouldSkip) {
     }
 }
 
+function getHostLibc() {
+    if (process.platform !== "linux") {
+        return null;
+    }
+    try {
+        const report = process.report && typeof process.report.getReport === "function"
+            ? process.report.getReport()
+            : null;
+        if (report && report.header && report.header.glibcVersionRuntime) {
+            return "glibc";
+        }
+    } catch {
+        // Fall through to musl detection fallback below.
+    }
+    return "musl";
+}
+
+function matchesNpmConstraint(allowedList, currentValue) {
+    if (!Array.isArray(allowedList) || allowedList.length === 0 || !currentValue) {
+        return true;
+    }
+
+    let hasPositive = false;
+    let matchedPositive = false;
+
+    for (let i = 0; i < allowedList.length; i++) {
+        const entry = allowedList[i];
+        if (typeof entry !== "string" || !entry) continue;
+
+        if (entry.startsWith("!")) {
+            if (entry.slice(1) === currentValue) {
+                return false;
+            }
+        } else {
+            hasPositive = true;
+            if (entry === currentValue) {
+                matchedPositive = true;
+            }
+        }
+    }
+
+    return !hasPositive || matchedPositive;
+}
+
+function isPackageCompatibleWithHost(pkgJson, hostLibc) {
+    if (!pkgJson || typeof pkgJson !== "object") {
+        return true;
+    }
+    if (!matchesNpmConstraint(pkgJson.os, process.platform)) {
+        return false;
+    }
+    if (!matchesNpmConstraint(pkgJson.cpu, process.arch)) {
+        return false;
+    }
+    if (process.platform === "linux" && !matchesNpmConstraint(pkgJson.libc, hostLibc)) {
+        return false;
+    }
+    return true;
+}
+
 function copyRuntimeNodeModules() {
     const destNodeModules = path.join(BUNDLE_DIR, "node_modules");
     fs.mkdirSync(destNodeModules, { recursive: true });
 
+    const hostLibc = getHostLibc();
     const visited = new Set();
+    let copiedCount = 0;
     const queue = [];
 
     for (let i = 0; i < RUNTIME_ROOT_PACKAGES.length; i++) {
@@ -89,21 +151,30 @@ function copyRuntimeNodeModules() {
             continue;
         }
 
+        let pkgJson = null;
+        const pkgJsonPath = path.join(srcPkgDir, "package.json");
+        if (fs.existsSync(pkgJsonPath)) {
+            try {
+                pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
+            } catch {
+                pkgJson = null;
+            }
+        }
+
+        if (!isPackageCompatibleWithHost(pkgJson, hostLibc)) {
+            visited.add(pkgName);
+            console.log(`[stage-server] Skipping incompatible package for this host: ${pkgName}`);
+            continue;
+        }
+
         visited.add(pkgName);
+        copiedCount += 1;
         const destPkgDir = path.join(destNodeModules, pkgName);
         copyDirectoryFiltered(srcPkgDir, destPkgDir, (name) => {
             return name === ".bin" || name === "test" || name === "tests" || name === "__tests__";
         });
 
-        const pkgJsonPath = path.join(srcPkgDir, "package.json");
-        if (!fs.existsSync(pkgJsonPath)) continue;
-
-        let pkgJson;
-        try {
-            pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
-        } catch {
-            continue;
-        }
+        if (!pkgJson) continue;
 
         const depGroups = [pkgJson.dependencies, pkgJson.optionalDependencies];
         for (let g = 0; g < depGroups.length; g++) {
@@ -119,7 +190,7 @@ function copyRuntimeNodeModules() {
         }
     }
 
-    console.log(`[stage-server] Copied ${visited.size} runtime npm packages.`);
+    console.log(`[stage-server] Copied ${copiedCount} runtime npm packages.`);
 }
 
 function copyNodeRuntimeBinary() {
